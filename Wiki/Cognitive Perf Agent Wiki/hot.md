@@ -1,6 +1,6 @@
 ---
 title: Hot Cache
-updated: 2026-11-16T20:00:00Z
+updated: 2026-11-19T13:00:00Z
 ---
 
 # Hot Cache
@@ -9,13 +9,18 @@ updated: 2026-11-16T20:00:00Z
 
 ## Recent Activity
 
-- [2026-11-16] **The decluttered phone app is built at `/v2`** (Heramb: "start building … phone first"), beside the unchanged live `/app`. **Live since 2026-11-19** at https://halftime-study.vercel.app/v2 (sample: `/v2?demo=week`); not committed.
+- [2026-11-19] **Pushed to GitHub.** All 19 local commits (Nov 6 to Nov 19) are on `heramb-setup+context` in the team repo, and GitHub matches this computer. `main` is untouched.
+  - Before the push, a scan found no keys, passwords, personal emails or credential files in them.
+  - The `.obsidian` settings and the ICP testing screenshots stay local on purpose.
+  - The commits are, in order: the wiki through Nov 10; server; data layer and `/desktop`; Home Screen app; Night tab; app; landing and setup; admin; analytics; MacBook preview and tools; three wiki commits; ICP testing 1; spikes; the wiki through Nov 15; the `/v2` consent hold and notification routing; the `/v2` app; and the `/v2` wiki.
+
+- [2026-11-16] **The decluttered phone app is built at `/v2`** (Heramb: "start building … phone first"), beside the unchanged live `/app`. **Live since 2026-11-19** at https://halftime-study.vercel.app/v2 (sample: `/v2?demo=week`); committed and pushed 2026-11-19.
   - Four screens and a sheet: Today ("the two halves": last night vs today's kept minutes), Session (the same timer and card, plus Talk to someone), a 2-tap check-in (finished? · phone pull), Week (seven pairs, the link, sessions), and Sources & privacy. 5 taps to a timer.
   - The link is `link-v0`, plain code: kept minutes after shorter vs usual nights, with counts and "could be chance", only after 7 nights and 5 study days.
   - New data (out-of-view time, phone pull, which tracker) is in the consent text (v2) but needs the team before a real tester.
   - Checked in Chrome at three iPhone sizes and in Safari on the iOS Simulator; Safari caught two bugs Chrome missed. See [[25-journal/2026-11-16-v2-phone-app]].
 
-- [2026-11-15] **Everything since Nov 6 is committed locally** on `heramb-setup+context`, in sorted commits by topic. It is not pushed. Uncommitted `.obsidian` settings and the ICP testing screenshots stay out on purpose.
+- [2026-11-15] **Everything since Nov 6 is committed locally** on `heramb-setup+context`, in sorted commits by topic. Pushed 2026-11-19. Uncommitted `.obsidian` settings and the ICP testing screenshots stay out on purpose.
 
 - [2026-11-15] **Spikes on measuring device use** (routes from the declutter brief). Neither is in `site/` or tested by a real tester.
   - **Phone:** route B (an iOS Shortcuts "app opened/closed" automation posting to our endpoint) works on paper, with caveats. Route D (a dev-signed Family Controls app) works for a few testers, but needs a paid Apple team and a Mac. A two-phone test by Nov 21 decides. See [[25-journal/2026-11-15-spike-phone-use]].
@@ -39,7 +44,7 @@ updated: 2026-11-16T20:00:00Z
   - Research covered ~60 metrics and five brands, and six citations were checked. Sleep length has the best student evidence. Borrow the brands' rules (personal baselines, waiting periods, named "not enough data" reasons), never their composite scores.
   - See [[05-data/variable-map]], [[12-research/wearable-metrics-and-devices]] and [[25-journal/2026-11-13-connecting-the-sources]] (live Fitbit on one computer, the data layer, `/desktop`).
 
-- [2026-11-14] **A Night tab reads Heramb's WHOOP 4.0 over Bluetooth, with no membership.** Bare minimum by his choice: one sentence, what it changes today, the night on a clock, and sleep, resting HR and HRV against your usual. Sleep feeds the study setup (never logged); readings stay in the browser. A phone can't read the band; showing it there needs a team decision. Live at https://halftime-study.vercel.app/app (Night tab), with a quieter History and Now. Not yet run on a real night; not committed. See [[25-journal/2026-11-14-night-tab-whoop]].
+- [2026-11-14] **A Night tab reads Heramb's WHOOP 4.0 over Bluetooth, with no membership.** Bare minimum by his choice: one sentence, what it changes today, the night on a clock, and sleep, resting HR and HRV against your usual. Sleep feeds the study setup (never logged); readings stay in the browser. A phone can't read the band; showing it there needs a team decision. Live at https://halftime-study.vercel.app/app (Night tab), with a quieter History and Now. Not yet run on a real night; committed 2026-11-15, pushed 2026-11-19. See [[25-journal/2026-11-14-night-tab-whoop]].
 
 - [2026-11-13] **The phone app runs real study sessions.** Live at https://halftime-study.vercel.app/app.
   - The Now tab is your own session: a real timer, one suggestion with reasons and sources, a break countdown, then a 3-question check-in; the SUS after 3 sessions. The sample day moved to the Demo tab.
@@ -128,7 +133,7 @@ updated: 2026-11-16T20:00:00Z
 
 - [2026-11-05] **Archived the team's week 8 prototypes**: Raghavan (desktop study-block screen, Canva), Alexa (desktop "Your Performance Right Now" dashboard, Figma) and Yulee (iPhone energy-outlook day ring, Figma). Kept for the record, not as a reference. See [[09-design/team-prototypes-week-8]].
 - [2026-11-05] **Target is US college students on iPhones.** Budget-Android assumptions are gone from the personas, rubric, brief and capture tool, which now has iPhone SE, standard and Pro Max sizes plus iOS checks. Added Emil Kowalski's `/mobile-native` and `/apple-design`. Watch decision #4 is updated: Apple Watch means HealthKit, which needs a native iOS app.
-- [2026-11-04] **Added an AI skills toolkit** adapted from Startup City: `/decide`, `/plan-review`, `/algo`, `/icp` (five synthetic student and athlete testers), `/review`, `/security`, `/checkpoint`, `/restore` and `/prompt-motion`, plus a root `CLAUDE.md` with ground rules. Then the **design toolkit**: `/uiux` (designer persona), `/mockup`, `/crit` (blind second reviewer), `/teardown`, `tools/qa/device-walk.mjs` (screenshots + automatic UI checks), and a [[09-design/ui-ux-quality-bar|UI/UX quality bar]] with a U1–U8 rubric. Then the **design stack**: Emil Kowalski's motion skills (vendored, MIT), `/polish` (ideas from Impeccable and Taste Skill, nothing installed), a one-page brief at `design/PRODUCT.md`, and [[09-design/design-stack-and-resources|keep/skip verdicts]] on GSAP, anime.js, Magic UI, Smooth UI, Spline, Figma MCP, Mobbin and others. See [[11-engineering/ai-skills]]. Not committed yet.
+- [2026-11-04] **Added an AI skills toolkit** adapted from Startup City: `/decide`, `/plan-review`, `/algo`, `/icp` (five synthetic student and athlete testers), `/review`, `/security`, `/checkpoint`, `/restore` and `/prompt-motion`, plus a root `CLAUDE.md` with ground rules. Then the **design toolkit**: `/uiux` (designer persona), `/mockup`, `/crit` (blind second reviewer), `/teardown`, `tools/qa/device-walk.mjs` (screenshots + automatic UI checks), and a [[09-design/ui-ux-quality-bar|UI/UX quality bar]] with a U1–U8 rubric. Then the **design stack**: Emil Kowalski's motion skills (vendored, MIT), `/polish` (ideas from Impeccable and Taste Skill, nothing installed), a one-page brief at `design/PRODUCT.md`, and [[09-design/design-stack-and-resources|keep/skip verdicts]] on GSAP, anime.js, Magic UI, Smooth UI, Spline, Figma MCP, Mobbin and others. See [[11-engineering/ai-skills]]. Committed 2026-11-04.
 - [2026-10-26] **Trimmed the company side.** Removed landing page, marketing, business and traction (not needed now). Competitive landscape kept, moved to [[24-synthesis/competitive-landscape]].
 - [2026-10-26] **First decision: ADR-001.** We reuse WearLab's simulators for synthetic data. The plan is in [[05-data/synthetic-data-generator]]: seeded student days with a hidden ground truth, plausible, null and laptop-only worlds, 10 scenarios, and milestones to Dec 11.
 - [2026-10-26] **Ingested WearLab** (Heramb's 3D wearables-explainer app) into a new `32-wearlab` folder. It added 8 product and pipeline pages, 6 new concept pages (SpO₂, ECG/AF, step counting, sleep staging, recovery/strain, temperature trends), 5 brand pages, a competitive landscape, and a reuse plan. All WearLab tests pass read-only.
