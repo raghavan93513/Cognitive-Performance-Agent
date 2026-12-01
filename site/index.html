@@ -324,7 +324,7 @@ footer{padding-block:28px 40px;font:400 .875rem/1.5 var(--ui);color:var(--muted)
         <h1>Every long study session needs a <em>halftime.</em></h1>
         <p class="lede"><strong>Two hours into studying, it's hard to tell if you need a break or should push on.</strong> Halftime suggests a short break when one fits, and always shows you why.</p>
         <div class="ctas"><a class="btn dark" href="/v2" data-track="hero sign in">Sign in (invite only)</a><a class="btn soft" href="/v2?demo=week" data-track="hero sample week">See a sample week</a></div>
-        <p class="fineprint">Works with a WHOOP or a Fitbit, or no tracker at all.<span class="joinlink"> <a href="#pilot">It's invite-only for now. What joining involves →</a></span></p>
+        <p class="fineprint">Runs on your laptop. Works with a WHOOP or a Fitbit, or no tracker at all.<span class="joinlink"> <a href="#pilot">It's invite-only for now. What joining involves →</a></span></p>
       </div>
 
       <div class="stage" id="try" aria-label="Try Halftime" data-attn="landing-demo">
@@ -435,7 +435,7 @@ footer{padding-block:28px 40px;font:400 .875rem/1.5 var(--ui);color:var(--muted)
             <li>How long you've studied and your breaks, on Halftime's own timer</li>
             <li>Sleep, resting heart rate and HRV, if you connect a WHOOP or Fitbit, or the sleep you type</li>
             <li>How tired you say you are, if you tap it</li>
-            <li>How often Halftime was out of view during a session, never which app</li></ul></div>
+            <li data-phone hidden>How often Halftime was out of view during a session, never which app</li></ul></div>
           <div class="list no"><h3><i aria-hidden="true"></i>What it never reads</h3><ul>
             <li>What you type, read or browse</li>
             <li>Your messages, your screen or your other apps</li>
@@ -466,9 +466,9 @@ footer{padding-block:28px 40px;font:400 .875rem/1.5 var(--ui);color:var(--muted)
         <div><h2 id="ask">Invite-only for now.</h2><p>We're a student team running a closed test: only people the team has added can sign in. Course staff still have to OK the study before it opens to anyone else. Everything on this page is sample data.</p>
           <p class="lead">Joining means:</p>
           <ul class="checks" id="tr-checks">
-            <li class="ok">Signing in with the Google account the team added you with.</li>
+            <li class="ok">Signing in on your laptop with the Google account the team added you with.</li>
             <li class="ok">Connecting a WHOOP or Fitbit, or typing your sleep each morning.</li>
-            <li class="ok">Adding Halftime to your iPhone's Home Screen, if you want your break on a locked phone.</li>
+            <li class="ok" data-phone hidden>Adding Halftime to your iPhone's Home Screen, if you want your break on a locked phone.</li>
             <li class="ok">A slow start: at first it mostly says "not enough data yet" while it learns what's usual for you.</li>
             <li class="ok">No cost, and you can stop whenever you want.</li>
           </ul>
@@ -723,7 +723,7 @@ const io = (x) => (x < .5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2);
 const EL = {}, $ = (id) => EL[id] || (EL[id] = document.getElementById(id));
 const A = (el, k, v) => { const m = el.__a || (el.__a = {}); if (m[k] !== v) { m[k] = v; el.setAttribute(k, v); } };
 const T = (el, v) => { if (el.__t !== v) { el.__t = v; el.textContent = v; } };
-const learn = [...document.querySelectorAll("#tr-learn i")], checks = [...document.querySelectorAll("#tr-checks li")];
+const learn = [...document.querySelectorAll("#tr-learn i")], checks = [...document.querySelectorAll("#tr-checks li")].filter((li) => !li.hidden);
 let halfW = 75; // half the offer pill's width, set by adaptDay
 function seek2(p) {
   const n = Math.max(1, Math.min(14, 1 + Math.floor(seg(p, .05, .6) * 14)));
@@ -829,6 +829,7 @@ frame();
 })();
 </script>
 <script src="/assets/track.js"></script>
-<script src="/assets/install-tip.js"></script>
+<!-- phone parts off (2026-12-01): the iPhone "Add to Home Screen" tip. Uncomment to bring it back.
+<script src="/assets/install-tip.js"></script> -->
 </body>
 </html>

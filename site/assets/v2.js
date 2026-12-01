@@ -3,7 +3,7 @@
  * Four screens and a sheet:
  *   Today     "the two halves": last night on the left, today's studying on the right, one button (Start studying)
  *   Session   the timer and the one suggestion card (reasons, sources, how sure, Talk to someone)
- *   Check-in  finished what you planned? · how much did your phone pull you away? (+ the study task once chosen)
+ *   Check-in  finished what you planned? (+ "how much did your phone pull you away?" when PHONE is on; + the study task once chosen)
  *   Week      seven pairs of halves, the link sentence once there's enough, and your sessions
  *   Sources & privacy (sheet): what it reads, what it can't see, sharing, notifications, Delete my data
  * First run: Today (labelled sample) → consent → "have a band?" → length → Start: 5 taps to a running timer.
@@ -57,6 +57,9 @@
 
   // ---------- who this is on (words and a few behaviours)
   const COMPUTER = !/iPhone|iPad|iPod|Android|Mobi/i.test(navigator.userAgent) && !(navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+  // 2026-12-01: the phone parts are switched off (the team pilot is laptop-only). PHONE = true brings back, unchanged:
+  // using /v2 on a phone, out-of-view tracking, the "phone pull" check-in question, and their words in consent and Sources.
+  const PHONE = false;
   const here = COMPUTER ? "this computer" : "this phone";
   const isIOS = () => /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
   const standalone = () => matchMedia("(display-mode: standalone)").matches || navigator.standalone === true;
@@ -487,7 +490,7 @@
   function sampleHalves() {
     return `<div class="halves sample" aria-label="Sample data: what Today looks like once you've used it">
       <section class="half night"><p class="hl">Last night</p><p class="big">6<small>h</small>10</p><p class="hs">50 min less than your usual 7 h.</p></section>
-      <section class="half day"><p class="hl">Today</p><p class="big">42<small>min</small></p><p class="hs">kept of 50 planned · out of view 3 times</p></section>
+      <section class="half day"><p class="hl">Today</p><p class="big">42<small>min</small></p><p class="hs">kept of 50 planned${PHONE ? " · out of view 3 times" : ""}</p></section>
       <p class="stamp">Sample data</p></div>
       <p class="linkline">Halftime puts these two side by side. After a week it tells you, in one sentence, what your shorter nights did to your studying.</p>`;
   }
@@ -507,7 +510,7 @@
     const list = todaySessions(), kept = list.reduce((a, s) => a + s.minutes, 0), planned = list.reduce((a, s) => a + s.planned, 0), away = list.reduce((a, s) => a + (s.awayN || 0), 0);
     if (!list.length) return `<section class="half day"><p class="hl">Today</p><p class="big none" aria-label="No studying yet">–</p><p class="hs">No sessions yet today.</p></section>`;
     return `<section class="half day"><p class="hl">Today</p><p class="big">${kept >= 60 ? `${Math.floor(kept / 60)}<small>h</small>${kept % 60 ? String(kept % 60).padStart(2, "0") : ""}` : `${kept}<small>min</small>`}</p>
-      <p class="hs">kept of ${dur(planned)} planned · ${plural(list.length, "session")}${list.some((x) => x.qa) ? " (test speed)" : ""}</p><p class="src">${away ? `Out of view ${away === 1 ? "once" : away + " times"}` : "Never out of view"}</p></section>`;
+      <p class="hs">kept of ${dur(planned)} planned · ${plural(list.length, "session")}${list.some((x) => x.qa) ? " (test speed)" : ""}</p>${PHONE ? `<p class="src">${away ? `Out of view ${away === 1 ? "once" : away + " times"}` : "Never out of view"}</p>` : ""}</section>`;
   }
   function changesLine() {
     const n = nightFor(todayKey()); if (!n) return "";
@@ -578,7 +581,7 @@
     const li = (b, t) => `<li><b>${b}</b> ${t}</li>`;
     return `<section class="card"><h2>What's saved</h2><ul class="clist">
         ${li("Your sessions.", "Start and end, the length you planned, your breaks, and what you tapped on each suggestion.")}
-        ${li("Out of view.", "How many times, and how long, Halftime was out of view during a session (another app, or the screen locked). Never which app.")}
+        ${PHONE ? li("Out of view.", "How many times, and how long, Halftime was out of view during a session (another app, or the screen locked). Never which app.") : ""}
         ${li("Your answers.", "The sleep hours you type when you start a session, which sleep tracker you have (if any), how tired you say you are (if you rate it), two taps after a break Halftime suggested, your check-in after each session, and a 10-question survey after a few sessions.")}
         ${li("How you use the app.", COMPUTER ? "Screens, clicks, scrolling, time on each screen and rough mouse paths." : "Screens, taps, scrolling, time on each screen and rough finger paths.")}
         ${li("Your device, IP address and rough location", "(city and region).")}
@@ -608,6 +611,13 @@
     } catch { const c = meCache(); Object.assign(ME, { known: true, signedIn: !!c, name: c ? c.name : "", email: c ? c.email : "" }); } // offline: trust the last answer
   }
   const firstName = () => (ME.name || "").split(" ")[0];
+  function drawLaptopOnly() {
+    return `<header class="top"><p class="brand"><span class="dot" aria-hidden="true"></span>Halftime</p></header>
+      <h1 class="title">Halftime runs on a laptop for now.</h1>
+      <p class="lead">The team is testing it on laptops first. Open this page on your laptop to study with it.</p>
+      <section class="note"><h2>Just looking?</h2><p>The sample week works here.</p><div class="row"><a class="btn ghost sm" href="/v2?demo=week">See a sample week</a></div></section>
+      <p class="foot">A class project (BINF 4070). A wellness tool, not medical advice.</p>`;
+  }
   function drawSignin() {
     if (!ME.known) return `<p class="lead center" aria-live="polite">Checking your sign-in…</p>`;
     return `<header class="top"><p class="brand"><span class="dot" aria-hidden="true"></span>Halftime</p></header>
@@ -813,7 +823,7 @@
         ${S.bf ? (rateOpen ? `<p class="ask">How tired is your mind right now?</p>${rateRow("rate-now", S.bf.rating)}<div class="row">${btn("Close", "rate-close", "ghost sm")}</div>`
           : `<p class="fine center">${S.bf.rating ? `Tiredness: ${S.bf.rating} of 5. ` : ""}<button type="button" class="link sm" data-s="rate-open">${S.bf.rating ? "Change it" : "How tired are you? Tap to rate"}</button></p>`) : ""}
         ${breakAsk ? `<p class="ask">How long a break?</p><div class="row">${btn("5 min", "break-5", "ghost")}${btn("15 min", "break-15", "ghost")}${btn("Cancel", "break-cancel", "ghost")}</div>`
-          : endAsk ? `<p class="ask">End this session?</p><p class="fine">${studyMin() < 2 ? "Under 2 minutes in. You can discard it instead, and it won't count." : task().run ? "Then three quick questions." : "Then two quick taps."}</p><div class="row">${btn("End session", "end-yes", "")}${studyMin() < 2 ? btn("Discard", "end-discard", "ghost") : ""}${btn("Keep studying", "end-no", "ghost")}</div>`
+          : endAsk ? `<p class="ask">End this session?</p><p class="fine">${studyMin() < 2 ? "Under 2 minutes in. You can discard it instead, and it won't count." : task().run ? (PHONE ? "Then three quick questions." : "Then two quick questions.") : (PHONE ? "Then two quick taps." : "Then one quick tap.")}</p><div class="row">${btn("End session", "end-yes", "")}${studyMin() < 2 ? btn("Discard", "end-discard", "ghost") : ""}${btn("Keep studying", "end-no", "ghost")}</div>`
           : `<div class="row two">${btn("Take a break", "break-ask", "ghost")}${btn("End session", "end-ask", "ghost")}</div>`}
         ${!COMPUTER && "wakeLock" in navigator && Push.state !== "on" ? `<button type="button" class="sw" role="switch" aria-checked="${wakeWanted}" data-s="wake"><span>Keep the screen on<br><small>So you see the suggestion on time without notifications</small></span><i></i></button>` : ""}
       </section>`}
@@ -837,7 +847,7 @@
 
   // ---------- check-in: 2 taps until the team picks the study task, then 3
   function drawCheckin() {
-    const T = task(), c = checkin, total = T.run ? 3 : 2, n = (k) => (T.run ? k : k - 1);
+    const T = task(), c = checkin, total = (T.run ? 3 : 2) - (PHONE ? 0 : 1), n = (k) => (T.run ? k : k - 1);
     const head = (k, title) => `<p class="kick">Check-in · ${n(k)} of ${total}</p><h1 class="title">${title}</h1>`;
     if (c.step === "task") return `${head(1, esc(T.title))}<p class="lead">${esc(T.intro)}</p><div id="v-task"></div>
       <div class="col">${T.run ? btn("Start", "task-run", "big") + btn("Skip this", "task-skip", "ghost") : btn("Continue", "task-skip", "big")}</div>`;
@@ -882,12 +892,12 @@
         <ul class="reads"><li><b>This timer</b><span>Your sessions, breaks and taps on ${here}.</span></li>
           <li><b>How tired you say you are</b><span>Optional, 1 to 5, when you start or any time during a session.</span></li>
           <li><b>Last night's sleep</b><span>${cloud() ? (cloudOn() ? `From your ${cloud().name}${cloud().via !== cloud().name ? `, through ${cloud().via}` : " account"}: ${cloud().reads}. Read only. Or typed by you.` : `Your ${cloud().name} isn't connected, so you type it.`) : "Typed by you."}${whoopNights().length ? " A WHOOP 4.0 synced over Bluetooth in this browser." : ""}</span></li>
-          <li><b>Out of view</b><span>How long Halftime wasn't on screen during a session. Not which app.</span></li></ul>
+          ${PHONE ? `<li><b>Out of view</b><span>How long Halftime wasn't on screen during a session. Not which app.</span></li>` : ""}</ul>
         <p class="sh-l">What it can't see</p>
         <p class="sh-p">Other apps, Screen Time, websites, messages, contacts, photos or your exact location. No AI reads your data: plain code does the math.</p>
         <p class="sh-l">Your choices</p>
         <div class="rows">
-          <button type="button" class="srow" role="switch" aria-checked="${joined()}" data-s="share"><span><b>Share with the team</b><small>${joined() ? "On: sessions, answers, out-of-view time, usage" : c ? "Off: nothing leaves " + here : "Not chosen yet"}</small></span><i class="tg"></i></button>
+          <button type="button" class="srow" role="switch" aria-checked="${joined()}" data-s="share"><span><b>Share with the team</b><small>${joined() ? (PHONE ? "On: sessions, answers, out-of-view time, usage" : "On: sessions, answers, usage") : c ? "Off: nothing leaves " + here : "Not chosen yet"}</small></span><i class="tg"></i></button>
           ${row("Notifications", esc(deliveryLine()), "notif", Push.state === "on" ? "On" : Push.state === "ask" ? "Off" : "")}
           ${row("Sleep tracker", b ? (b === "none" ? "No tracker" : esc(bandName())) : "Not asked yet", "band-change")}
           ${cloud() ? (cloudOn() ? row(`Disconnect ${cloud().name}`, `Stops Halftime reading it, and cancels the access at ${cloud().via}`, "cloud-disconnect", "") : row(`Connect ${cloud().name}`, cs().reason === "reconnect" ? `The connection expired. Sign in with ${cloud().via} again` : `Sign in with ${cloud().via} to read ${cloud().reads}`, "cloud-connect")) : ""}
@@ -926,7 +936,7 @@
   function closeSheet() { sheet = null; paintSheet(); }
 
   // ---------- draw
-  const VIEWS = { signin: drawSignin, today: drawToday, week: drawWeek, consent: drawConsent, band: drawBand, setup: drawSetup, live: drawLive, break: drawBreak, stale: drawStale, checkin: drawCheckin, done: drawDone, sus: drawSus, delete: drawDelete };
+  const VIEWS = { laptoponly: drawLaptopOnly, signin: drawSignin, today: drawToday, week: drawWeek, consent: drawConsent, band: drawBand, setup: drawSetup, live: drawLive, break: drawBreak, stale: drawStale, checkin: drawCheckin, done: drawDone, sus: drawSus, delete: drawDelete };
   // a redraw that lands between a finger going down and coming up would swallow the tap: wait for the finger
   let fingerDown = false, drawLater = false;
   function draw() {
@@ -1073,7 +1083,7 @@
     if (k === "task-skip") { checkin.step = "finished"; save(); return go("checkin"); }
     if (k === "task-run") { const T = task(), el = root.querySelector("#v-task"), mine = checkin; root.querySelector(".col").hidden = true; taskRunning = true;
       return Promise.resolve().then(() => T.run(el)).catch(() => null).then((r) => { taskRunning = false; if (checkin !== mine) return; checkin.task = r ? r : { id: T.id, score: null, skipped: true }; checkin.step = "finished"; save(); go("checkin"); }); }
-    if (k === "fin") { checkin.finished = v; checkin.step = "pull"; save(); return go("checkin"); }
+    if (k === "fin") { checkin.finished = v; if (!PHONE) return finishCheckin(); checkin.step = "pull"; save(); return go("checkin"); }
     if (k === "pull") { checkin.pull = v; return finishCheckin(); }
     if (k === "sus-start") { susA = []; return go("sus"); }
     if (k === "sus") { if (!susA) return; susA.push(+v); if (susA.length === SUS.length) { store.set("ht2-sus-done", true); sev("study_sus", String(susScore(susA)), { answers: susA, sessions: logList().length }); sflush(); } return go("sus"); }
@@ -1140,6 +1150,7 @@
     if (S && S.phase === "checkin") { checkin = S.ck || { step: "finished", task: null, finished: null, pull: null }; S.ck = checkin; view = "checkin"; }
     else if (S) { view = home(); cardOpen = !!(S.cue && S.cue.shownAt && !S.cue.done); }
     const t = Qs.get("tab"); if (!S && t === "week") view = "week";
+    if (!PHONE && !COMPUTER && !DEMO) { view = "laptoponly"; booted = true; draw(); screen(view); return; } // phone parts off
     const wanted = view; if (!DEMO) { const c = meCache(); if (c) Object.assign(ME, { known: true, signedIn: true, name: c.name, email: c.email }); else view = "signin"; }
     booted = true;
     // back from "Sign in with Google" (/api/fitbit-callback → /v2?signin=…)
@@ -1162,7 +1173,7 @@
     // route A: time out of view during a session (another app, or the screen locked). Breaks don't count.
     document.addEventListener("visibilitychange", () => {
       const now = Date.now();
-      if (document.visibilityState === "hidden") { if (S && S.phase === "live" && !S.brk && !S.hidAt) { S.hidAt = now; save(); } else if (S) save(); }
+      if (document.visibilityState === "hidden") { if (PHONE && S && S.phase === "live" && !S.brk && !S.hidAt) { S.hidAt = now; save(); } else if (S) save(); }
       else {
         if (S) { tick(); if (view !== "stale") closeAway(now); save(); } // left running overnight: the stale screen asks first, and the night isn't "out of view"
         if (wakeWanted && !wake) setWake(true); Push.refresh(); cloudSync(false); if (tabView()) draw();
