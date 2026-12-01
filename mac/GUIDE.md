@@ -2,9 +2,20 @@
 
 Halftime tells you when to take a study break, and why. It looks at how long you've been studying on your Mac and how you slept.
 
-You need a Mac with macOS 13 or newer, and a Google account that the team has added to Halftime's test list. If you're not on the list yet, ask Heramb.
+This guide is also online at **[halftime-study.vercel.app/mac/guide](https://halftime-study.vercel.app/mac/guide)**: send that link to friends.
 
-## 1. Install (10 seconds, once)
+You need a Mac with macOS 13 or newer, and a Google account that's in the test. The test is open to anyone who'd like to try it: step 1 gets you in.
+
+## 1. Ask to join (1 minute, once)
+
+1. Go to **[halftime-study.vercel.app](https://halftime-study.vercel.app)** and click **Request access**.
+2. Type **your Google email**: the one you'll sign in with. If you have a Fitbit, use the Google account your Fitbit is on.
+3. Pick your sleep tracker: **WHOOP**, **Fitbit** or **None**. With WHOOP, add the email on your WHOOP account if it's a different one.
+4. Click **Request access**.
+
+The team adds you and emails you when you're in, usually within a day. You can install Halftime while you wait. (The same form is on Halftime's sign-in screen, under *"Not in yet? Ask to join."*)
+
+## 2. Install (10 seconds, once)
 
 Open **Terminal** (press ⌘ Space, type `Terminal`, press Return). Paste this line and press Return:
 
@@ -14,15 +25,15 @@ curl -fsSL https://halftime-study.vercel.app/mac/install.sh | bash
 
 That's it. Halftime downloads, goes into your Applications folder, and opens. No Xcode, no git, nothing else to install.
 
-## 2. Sign in (once)
+## 3. Sign in (once, after you're in)
 
 1. Click **Sign in with Google**.
 2. macOS asks to let Halftime use halftime-study.vercel.app to sign in. Click **Continue**.
 3. Pick your Google account.
 
-If you see *"That Google account isn't on Halftime's test list"*, ask Heramb to add the account you picked, then try again.
+If you see *"That Google account isn't in the test yet"*, or Google says *"Access blocked"*, that account hasn't been added yet. Check you picked the account you asked to join with, or ask to join with this one (step 1), and wait for the email.
 
-## 3. Connect your sleep (once)
+## 4. Connect your sleep (once)
 
 Click **Start studying**. The first time, Halftime asks two things.
 
@@ -37,7 +48,7 @@ Click **Start studying**. The first time, Halftime asks two things.
 
 When it works, you'll see *"WHOOP connected"* or *"Fitbit connected"*.
 
-## 4. Use it
+## 5. Use it
 
 1. **Open Halftime.** The big number tells you when your first break comes, for example *"First break after about 50 min of study"*. The lines under it say why.
 2. **Click Start studying.** Pick how long you plan to study. Optionally, tap how tired you are (1–5). Then click **Start the timer**.
@@ -61,7 +72,8 @@ To change any of this, open **Sources & privacy** (top right of the window). You
 
 | You see | Do this |
 |---|---|
-| *"That Google account isn't on Halftime's test list"* | Ask Heramb to add your Google account. |
+| *"That Google account isn't in the test yet"* or Google's *"Access blocked"* | Ask to join with that account (step 1) and wait for the email, or sign in with the account you asked to join with. |
+| *"Too many requests from here"* | Try the request again in an hour. |
 | *"Halftime needs the sleep permission"* | Connect again (Sources & privacy → Sleep tracker) and leave sleep ticked. |
 | *"WHOOP couldn't connect"* or *"Fitbit couldn't connect"* | Try again. For WHOOP, check that your membership is active. |
 | No notifications | System Settings → Notifications → Halftime → turn on **Allow notifications**. |

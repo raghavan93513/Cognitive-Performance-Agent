@@ -1,0 +1,164 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#F4F3EF" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#121211" media="(prefers-color-scheme: dark)">
+<title>Halftime for Mac: install and use</title>
+<meta name="description" content="Ask to join, install Halftime on your Mac with one line, sign in, connect WHOOP or Fitbit, and use it.">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&family=Geist+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+/* Layout: one readable column (Halftime's own paper, ink and mint), numbered steps because install and first use are a real sequence */
+:root{
+  --bg:#F4F3EF; --card:#FFFFFF; --fg:#141414; --fg2:#46453F; --mute:#64625C; --line:#E3E1DB; --mint:#8ED6BC; --mintInk:#0F5E46; --code:#141414; --codeFg:#F4F3EF;
+  --ui:"Geist", system-ui, -apple-system, sans-serif; --mono:"Geist Mono", ui-monospace, Menlo, monospace;
+}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#121211;--card:#1C1C1A;--fg:#F1F0EC;--fg2:#C9C7C0;--mute:#9A988F;--line:#2E2D2A;--mintInk:#8ED6BC;--code:#000;--codeFg:#F1F0EC;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#121211;--card:#1C1C1A;--fg:#F1F0EC;--fg2:#C9C7C0;--mute:#9A988F;--line:#2E2D2A;--mintInk:#8ED6BC;--code:#000;--codeFg:#F1F0EC;color-scheme:dark}
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:var(--bg);color:var(--fg);font:400 17px/1.55 var(--ui)}
+.wrap{max-width:680px;margin:0 auto;padding-block:40px 72px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));display:grid;gap:34px}
+header{display:grid;gap:12px}
+.brand{display:flex;align-items:center;gap:10px;font:600 15px/1 var(--ui)}
+.brand i{width:30px;height:13px;border-radius:7px;background:#0A0A0A;position:relative;box-shadow:0 0 0 1px var(--line)}
+.brand i::after{content:"";position:absolute;left:4px;top:3.5px;width:6px;height:6px;border-radius:50%;background:var(--mint)}
+h1{font:700 clamp(2rem,6vw,2.6rem)/1.05 var(--ui);letter-spacing:-.03em;text-wrap:balance}
+.intro{font-size:1.125rem;color:var(--fg2)}
+.need{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px 16px;font-size:.9375rem;color:var(--fg2)}
+.need b{color:var(--fg)}
+section{display:grid;gap:14px}
+h2{display:flex;align-items:baseline;gap:12px;font:650 1.375rem/1.2 var(--ui);letter-spacing:-.015em}
+h2 .n{flex:none;display:inline-grid;place-items:center;width:30px;height:30px;border-radius:50%;background:var(--fg);color:var(--bg);font:600 .9375rem/1 var(--mono)}
+h2 small{white-space:nowrap;font:400 .9375rem var(--ui);color:var(--mute)}
+ol{list-style:none;display:grid;gap:12px;counter-reset:s}
+ol>li{counter-increment:s;display:grid;grid-template-columns:24px 1fr;gap:4px 10px;min-width:0}
+ol>li::before{content:counter(s) ".";font:500 .9375rem/1.65 var(--mono);color:var(--mute)}
+ol>li>*{grid-column:2;min-width:0}
+p,li{color:var(--fg2)} b,strong{color:var(--fg);font-weight:600}
+a{color:var(--mintInk);text-underline-offset:3px} a b{color:inherit}
+a:focus-visible{outline:3px solid var(--mint);outline-offset:2px;border-radius:4px}
+.cmd{display:flex;align-items:stretch;margin-top:8px;border-radius:12px;overflow:hidden;background:var(--code);min-width:0}
+.cmd code{flex:1;min-width:0;padding:12px 14px;font:500 .875rem/1.5 var(--mono);color:var(--codeFg);overflow-x:auto;white-space:pre}
+.cmd button{flex:none;border:0;border-left:1px solid rgba(255,255,255,.15);background:transparent;color:var(--codeFg);font:500 .8125rem var(--ui);padding:0 14px;cursor:pointer}
+.cmd button:focus-visible,.tbtn:focus-visible{outline:3px solid var(--mint);outline-offset:-3px}
+.say{color:var(--fg);font-style:normal;background:color-mix(in srgb,var(--mint) 28%,transparent);padding:0 4px;border-radius:4px}
+.tw{overflow-x:auto;border:1px solid var(--line);border-radius:14px;background:var(--card)}
+table{width:100%;border-collapse:collapse;font-size:.9375rem}
+th,td{text-align:left;vertical-align:top;padding:12px 14px;border-bottom:1px solid var(--line)}
+tr:last-child td{border-bottom:0}
+th{font:600 .8125rem var(--ui);color:var(--mute);background:transparent}
+td:first-child{font-weight:600;color:var(--fg);white-space:nowrap}
+.note{font-size:.9375rem;color:var(--mute)}
+.ok{border-left:3px solid var(--mintInk);padding-left:12px}
+footer{font-size:.8125rem;color:var(--mute);border-top:1px solid var(--line);padding-top:16px}
+</style>
+</head>
+<body>
+
+<div class="wrap">
+  <header>
+    <p class="brand"><i aria-hidden="true"></i>Halftime for Mac</p>
+    <h1>Install it and use it</h1>
+    <p class="intro">Halftime tells you when to take a study break, and why. It looks at how long you've been studying on your Mac and how you slept.</p>
+    <p class="need"><b>You need:</b> a Mac with macOS 13 or newer, and a Google account that's in the test. The test is open to anyone who'd like to try it: step 1 gets you in.</p>
+  </header>
+
+  <section aria-labelledby="s0">
+    <h2 id="s0"><span class="n">1</span>Ask to join <small>1 minute, once</small></h2>
+    <ol>
+      <li><p>Go to <a href="https://halftime-study.vercel.app"><b>halftime-study.vercel.app</b></a> and click <b>Request access</b>.</p></li>
+      <li><p>Type <b>your Google email</b>: the one you'll sign in with. Have a Fitbit? Use the Google account your Fitbit is on.</p></li>
+      <li><p>Pick your sleep tracker: <b>WHOOP</b>, <b>Fitbit</b> or <b>None</b>. With WHOOP, add your WHOOP account's email if it's a different one.</p></li>
+      <li><p>Click <b>Request access</b>.</p></li>
+    </ol>
+    <p class="ok">The team adds you and emails you when you're in, usually within a day. Install Halftime while you wait. The same form is on Halftime's sign-in screen, under <em class="say">"Not in yet? Ask to join."</em></p>
+  </section>
+
+  <section aria-labelledby="s1">
+    <h2 id="s1"><span class="n">2</span>Install <small>10 seconds, once</small></h2>
+    <p>Open <b>Terminal</b> (press ⌘ Space, type "Terminal", press Return). Paste this line and press Return:</p>
+    <div class="cmd"><code>curl -fsSL https://halftime-study.vercel.app/mac/install.sh | bash</code><button type="button">Copy</button></div>
+    <p class="ok">That's it. Halftime downloads, goes into your Applications folder, and opens. No Xcode, no git, nothing else to install.</p>
+  </section>
+
+  <section aria-labelledby="s2">
+    <h2 id="s2"><span class="n">3</span>Sign in <small>once you're in</small></h2>
+    <ol>
+      <li><p>Click <b>Sign in with Google</b>.</p></li>
+      <li><p>macOS asks to let Halftime use halftime-study.vercel.app to sign in. Click <b>Continue</b>.</p></li>
+      <li><p>Pick your Google account.</p></li>
+    </ol>
+    <p class="note">See <em class="say">"That Google account isn't in the test yet"</em>, or Google's <em class="say">"Access blocked"</em>? That account hasn't been added yet. Pick the account you asked to join with, or ask to join with this one (step 1) and wait for the email.</p>
+  </section>
+
+  <section aria-labelledby="s3">
+    <h2 id="s3"><span class="n">4</span>Connect your sleep <small>once</small></h2>
+    <p>Click <b>Start studying</b>. The first time, Halftime asks two things.</p>
+    <ol>
+      <li><p><b>What's saved.</b> Read it, then click <b>Agree and join</b> (shares your sessions with the class project) or <b>Use it without sharing</b>.</p></li>
+      <li><p><b>Do you wear a sleep tracker?</b> Pick yours:</p></li>
+    </ol>
+    <div class="tw"><table>
+      <thead><tr><th>You have</th><th>Do this</th></tr></thead>
+      <tbody>
+        <tr><td>WHOOP</td><td>Click <b>WHOOP</b> and sign in to WHOOP. Leave <b>sleep</b> ticked and click <b>Grant</b>. Your WHOOP membership must be active.</td></tr>
+        <tr><td>Fitbit</td><td>Click <b>Fitbit</b> and choose the Google account your Fitbit uses. If Google says <em class="say">"Google hasn't verified this app"</em>, click <b>Continue</b>. Tick both boxes (sleep, and heart rate &amp; HRV), then <b>Continue</b>.</td></tr>
+        <tr><td>Neither</td><td>Click <b>No tracker</b>. You'll type roughly how long you slept when you start a session.</td></tr>
+      </tbody>
+    </table></div>
+    <p class="ok">It worked when you see <em class="say">"WHOOP connected"</em> or <em class="say">"Fitbit connected"</em>.</p>
+  </section>
+
+  <section aria-labelledby="s4">
+    <h2 id="s4"><span class="n">5</span>Use it <small>every study session</small></h2>
+    <ol>
+      <li><p><b>Open Halftime.</b> The big number says when your first break comes, like <em class="say">"First break after about 50 min of study"</em>. The lines under it say why.</p></li>
+      <li><p><b>Click Start studying.</b> Pick how long you plan to study, optionally tap how tired you are (1–5), then click <b>Start the timer</b>.</p></li>
+      <li><p><b>Study.</b> The clock in the menu bar (top right of your screen) shows your study time. You can hide the window.</p></li>
+      <li><p><b>When it's time, you get a notification:</b> <em class="say">"Consider a break?"</em> Click <b>Start break</b>, or <b>Not now</b> and it asks again in 15 minutes. The first time, click <b>Allow</b> when macOS asks about notifications.</p></li>
+      <li><p><b>Walking away counts.</b> Five minutes away from the keyboard, or a locked screen, is a break, and Halftime says <em class="say">"Welcome back"</em>. Gone an hour or more? It asks if you were still studying.</p></li>
+      <li><p><b>Done?</b> Click <b>End session</b> and answer one question: did you finish what you planned?</p></li>
+      <li><p><b>Tired evening?</b> Halftime shows <b>Stop for tonight</b> next to Start studying. Sometimes that's the better call.</p></li>
+    </ol>
+    <p class="note">The <b>Week</b> tab puts your nights next to your study days. After about a week, it tells you whether short nights cost you study time.</p>
+  </section>
+
+  <section aria-labelledby="s5">
+    <h2 id="s5">What it can see</h2>
+    <p>How many seconds since you last touched the keyboard or trackpad, and when the screen locks (only during a session). Your sleep, from your WHOOP or Fitbit, or the number you type.</p>
+    <p><b>Never</b> which apps, websites or keys you use, your screen, files, camera or microphone. No AI reads your data. Change any of it in <b>Sources &amp; privacy</b> (top right of the window): sharing, your tracker, sign out, or delete everything.</p>
+  </section>
+
+  <section aria-labelledby="s6">
+    <h2 id="s6">If something's off</h2>
+    <div class="tw"><table>
+      <thead><tr><th>You see</th><th>Do this</th></tr></thead>
+      <tbody>
+        <tr><td>"Isn't in the test yet" or "Access blocked"</td><td>Ask to join with that account (step 1) and wait for the email, or sign in with the account you asked to join with.</td></tr>
+        <tr><td>"Too many requests from here"</td><td>Send the request again in an hour.</td></tr>
+        <tr><td>"Needs the sleep permission"</td><td>Connect again (Sources &amp; privacy → Sleep tracker) and leave sleep ticked.</td></tr>
+        <tr><td>"Couldn't connect"</td><td>Try again. For WHOOP, check your membership is active.</td></tr>
+        <tr><td>No notifications</td><td>System Settings → Notifications → Halftime → turn on <b>Allow notifications</b>.</td></tr>
+        <tr><td>"Can't reach Halftime"</td><td>Check your internet. It reopens by itself when you're back online.</td></tr>
+        <tr><td>"Couldn't download Halftime"</td><td>Check your internet and paste the line again.</td></tr>
+      </tbody>
+    </table></div>
+    <p class="note"><b>Updates</b> arrive by themselves. If the team asks you to update the app, paste the install line again. <b>To remove it,</b> quit Halftime (menu-bar icon → Quit Halftime), then drag it from Applications to the Trash.</p>
+  </section>
+
+  <footer>A class project (BINF 4070). A wellness tool, not medical advice.</footer>
+</div>
+
+<script>
+document.querySelectorAll(".cmd button").forEach((b) => b.addEventListener("click", () => {
+  const code = b.previousElementSibling, text = code.textContent;
+  const done = () => { b.textContent = "Copied"; setTimeout(() => (b.textContent = "Copy"), 1600); };
+  const select = () => { const r = document.createRange(); r.selectNodeContents(code); const s = getSelection(); s.removeAllRanges(); s.addRange(r); b.textContent = "Press ⌘C"; };
+  try { navigator.clipboard.writeText(text).then(done, select); } catch { select(); }
+}));
+</script>
+</body>
+</html>
