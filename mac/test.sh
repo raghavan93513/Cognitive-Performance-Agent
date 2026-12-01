@@ -29,8 +29,8 @@ console.log(`'"$BASE"'/api/native?op=finish&kind=login&code=${encodeURIComponent
 IDLE=40
 "$HERE/dist/Halftime.app/Contents/MacOS/Halftime" -BaseURL "$BASE" --selftest "$OUT" --signin "$SIGNIN" --idle $IDLE > "$OUT/app.log" 2>&1 &
 APP=$!
-for _ in $(seq 1 300); do [ -f "$OUT/report.json" ] && break; sleep 1; done
-[ -f "$OUT/report.json" ] || { echo "test: no report after 5 minutes" >&2; kill $APP 2>/dev/null; exit 1; }
+for _ in $(seq 1 600); do [ -f "$OUT/report.json" ] && break; sleep 1; done
+[ -f "$OUT/report.json" ] || { echo "test: no report after 10 minutes" >&2; kill $APP 2>/dev/null; exit 1; }
 WEB=$(python3 -c "import json;print(json.load(open('$OUT/report.json')).get('webProcessPid',0))")
 sleep 8
 for i in $(seq 1 6); do ps -o %cpu=,rss= -p "$APP" -p "$WEB" 2>/dev/null | tr '\n' ' '; echo; sleep 5; done > "$OUT/idle.txt"

@@ -66,6 +66,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenu
     private var notifiedCue = ""
     private var askedNotifications = UserDefaults.standard.bool(forKey: "AskedNotifications")
     var selfTest: SelfTest?
+    var liveCheck: LiveCheck?
     /// The self-test records notifications here instead of showing them.
     var notificationLog: [(id: String, title: String, body: String)] = []
 
@@ -87,6 +88,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenu
             main.window?.setFrameAutosaveName("HalftimeSelfTest")
             selfTest = SelfTest(app: self, outDir: URL(fileURLWithPath: out))
             selfTest?.start()
+            return
+        }
+        if let i = CommandLine.arguments.firstIndex(of: "--livecheck") {
+            let out = CommandLine.arguments.indices.contains(i + 1) ? CommandLine.arguments[i + 1] : NSTemporaryDirectory()
+            main.quiet = true
+            liveCheck = LiveCheck(app: self, outDir: URL(fileURLWithPath: out))
+            liveCheck?.start()
             return
         }
         main.show()

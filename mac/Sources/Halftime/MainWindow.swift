@@ -244,7 +244,8 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, WKNaviga
             }
             return .allow
         }
-        if mainFrame || link { return ["http", "https", "mailto"].contains(url.scheme ?? "") ? .browser : .cancel }
+        // links out (and 988 / 911 in Talk to someone: tel: opens FaceTime or the paired iPhone)
+        if mainFrame || link { return ["http", "https", "mailto", "tel", "sms"].contains(url.scheme ?? "") ? .browser : .cancel }
         return .allow
     }
 
@@ -294,7 +295,7 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, WKNaviga
     // window.open and target=_blank: Halftime in this window, anything else in the browser.
     func webView(_ webView: WKWebView, createWebViewWith configuration: WKWebViewConfiguration, for navigationAction: WKNavigationAction, windowFeatures: WKWindowFeatures) -> WKWebView? {
         if let url = navigationAction.request.url {
-            if Config.isOurs(url) { webView.load(URLRequest(url: url)) } else if ["http", "https", "mailto"].contains(url.scheme ?? "") { NSWorkspace.shared.open(url) }
+            if Config.isOurs(url) { webView.load(URLRequest(url: url)) } else if ["http", "https", "mailto", "tel", "sms"].contains(url.scheme ?? "") { NSWorkspace.shared.open(url) }
         }
         return nil
     }
