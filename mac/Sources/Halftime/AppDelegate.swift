@@ -163,6 +163,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenu
             if notifiedCue != id && !main.isSeen && away.awaySince == nil {
                 notifiedCue = id
                 notify(id: id, title: s.cardTitle.isEmpty ? "Consider a break?" : s.cardTitle, body: before.cueBody.isEmpty ? "Open Halftime to see why." : before.cueBody, category: "cue")
+            } else if notifiedCue != id && !rehearsal {
+                // no banner for this one: say why, so the team can tell "not sent" from "not seen" (2026-12-01)
+                notifiedCue = id
+                main.run("notified", ["kind": "cue", "sent": false, "why": main.isSeen ? "window_open" : "away"])
             }
         }
         // a break that ran out while you weren't looking
@@ -201,11 +205,28 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenu
         c.body = body
         c.sound = .default
         c.categoryIdentifier = category
-        UNUserNotificationCenter.current().add(UNNotificationRequest(identifier: id, content: c, trigger: nil))
+        let center = UNUserNotificationCenter.current(), kind = category == "cue" ? "cue" : "break_over"
+        center.add(UNNotificationRequest(identifier: id, content: c, trigger: nil)) { error in
+            // tell /v2 it went out, with the Mac's notification setting (a banner can't show when it's off)
+            center.getNotificationSettings { st in
+                let perm: String
+                switch st.authorizationStatus {
+                case .authorized: perm = "on"
+                case .provisional: perm = "quiet"
+                case .denied: perm = "off"
+                case .notDetermined: perm = "not_asked"
+                default: perm = "other"
+                }
+                DispatchQueue.main.async { self.main.run("notified", ["kind": kind, "sent": error == nil, "why": error == nil ? "" : "error", "perm": perm]) }
+            }
+        }
     }
 
     func userNotificationCenter(_ center: UNUserNotificationCenter, didReceive response: UNNotificationResponse, withCompletionHandler done: @escaping () -> Void) {
-        handleNotificationAction(response.actionIdentifier)
+        let a = response.actionIdentifier
+        main.run("notifyClick", ["action": a == "take" || a == "keep" ? a : a == UNNotificationDefaultActionIdentifier ? "open" : "other",
+                                 "kind": response.notification.request.content.categoryIdentifier == "cue" ? "cue" : "break_over"])
+        handleNotificationAction(a)
         done()
     }
 

@@ -538,6 +538,9 @@
         case "awayStart": return awayStart(a && a.from, a && a.why);
         case "awayEnd": return awayEnd(a && a.to);
         case "tick": if (S) tick(); return true;
+        // the app's own notifications: sent (with the Mac's setting), skipped and why, or clicked (2026-12-01)
+        case "notified": sev("mac_notify", a && a.sent === false ? (a.why === "error" ? "failed" : "skipped") : "sent", { ...(S ? { study: S.id, arm: S.arm } : {}), kind: (a && a.kind) || "", why: (a && a.why) || "", perm: (a && a.perm) || "" }); return true;
+        case "notifyClick": sev("mac_notify", "clicked", { ...(S ? { study: S.id, arm: S.arm } : {}), kind: (a && a.kind) || "", action: (a && a.action) || "" }); sflush(); return true;
         case "start": if (!ME.signedIn) return false; if (S) { go(home()); return true; } if (sheet) closeSheet(); startFlow(); return true;
         case "take": if (!S || S.phase !== "live") return false; if (card()) respond("take"); else if (!S.brk) startBreak(a === 15 ? 15 : S.cue && S.cue.breakMin ? S.cue.breakMin : 10, "manual"); return true;
         case "keep": if (!card()) return false; respond("keep"); return true;
