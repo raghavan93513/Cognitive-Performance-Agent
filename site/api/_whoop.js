@@ -77,8 +77,8 @@ export function nightsFrom(sleeps, recoveries) {
     const row = {
       date: b.date, sleepMin: Math.round(asleepMs / 60000), inBedMin: Math.round((st.total_in_bed_time_milli || 0) / 60000), bed: clock(a.min), wake: clock(b.min),
       rhr: num(r.resting_heart_rate), hrv: num(r.hrv_rmssd_milli) == null ? null : Math.round(r.hrv_rmssd_milli * 10) / 10,
-      recovery: num(r.recovery_score), spo2: num(r.spo2_percentage), skinTemp: num(r.skin_temp_celsius), respRate: num(s.score.respiratory_rate),
-      sleepPerf: num(s.score.sleep_performance_percentage), efficiency: num(s.score.sleep_efficiency_percentage),
+      // WHOOP's own composite scores (recovery %, sleep performance %) are left out on purpose: Halftime uses raw numbers only
+      spo2: num(r.spo2_percentage), skinTemp: num(r.skin_temp_celsius), respRate: num(s.score.respiratory_rate), efficiency: num(s.score.sleep_efficiency_percentage),
       rem: Math.round((st.total_rem_sleep_time_milli || 0) / 60000), deep: Math.round((st.total_slow_wave_sleep_time_milli || 0) / 60000), light: Math.round((st.total_light_sleep_time_milli || 0) / 60000),
     };
     const old = by.get(row.date);
@@ -86,13 +86,13 @@ export function nightsFrom(sleeps, recoveries) {
   }
   return [...by.values()].sort((x, y) => (x.date < y.date ? -1 : 1));
 }
-// cycles → one row per WHOOP day: strain and heart rate across the day
+// cycles → one row per WHOOP day: heart rate and energy across the day (not WHOOP's strain score)
 export const daysFrom = (cycles) => cycles.filter((c) => c && c.start && c.score_state === "SCORED" && c.score)
-  .map((c) => ({ date: local(c.start, c.timezone_offset).date, strain: num(c.score.strain) == null ? null : Math.round(c.score.strain * 10) / 10, avgHr: num(c.score.average_heart_rate), maxHr: num(c.score.max_heart_rate), kj: num(c.score.kilojoule) == null ? null : Math.round(c.score.kilojoule) }))
+  .map((c) => ({ date: local(c.start, c.timezone_offset).date, avgHr: num(c.score.average_heart_rate), maxHr: num(c.score.max_heart_rate), kj: num(c.score.kilojoule) == null ? null : Math.round(c.score.kilojoule) }))
   .sort((x, y) => (x.date < y.date ? -1 : 1));
-// workouts → what, when, how hard (no GPS, no route)
+// workouts → what, when, heart rate (no GPS, no route, not WHOOP's strain score)
 export const workoutsFrom = (ws) => ws.filter((w) => w && w.start && w.score_state === "SCORED" && w.score)
-  .map((w) => { const a = local(w.start, w.timezone_offset); return { date: a.date, at: clock(a.min), min: w.end ? Math.round((Date.parse(w.end) - Date.parse(w.start)) / 60000) : null, sport: w.sport_name || null, strain: num(w.score.strain) == null ? null : Math.round(w.score.strain * 10) / 10, avgHr: num(w.score.average_heart_rate), maxHr: num(w.score.max_heart_rate) }; })
+  .map((w) => { const a = local(w.start, w.timezone_offset); return { date: a.date, at: clock(a.min), min: w.end ? Math.round((Date.parse(w.end) - Date.parse(w.start)) / 60000) : null, sport: w.sport_name || null, avgHr: num(w.score.average_heart_rate), maxHr: num(w.score.max_heart_rate) }; })
   .sort((x, y) => (x.date < y.date ? -1 : 1));
 
 // the last 28 days for one person's access token: nights, days and workouts. No raw records leave this function.

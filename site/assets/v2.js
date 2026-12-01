@@ -98,7 +98,7 @@
   // active WHOOP membership). Nights (and WHOOP's days and workouts) are kept in this browser, refreshed every 15 min.
   const CLOUD = {
     fitbit: { api: "/api/fitbit", key: "ht2-fitbit", src: "fitbit", name: "Fitbit", via: "Google", reads: "sleep, resting heart rate and HRV" },
-    whoop: { api: "/api/whoop", key: "ht2-whoopcloud", src: "whoop", name: "WHOOP", via: "WHOOP", reads: "sleep, recovery (HRV, resting heart rate), day strain and heart rate, and workouts" },
+    whoop: { api: "/api/whoop", key: "ht2-whoopcloud", src: "whoop", name: "WHOOP", via: "WHOOP", reads: "sleep, HRV, resting heart rate, and heart rate across the day and in workouts" },
   };
   const CS = { fitbit: { state: "unknown", reason: "", busy: false }, whoop: { state: "unknown", reason: "", busy: false } };
   const cloud = () => CLOUD[band()] || null;
@@ -501,7 +501,7 @@
       ? `<dl class="heart">${n.rhr != null ? `<div><dt>Resting HR</dt><dd>${n.rhr} bpm</dd></div>` : ""}${n.hrv != null ? `<div><dt>HRV</dt><dd>${n.hrv} ms</dd></div>` : ""}</dl>` : "";
     return `<section class="half night"><p class="hl">Last night</p><p class="big">${h}<small>h</small>${m ? String(m).padStart(2, "0") : ""}</p>
       <p class="hs">${esc(w.text)}</p>${heart}
-      <p class="src">${n.src === "whoop4" ? "From your WHOOP 4.0, over Bluetooth" : n.src === "fitbit" ? "From your Fitbit, through Google" : n.src === "whoop" ? `From your WHOOP${n.recovery != null ? ` · recovery ${n.recovery}%` : ""}` : "Typed by you"}</p>${bandSrc(n.src) ? "" : `<button type="button" class="halfbtn ghost" data-s="sleep-open">Change</button>`}</section>`;
+      <p class="src">${n.src === "whoop4" ? "From your WHOOP 4.0, over Bluetooth" : n.src === "fitbit" ? "From your Fitbit, through Google" : n.src === "whoop" ? "From your WHOOP" : "Typed by you"}</p>${bandSrc(n.src) ? "" : `<button type="button" class="halfbtn ghost" data-s="sleep-open">Change</button>`}</section>`;
   }
   function dayHalf() {
     const list = todaySessions(), kept = list.reduce((a, s) => a + s.minutes, 0), planned = list.reduce((a, s) => a + s.planned, 0), away = list.reduce((a, s) => a + (s.awayN || 0), 0);
@@ -632,7 +632,7 @@
     return `<header class="sub"><button type="button" class="back" data-s="band-back">‹ Back</button><span>One question</span></header>
       <h1 class="title">Do you wear a sleep tracker?</h1>
       <p class="lead">Halftime reads two trackers. Without one, you type how long you slept: a rough guess is fine. A WHOOP 4.0 without a membership can still sync over Bluetooth on a laptop.</p>
-      <div class="opts">${opt("whoop", "WHOOP", "Connect your WHOOP account (needs an active membership): sleep, recovery, HRV, resting heart rate, strain")}
+      <div class="opts">${opt("whoop", "WHOOP", "Connect your WHOOP account (needs an active membership): sleep, HRV, resting heart rate")}
         ${opt("fitbit", "Fitbit", "Connect through Google: Halftime reads your sleep, resting heart rate and HRV, nothing else")}
         ${opt("none", "No tracker", "Type your sleep each morning")}</div>
       <p class="fine">Both sign-ins are in testing: Fitbit works only for Google accounts the team has added, and WHOOP for up to 10 members. You can change this in Sources &amp; privacy.</p>`;
