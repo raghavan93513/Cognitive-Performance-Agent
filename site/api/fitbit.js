@@ -3,7 +3,7 @@
 //   GET  ?op=status       { configured, connected }
 //   GET  ?op=nights       { connected, device, lastSync, nights: [{date, sleepMin, bed, wake, rhr, hrv}] } for the last 28 days
 //   POST ?op=disconnect   revokes Halftime's access at Google and clears the cookie
-import { configured, origin, authUrl, cookie, tokenCookie, readToken, access, revoke, seal, STATE_COOKIE } from "./_oauth.js";
+import { configured, origin, authUrl, cookie, tokenCookie, readToken, access, revoke, seal, STATE_COOKIE, readUser } from "./_oauth.js";
 import { nightsFor } from "./_gh.js";
 import crypto from "node:crypto";
 
@@ -14,6 +14,7 @@ export default async function handler(req, res) {
   const op = new URL(req.url, "http://x").searchParams.get("op");
   if (req.method === "GET" && op === "start") {
     if (!configured() || !origin(req)) return go(res, "/v2?fitbit=off");
+    if (!readUser(req)) return go(res, "/v2?signin=needed"); // invite-only: sign in first
     const state = crypto.randomBytes(18).toString("base64url");
     res.setHeader("Set-Cookie", cookie(req, STATE_COOKIE, seal({ s: state, exp: Date.now() + 10 * 60000 }), 600));
     return go(res, authUrl(req, state));
@@ -22,6 +23,7 @@ export default async function handler(req, res) {
   if (req.method === "GET" && op === "nights") {
     if (!configured()) return res.status(200).json({ ok: true, connected: false, reason: "off" });
     try {
+      if (!readUser(req)) return res.status(200).json({ ok: true, connected: false, reason: "signed_out" });
       const token = await access(req, res);
       if (!token) return res.status(200).json({ ok: true, connected: false, reason: "not_connected" });
       const r = await nightsFor(token);

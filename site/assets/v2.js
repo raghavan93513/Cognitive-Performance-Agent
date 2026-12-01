@@ -582,6 +582,7 @@
         ${li("Your answers.", "The sleep hours you type when you start a session, which sleep tracker you have (if any), how tired you say you are (if you rate it), two taps after a break Halftime suggested, your check-in after each session, and a 10-question survey after a few sessions.")}
         ${li("How you use the app.", COMPUTER ? "Screens, clicks, scrolling, time on each screen and rough mouse paths." : "Screens, taps, scrolling, time on each screen and rough finger paths.")}
         ${li("Your device, IP address and rough location", "(city and region).")}
+        ${li("Your Google sign-in.", "Only to check you're on the test list. Your name and email stay in your own browser; Halftime's server doesn't keep them.")}
         ${li("If you turn on notifications:", `a push address for ${here}, used only to send your break.`)}</ul></section>
       <section class="card"><h2>What isn't</h2><ul class="clist">
         ${li("Which apps you use, your Screen Time, messages, photos, contacts or exact location.", "")}
@@ -593,6 +594,30 @@
         ${li("Who sees it.", "The four students on the project team, for the course report, with names removed. How long it's kept isn't set yet.")}
         ${li("Wellness, not medicine.", "Halftime suggests study breaks. It doesn't diagnose or treat anything.")}
         ${li("You can stop any time.", `Sources & privacy → Delete my data removes everything from the server and ${here}.`)}</ul></section>`;
+  }
+  // ---------- invite-only (2026-12-01): "Sign in with Google" before anything else. Only the Google accounts the team has
+  // added as test users get through Google's screen; /api/me says who is signed in. The sample week (?demo=week) stays open.
+  const ME = { known: false, signedIn: false, name: "", email: "" };
+  const meCache = () => store.get("ht2-me", null);
+  async function checkMe() {
+    if (DEMO) { ME.known = true; ME.signedIn = true; return; }
+    try {
+      const r = await (await fetch("/api/me", { cache: "no-store", credentials: "same-origin" })).json();
+      Object.assign(ME, { known: true, signedIn: !!r.signedIn, name: r.name || "", email: r.email || "" });
+      if (r.signedIn) store.set("ht2-me", { name: ME.name, email: ME.email, at: Date.now() }); else store.del("ht2-me");
+    } catch { const c = meCache(); Object.assign(ME, { known: true, signedIn: !!c, name: c ? c.name : "", email: c ? c.email : "" }); } // offline: trust the last answer
+  }
+  const firstName = () => (ME.name || "").split(" ")[0];
+  function drawSignin() {
+    if (!ME.known) return `<p class="lead center" aria-live="polite">Checking your sign-in…</p>`;
+    return `<header class="top"><p class="brand"><span class="dot" aria-hidden="true"></span>Halftime</p></header>
+      <h1 class="title">Halftime is invite-only for now.</h1>
+      <p class="lead">It's in a closed test. Sign in with the Google account the team added you with.</p>
+      <div class="go">${btn("Sign in with Google", "signin", "big")}
+        <p class="fine">Halftime uses your sign-in only to check you're on the test list. It gets your name and email, nothing else: not your Gmail, contacts or files.</p></div>
+      <section class="note"><h2>Not on the list?</h2><p>Google will say access is blocked. Ask the team to add your Google account, or look around the sample week first.</p>
+        <div class="row"><a class="btn ghost sm" href="/v2?demo=week">See a sample week</a></div></section>
+      <p class="foot">A class project (BINF 4070). A wellness tool, not medical advice.</p>`;
   }
   function drawConsent() {
     const c = consent();
@@ -866,6 +891,7 @@
           ${row("Notifications", esc(deliveryLine()), "notif", Push.state === "on" ? "On" : Push.state === "ask" ? "Off" : "")}
           ${row("Sleep tracker", b ? (b === "none" ? "No tracker" : esc(bandName())) : "Not asked yet", "band-change")}
           ${cloud() ? (cloudOn() ? row(`Disconnect ${cloud().name}`, `Stops Halftime reading it, and cancels the access at ${cloud().via}`, "cloud-disconnect", "") : row(`Connect ${cloud().name}`, cs().reason === "reconnect" ? `The connection expired. Sign in with ${cloud().via} again` : `Sign in with ${cloud().via} to read ${cloud().reads}`, "cloud-connect")) : ""}
+          ${ME.signedIn && !DEMO ? row(`Signed in as ${esc(firstName() || ME.email)}`, `${esc(ME.email)} · Sign out of Halftime on ${here}`, "signout", "") : ""}
           ${row("Everything that's collected", "The full list from the consent screen", "collected")}
           ${row("Delete my data", `From the server and ${here}. Can't be undone.`, "delete", "")}
         </div>
@@ -900,7 +926,7 @@
   function closeSheet() { sheet = null; paintSheet(); }
 
   // ---------- draw
-  const VIEWS = { today: drawToday, week: drawWeek, consent: drawConsent, band: drawBand, setup: drawSetup, live: drawLive, break: drawBreak, stale: drawStale, checkin: drawCheckin, done: drawDone, sus: drawSus, delete: drawDelete };
+  const VIEWS = { signin: drawSignin, today: drawToday, week: drawWeek, consent: drawConsent, band: drawBand, setup: drawSetup, live: drawLive, break: drawBreak, stale: drawStale, checkin: drawCheckin, done: drawDone, sus: drawSus, delete: drawDelete };
   // a redraw that lands between a finger going down and coming up would swallow the tap: wait for the finger
   let fingerDown = false, drawLater = false;
   function draw() {
@@ -954,6 +980,12 @@
     drawnAt = Date.now(); lastKey = k;
     // tabs and sheets
     if (k === "tab") { if (!tabView()) return; howOpen = false; return go(v); }
+    if (k === "signin") { sev("signin", "start"); sflush(); location.href = "/api/me?op=start"; return; }
+    if (k === "signout") {
+      if (S) { closeSheet(); return toast("Finish this session first."); }
+      closeSheet(); fetch("/api/me?op=signout", { method: "POST", credentials: "same-origin" }).catch(() => {});
+      store.del("ht2-me"); Object.assign(ME, { signedIn: false, name: "", email: "" }); sev("signin", "signout"); toast("Signed out of Halftime."); return go("signin");
+    }
     if (k === "privacy") return openSheet("privacy");
     if (k === "talk") { sev("talk_open", view, S ? { study: S.id, arm: S.arm } : {}); return openSheet("talk"); }
     if (k === "sheet-close") return closeSheet();
@@ -1108,8 +1140,22 @@
     if (S && S.phase === "checkin") { checkin = S.ck || { step: "finished", task: null, finished: null, pull: null }; S.ck = checkin; view = "checkin"; }
     else if (S) { view = home(); cardOpen = !!(S.cue && S.cue.shownAt && !S.cue.done); }
     const t = Qs.get("tab"); if (!S && t === "week") view = "week";
+    const wanted = view; if (!DEMO) { const c = meCache(); if (c) Object.assign(ME, { known: true, signedIn: true, name: c.name, email: c.email }); else view = "signin"; }
     booted = true;
-    if (S && (view === "live" || view === "break")) { tickT = setInterval(tick, 1000); tick(); }
+    // back from "Sign in with Google" (/api/fitbit-callback → /v2?signin=…)
+    const si = Qs.get("signin");
+    if (si && !DEMO) {
+      try { const u = new URL(location.href); u.searchParams.delete("signin"); history.replaceState(null, "", u.pathname + u.search + u.hash); } catch {}
+      sev("signin", si);
+    }
+    checkMe().then(() => {
+      if (!ME.signedIn) { if (view !== "signin") { clearInterval(tickT); tickT = null; } view = "signin"; draw(); }
+      else if (view === "signin") { view = wanted === "signin" ? "today" : wanted; draw(); if (S && (view === "live" || view === "break") && !tickT) { tickT = setInterval(tick, 1000); tick(); } }
+      const msg = { ok: ME.signedIn ? `Signed in${firstName() ? ` as ${firstName()}` : ""}.` : "", denied: "You didn't sign in.", not_invited: "That Google account isn't on Halftime's test list. Ask the team to add it.", needed: "Sign in first, then connect your tracker.", error: "Sign-in didn't work. Please try again.", off: "Sign-in isn't switched on here yet." }[si] || "";
+      if (msg) toast(msg);
+      if (ME.signedIn) cloudSync(false);
+    });
+    if (S && (view === "live" || view === "break")) { tickT = setInterval(tick, 1000); tick(); } // (not while the sign-in screen is up)
     pushOpen = false;
     draw();
     screen(view);
@@ -1133,12 +1179,12 @@
     for (const k of Object.keys(CLOUD)) {
       const r = Qs.get(k); if (!r || DEMO) continue;
       const nm = CLOUD[k].name;
-      const msg = { connected: `${nm} connected. Halftime reads your ${CLOUD[k].reads}.`, denied: `${nm} wasn't connected: access wasn't allowed.`, no_sleep: `Halftime needs the sleep permission. Connect ${nm} again and allow sleep.`, off: `${nm} sign-in isn't switched on here yet.`, error: `${nm} couldn't connect. Please try again.` }[r] || "";
+      const msg = { connected: `${nm} connected. Halftime reads your ${CLOUD[k].reads}.`, denied: `${nm} wasn't connected: access wasn't allowed.`, no_sleep: `Halftime needs the sleep permission. Connect ${nm} again and allow sleep.`, off: `${nm} sign-in isn't switched on here yet.`, signed_out: `Sign in to Halftime first, then connect ${nm}.`, error: `${nm} couldn't connect. Please try again.` }[r] || "";
       if (r === "connected") { store.set("ht2-band", k); justConnected = true; }
       sev(CLOUD[k].src + "_connect", r); if (msg) setTimeout(() => toast(msg), 300);
       try { const u = new URL(location.href); u.searchParams.delete(k); history.replaceState(null, "", u.pathname + u.search + u.hash); } catch {}
     }
-    cloudSync(justConnected);
+    if (ME.signedIn) cloudSync(justConnected);
     if (standalone() && !sget("ht-pwa-seen")) { sset("ht-pwa-seen", "1"); if (window.HT && !DEMO) HT.event("pwa", { value: "standalone_open", extra: { app: "v2" } }); }
   }
   window.V2 = { init, link: () => L.compute({ nights: nights(), sessions: logList() }), view: () => view };

@@ -3,7 +3,7 @@
 //   GET  ?op=status       { configured, connected }
 //   GET  ?op=nights       { connected, lastSync, nights, days, workouts } for the last 28 days
 //   POST ?op=disconnect   revokes Halftime's access at WHOOP and clears the cookie
-import { origin, cookie, seal } from "./_oauth.js";
+import { origin, cookie, seal, readUser } from "./_oauth.js";
 import { configured, authUrl, tokenCookie, readToken, access, revoke, snapshotFor, WHOOP_STATE } from "./_whoop.js";
 import crypto from "node:crypto";
 
@@ -14,6 +14,7 @@ export default async function handler(req, res) {
   const op = new URL(req.url, "http://x").searchParams.get("op");
   if (req.method === "GET" && op === "start") {
     if (!configured() || !origin(req)) return go(res, "/v2?whoop=off");
+    if (!readUser(req)) return go(res, "/v2?signin=needed"); // invite-only: sign in first
     const state = crypto.randomBytes(6).toString("base64url"); // WHOOP wants exactly 8 characters
     res.setHeader("Set-Cookie", cookie(req, WHOOP_STATE, seal({ s: state, exp: Date.now() + 10 * 60000 }), 600));
     return go(res, authUrl(req, state));
@@ -22,6 +23,7 @@ export default async function handler(req, res) {
   if (req.method === "GET" && op === "nights") {
     if (!configured()) return res.status(200).json({ ok: true, connected: false, reason: "off" });
     try {
+      if (!readUser(req)) return res.status(200).json({ ok: true, connected: false, reason: "signed_out" });
       const token = await access(req, res);
       if (!token) return res.status(200).json({ ok: true, connected: false, reason: "not_connected" });
       return res.status(200).json({ ok: true, connected: true, fetchedAt: new Date().toISOString(), ...(await snapshotFor(token)) });

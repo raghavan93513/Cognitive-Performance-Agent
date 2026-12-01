@@ -84,3 +84,25 @@ export async function access(req, res) {
   res.setHeader("Set-Cookie", tokenCookie(req, { rt: j.refresh_token || t.rt, at: j.access_token, atUntil: Date.now() + (j.expires_in - 60) * 1000, since: t.since }));
   return j.access_token;
 }
+
+// ---------- "Sign in with Google": who may use /v2 (added 2026-12-01). Invite-only: while the Google project is in
+// Testing mode, Google itself lets only the listed test users through, so the test-user list is the invite list
+// (Google Cloud → Google Auth Platform → Audience). ALLOWED_EMAILS (comma-separated), if set, is a second list on top.
+// The person's name and email live only in their own sealed cookie; the server keeps nothing.
+export const USER_COOKIE = "ht_user";
+const LOGIN_SCOPES = ["openid", "email", "profile"];
+const USER_DAYS = 30;
+export function loginUrl(req, state) {
+  const q = new URLSearchParams({ client_id: process.env.GOOGLE_OAUTH_CLIENT_ID, redirect_uri: origin(req) + CALLBACK, response_type: "code", scope: LOGIN_SCOPES.join(" "), prompt: "select_account", state });
+  return "https://accounts.google.com/o/oauth2/v2/auth?" + q;
+}
+// the ID token comes straight from Google's token endpoint over TLS (with our client secret), so its claims are trusted
+export function claims(idToken) {
+  try { return JSON.parse(Buffer.from(String(idToken).split(".")[1], "base64url").toString("utf8")); } catch { return null; }
+}
+export function allowed(email) {
+  const list = String(process.env.ALLOWED_EMAILS || "").split(",").map((s) => s.trim().toLowerCase()).filter(Boolean);
+  return !list.length || list.includes(String(email || "").toLowerCase());
+}
+export const userCookie = (req, u) => cookie(req, USER_COOKIE, u ? seal({ ...u, exp: Date.now() + USER_DAYS * 864e5 }) : "", USER_DAYS * 86400);
+export const readUser = (req) => { const u = unseal(cookies(req)[USER_COOKIE]); return u && u.email ? u : null; };

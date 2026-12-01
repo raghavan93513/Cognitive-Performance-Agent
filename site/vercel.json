@@ -2,6 +2,46 @@
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "cleanUrls": true,
   "trailingSlash": false,
+  "redirects": [
+    {
+      "source": "/app",
+      "destination": "/v2",
+      "permanent": false,
+      "missing": [
+        {
+          "type": "query",
+          "key": "preview"
+        }
+      ]
+    },
+    {
+      "source": "/start",
+      "destination": "/v2",
+      "permanent": false,
+      "missing": [
+        {
+          "type": "query",
+          "key": "preview"
+        }
+      ]
+    },
+    {
+      "source": "/desktop",
+      "destination": "/v2",
+      "permanent": false,
+      "missing": [
+        {
+          "type": "query",
+          "key": "preview"
+        }
+      ]
+    },
+    {
+      "source": "/preview",
+      "destination": "/v2",
+      "permanent": false
+    }
+  ],
   "headers": [
     {
       "source": "/(.*)",

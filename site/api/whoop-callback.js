@@ -1,6 +1,6 @@
 // /api/whoop-callback: where WHOOP sends someone back after "Grant" (or "Deny"). Checks the state, swaps the one-time
 // code for tokens, keeps them only in the person's own sealed cookie (see _whoop.js), and returns to /v2.
-import { origin, cookies, cookie, unseal } from "./_oauth.js";
+import { origin, cookies, cookie, unseal, readUser } from "./_oauth.js";
 import { configured, exchange, tokenCookie, WHOOP_STATE } from "./_whoop.js";
 
 export default async function handler(req, res) {
@@ -16,6 +16,7 @@ export default async function handler(req, res) {
   if (q.get("error")) return back(q.get("error") === "access_denied" ? "denied" : "error");
   if (!st || !q.get("state") || st.s !== q.get("state") || !q.get("code")) return back("error");
   try {
+    if (!readUser(req)) return back("signed_out"); // only a signed-in tester can connect a tracker
     const j = await exchange(req, q.get("code"));
     if (!j.refresh_token) return back("error"); // "offline" wasn't granted
     const granted = String(j.scope || "").split(/\s+/);

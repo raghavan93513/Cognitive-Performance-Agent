@@ -303,13 +303,11 @@ footer{padding-block:28px 40px;font:400 .875rem/1.5 var(--ui);color:var(--muted)
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{transition-duration:.01ms!important;animation:none!important}}
 </style>
 <script>
-/* Opened from the Home Screen: someone set up goes straight to the app, someone new straight to setup. */
+/* Opened from the Home Screen: straight to the app (/v2; it asks for the invite-only sign-in itself). */
 (function () { try {
   var alone = matchMedia("(display-mode: standalone)").matches || navigator.standalone === true;
-  var p = JSON.parse(localStorage.getItem("ht-profile") || "{}");
   if (!alone || /[?&]preview=1/.test(location.search)) return;
-  if (p.name && p.done && p.signedIn !== false) location.replace("/app");
-  else if (!p.name) location.replace("/start#account"); // installed from the landing page: set up here
+  location.replace("/v2");
 } catch (e) {} })();
 </script>
 </head>
@@ -317,7 +315,7 @@ footer{padding-block:28px 40px;font:400 .875rem/1.5 var(--ui);color:var(--muted)
 <div class="wrap">
   <header class="top">
     <a class="mark" href="#top" aria-label="Halftime"><i aria-hidden="true"></i>Halftime</a>
-    <a class="login" href="/start#login" data-track="header log in">Log in</a>
+    <a class="login" href="/v2" data-track="header sign in">Sign in</a>
   </header>
 
   <main id="top">
@@ -325,8 +323,8 @@ footer{padding-block:28px 40px;font:400 .875rem/1.5 var(--ui);color:var(--muted)
       <div>
         <h1>Every long study session needs a <em>halftime.</em></h1>
         <p class="lede"><strong>Two hours into studying, it's hard to tell if you need a break or should push on.</strong> Halftime suggests a short break when one fits, and always shows you why.</p>
-        <div class="ctas"><a class="btn dark" href="/start#account" data-track="hero create account">Create a demo account</a><a class="btn soft" href="/start#login" data-track="hero log in">Log in</a></div>
-        <p class="fineprint">For students and athletes. Built for Fitbit first, or no watch at all. Other watches are planned.<span class="joinlink"> <a href="#pilot">It's a class study, not open yet. What joining involves →</a></span></p>
+        <div class="ctas"><a class="btn dark" href="/v2" data-track="hero sign in">Sign in (invite only)</a><a class="btn soft" href="/v2?demo=week" data-track="hero sample week">See a sample week</a></div>
+        <p class="fineprint">Works with a WHOOP or a Fitbit, or no tracker at all.<span class="joinlink"> <a href="#pilot">It's a class study, not open yet. What joining involves →</a></span></p>
       </div>
 
       <div class="stage" id="try" aria-label="Try Halftime" data-attn="landing-demo">
@@ -479,7 +477,7 @@ footer{padding-block:28px 40px;font:400 .875rem/1.5 var(--ui);color:var(--muted)
 
     <section class="band" id="pilot" aria-labelledby="ask" data-attn="landing-join">
       <div class="ask2" id="tr-ask2">
-        <div><h2 id="ask">Sign-up isn't open yet.</h2><p>We're a student team. Our course staff have to OK the study before anyone's real data goes in, so for now everything here is a demo with made-up data.</p>
+        <div><h2 id="ask">Invite-only for now.</h2><p>We're a student team running a closed test: only people the team has added can sign in. Course staff still have to OK the study before it opens to anyone else. Everything on this page is sample data.</p>
           <p class="lead">If it opens, joining means:</p>
           <ul class="checks" id="tr-checks">
             <li class="ok">Installing a small app on your laptop, and adding Halftime to your iPhone.</li>
@@ -489,7 +487,7 @@ footer{padding-block:28px 40px;font:400 .875rem/1.5 var(--ui);color:var(--muted)
           </ul>
           <div class="tbd"><b>How long it runs</b><span>—</span><b>Who can join</b><span>—</span></div>
           <p class="later">We'll put these here before sign-up opens.</p></div>
-        <div class="ctas"><a class="btn dark" href="/start#account" data-track="join create account">Create a demo account</a></div>
+        <div class="ctas"><a class="btn dark" href="/v2?demo=week" data-track="join sample week">See a sample week</a></div>
       </div>
     </section>
   </main>
