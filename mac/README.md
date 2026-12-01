@@ -7,15 +7,21 @@ what a web page can't do: it notices when you step away from the Mac, so the stu
 minutes**, and five minutes away counts as a break. It's built and signed on each Mac, with no App Store and no Apple
 account, the same way as Peesta for Mac. Plan and decisions: [PLAN.md](PLAN.md).
 
-## Build and install
+## Install
+
+One line in Terminal (no Xcode, no git, about 10 seconds):
 
 ```bash
-xcode-select --install     # once, if the Command Line Tools aren't there yet
-./build.sh
+curl -fsSL https://halftime-study.vercel.app/mac/install.sh | bash
 ```
 
-`build.sh` builds `dist/Halftime.app`, signs it on this Mac, installs it to /Applications and opens it. The screens come
-from the website, so a web deploy updates the app by itself. Only the Mac parts need a rebuild.
+It downloads `Halftime.zip` (built for Apple silicon and Intel) from the Halftime site, puts the app in Applications and
+opens it. The installer is [site/mac/install.sh](../site/mac/install.sh), short enough to read first.
+
+**For developers:** `./build.sh` builds from source on this Mac, signs it ad hoc, installs it and opens it (needs the
+Xcode Command Line Tools). After changing the Mac app (`mac/Sources`), run `./release.sh` to refresh
+`site/mac/Halftime.zip`, then deploy `site/`. The screens come from the website, so a web deploy updates every installed
+app by itself; only Mac-side changes need a new download.
 
 ## What it reads from the Mac
 

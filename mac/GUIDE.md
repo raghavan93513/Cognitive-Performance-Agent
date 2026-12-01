@@ -4,24 +4,15 @@ Halftime tells you when to take a study break, and why. It looks at how long you
 
 You need a Mac with macOS 13 or newer, and a Google account that the team has added to Halftime's test list. If you're not on the list yet, ask Heramb.
 
-## 1. Install (about 5 minutes, once)
+## 1. Install (10 seconds, once)
 
-Open **Terminal** (press ⌘ Space, type "Terminal", press Return) and run these one at a time.
+Open **Terminal** (press ⌘ Space, type `Terminal`, press Return). Paste this line and press Return:
 
-1. Install Apple's developer tools. Skip this if you've done it before. A window pops up: click **Install** and wait for it to finish.
-   ```bash
-   xcode-select --install
-   ```
-2. Download Halftime.
-   ```bash
-   git clone -b heramb-setup+context https://github.com/raghavan93513/Cognitive-Performance-Agent.git
-   ```
-3. Build it and put it in your Applications folder. It opens by itself when it's done (about a minute).
-   ```bash
-   cd Cognitive-Performance-Agent/mac && ./build.sh
-   ```
+```bash
+curl -fsSL https://halftime-study.vercel.app/mac/install.sh | bash
+```
 
-Halftime is now in Applications. Drag it to your Dock if you like.
+That's it. Halftime downloads, goes into your Applications folder, and opens. No Xcode, no git, nothing else to install.
 
 ## 2. Sign in (once)
 
@@ -75,9 +66,9 @@ To change any of this, open **Sources & privacy** (top right of the window). You
 | *"WHOOP couldn't connect"* or *"Fitbit couldn't connect"* | Try again. For WHOOP, check that your membership is active. |
 | No notifications | System Settings → Notifications → Halftime → turn on **Allow notifications**. |
 | *"Can't reach Halftime"* | Check your internet. Halftime reopens by itself when you're back online. |
-| `./build.sh` says "xcrun: error" | Run `xcode-select --install` and try again. |
+| *"Couldn't download Halftime"* | Check your internet and paste the line again. |
 
-**Update:** the screens update by themselves. If the team asks you to rebuild, run `cd Cognitive-Performance-Agent && git pull && cd mac && ./build.sh`.
+**Update:** the screens update by themselves. If the team asks you to update the app, paste the install line again.
 
 **Remove:** quit Halftime (click the menu-bar icon → **Quit Halftime**), then drag Halftime from Applications to the Trash.
 

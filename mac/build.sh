@@ -8,8 +8,10 @@ HERE="$(cd "$(dirname "$0")" && pwd)"; cd "$HERE"
 NAME="Halftime"; EXE="Halftime"; ID="study.halftime.mac"; VER="1.0"
 BUILD="$(date -u +%y%m%d%H%M)"
 
-swift build -c release
-BIN="$(swift build -c release --show-bin-path)/$EXE"
+# UNIVERSAL=1 builds for Apple silicon and Intel in one app (release.sh uses it for the download)
+ARCHS=(); [ "${UNIVERSAL:-}" = "1" ] && ARCHS=(--arch arm64 --arch x86_64)
+swift build -c release ${ARCHS[@]+"${ARCHS[@]}"}
+BIN="$(swift build -c release ${ARCHS[@]+"${ARCHS[@]}"} --show-bin-path)/$EXE"
 
 # The icon, drawn from the brand mark (tools/icon.swift), at every size macOS asks for.
 ICONSET="$HERE/.build/AppIcon.iconset"
