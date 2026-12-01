@@ -106,7 +106,7 @@ export async function nightsFor(token) {
   ]);
   const rhr = dailyRhr(rhrP), hrv = dailyHrv(hrvP), all = nightsFromSleep(sleep), newest = all[all.length - 1];
   const from = newest ? new Date(Date.parse(newest.date + "T00:00:00Z") - 27 * 864e5).toISOString().slice(0, 10) : "";
-  const nights = all.filter((n) => n.date >= from).map((n) => ({ date: n.date, sleepMin: n.sleepMin, bed: n.bed, wake: n.wake, rhr: rhr[n.date] ?? null, hrv: hrv[n.date] ?? null }));
+  const nights = all.filter((n) => n.date >= from).map((n) => ({ date: n.date, sleepMin: n.sleepMin, bed: n.bed, wake: n.wake, wakeMin: n.wakeMin, rhr: rhr[n.date] ?? null, hrv: hrv[n.date] ?? null }));
   const dev = sleep[0] && sleep[0].dataSource && sleep[0].dataSource.device;
   const synced = sleep.map((p) => p.sleep && (p.sleep.updateTime || p.sleep.createTime)).filter(Boolean).sort().pop() || null;
   return { device: (dev && dev.displayName) || "Fitbit", lastSync: synced, nights, counts: { sleep: sleep.length, restingHeartRate: rhrP.length, hrv: hrvP.length } };

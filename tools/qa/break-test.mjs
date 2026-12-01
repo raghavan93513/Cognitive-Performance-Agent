@@ -62,5 +62,31 @@ eq("T never goes above 0.60", B.adapt(0.60, { dismissed: true }), 0.6);
 eq("T never goes below 0.25", B.adapt(0.25, { selfEarly: true }), 0.25);
 eq("no T yet starts from 0.40", B.adapt(null, {}), 0.4);
 
+// ---------- break-v1: the Mac's active minutes linked to the wearable's sleep pressure
+const V = B.v1;
+const at = (h, m = 0) => new Date(2026, 10, 30, h, m).getTime(); // local time
+const night = (wakeMin, extra = {}) => [{ date: "2026-11-30", sleepMin: 420, wakeMin, ...extra }];
+near("v1 weights add up to 1", V.W.D + V.W.F + V.W.L + V.W.H, 1, 1e-9);
+const rested = V.inputs({ nights: night(420), key: "2026-11-30", nowMs: at(14) });
+near("v1 rested at 2 pm (7 h awake), first session: break at 60 min", V.fireMin(rested, 0.40), 60, 0.5);
+eq("v1 hours awake at 2 pm after a 7 am wake", V.hoursAwake(420, at(14)), 7);
+eq("v1 hours awake at 1 am is 18, still the same study day", V.hoursAwake(420, new Date(2026, 11, 1, 1, 0).getTime()), 18);
+eq("v1 before waking after 5 am counts as 0", V.hoursAwake(420, at(6, 30)), 0);
+const debt = { ...rested, S: 1 };
+near("v1 two hours of sleep debt: break at ~40 min", V.fireMin(debt, 0.40), 40.2, 0.5);
+const late = V.inputs({ nights: night(420), key: "2026-11-30", nowMs: new Date(2026, 11, 1, 1, 0).getTime() });
+const lf = V.fireMin(late, 0.40);
+eq("v1 at 1 am (18 h awake) the break comes earlier than 60 min", lf < 60 && lf > 30, true);
+const longDay = V.inputs({ nights: night(420), key: "2026-11-30", nowMs: at(14), todayActiveMin: 240 });
+near("v1 4 h already studied today: break at ~45 min", V.fireMin(longDay, 0.40), 44.6, 0.5);
+const noWake = V.inputs({ nights: [{ date: "2026-11-30", sleepMin: 420 }], key: "2026-11-30", nowMs: at(23) });
+eq("v1 no wake time: W left out, not guessed", V.at(0, noWake).W, null);
+near("v1 a 5-minute break winds 60 min back to 40", V.afterBreak(60, 5), 40, 1e-9);
+eq("v1 a 15-minute break is a full reset", V.afterBreak(60, 15), 0);
+eq("v1 a 30-minute break is still just a full reset", V.afterBreak(60, 30), 0);
+eq("v1 the floor: never before 10 min", V.fireMin({ ...debt, F: 1, H: 1 }, 0.25), 10);
+const p = V.parts(30, { ...debt, F: 0.5, H: 0.5 });
+near("v1 'See why' parts add up to the score", p.rows.reduce((a, r) => a + r.adds, 0), V.score(30, { ...debt, F: 0.5, H: 0.5 }), 0.003);
+
 console.log(fails ? `\n${fails} FAILED` : "\nall passed");
 process.exit(fails ? 1 : 0);

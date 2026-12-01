@@ -77,6 +77,52 @@
   /* between sessions only: "Not now" means too early (T up), a break taken before B reached T means too late (T down) */
   const adapt = (T, { dismissed = false, selfEarly = false } = {}) => r2(clip((T == null ? T0 : T) + (dismissed ? STEP : 0) - (selfEarly ? STEP : 0), TMIN, TMAX));
 
+  /* ---------- break-v1 (2026-12-01, approved by Heramb): the Mac's laptop data linked to the wearable's.
+   * Sleep pressure P = max(S, W) speeds up the study clock (Lim & Dinges 2008: sleep loss enhances the time-on-task
+   * effect; Van Dongen 2003: lapses climb with time awake past ~16 h). Spec: 12-research/break-decision-formula.md.
+   *   t   active minutes since the last break (from the Mac app: a pause under 5 min still counts)
+   *   D*  = clip(t ÷ (90 × (1 − 0.33·P)), 0, 1)
+   *   L   studied today = clip((active minutes earlier today + t − 120) ÷ 240, 0, 1)
+   *   W   hours awake = clip((hours since the night's wake time − 14) ÷ 6, 0, 1), growing as the session goes on
+   *   B   = 0.60·D* + 0.15·F + 0.15·L + 0.10·H      → "Consider a break?" when B ≥ T (same T and adapt as v0)
+   * A break of b minutes winds t back by min(1, b ÷ 15): 15 minutes or more is a full reset. */
+  const V1 = "break-v1";
+  const W1 = { D: 0.60, F: 0.15, L: 0.15, H: 0.10 };
+  const PK = 0.33, AWAKE0 = 14, AWAKE_SPAN = 6, DAY0 = 120, DAY_SPAN = 240, RECOVER = 15, DAY_START = 300;
+  const minuteOfDay = (ms) => { const d = new Date(ms); return d.getHours() * 60 + d.getMinutes(); };
+  // hours awake at `ms`, from today's night's wake time (minute of day); null without a wake time
+  function hoursAwake(wakeMin, ms) {
+    if (wakeMin == null) return null;
+    const now = minuteOfDay(ms); let diff = now - wakeMin;
+    if (diff < 0) diff = now < DAY_START ? diff + 1440 : 0; // after midnight it's still the same study day
+    return diff / 60;
+  }
+  function inputsV1({ nights = [], key, rating = null, nowMs = Date.now(), todayActiveMin = 0 }) {
+    const base = inputs({ nights, key, rating }), night = nights.find((n) => n.date === key && n.wakeMin != null);
+    return { ...base, v: V1, wakeMin: night ? night.wakeMin : null, nowMs, A0: Math.max(0, todayActiveMin) };
+  }
+  // the state t active minutes into this stretch (W and L keep growing as the session goes on)
+  function at(t, inp) {
+    const ms = inp.nowMs + t * 60000, h = hoursAwake(inp.wakeMin, ms);
+    const Wv = h == null ? null : clip((h - AWAKE0) / AWAKE_SPAN);
+    const P = Math.max(inp.S || 0, Wv || 0), k = TREF * (1 - PK * P);
+    return { W: Wv, hoursAwake: h, P, k, D: clip(t / k), L: clip((inp.A0 + t - DAY0) / DAY_SPAN) };
+  }
+  const scoreV1 = (t, inp) => { const a = at(t, inp); return W1.D * a.D + W1.F * (inp.F || 0) + W1.L * a.L + W1.H * (inp.H || 0); };
+  // the active minute at which B reaches T (never before FLOOR); Infinity if it can't within 12 hours
+  function fireMinV1(inp, T = T0) {
+    if (scoreV1(FLOOR, inp) >= T) return FLOOR;
+    let lo = FLOOR, hi = 720; if (scoreV1(hi, inp) < T) return Infinity;
+    for (let i = 0; i < 40; i++) { const mid = (lo + hi) / 2; if (scoreV1(mid, inp) >= T) hi = mid; else lo = mid; }
+    return hi;
+  }
+  const afterBreak = (t, breakMin) => Math.max(0, t * (1 - clip(breakMin / RECOVER)));
+  function partsV1(t, inp) {
+    const a = at(t, inp), row = (k, value) => ({ k, w: W1[k], value: value == null ? null : r3(value), adds: value == null ? 0 : r3(W1[k] * value) });
+    return { rows: [row("D", a.D), row("F", inp.F), row("L", a.L), row("H", inp.H)], P: r3(a.P), S: inp.S == null ? null : r3(inp.S), W: a.W == null ? null : r3(a.W), hoursAwake: a.hoursAwake == null ? null : r2(a.hoursAwake), k: r2(a.k) };
+  }
+  const v1 = { version: V1, W: W1, PK, AWAKE0, AWAKE_SPAN, DAY0, DAY_SPAN, RECOVER, hoursAwake, inputs: inputsV1, at, load: (t, inp) => at(t, inp).D, score: scoreV1, fireMin: fireMinV1, afterBreak, parts: partsV1 };
+
   root.HalftimeBreak = { version: VERSION, W, TREF, T0, TMIN, TMAX, STEP, FLOOR, NOT_NOW, BREAK_MIN, DEBT_CAP,
-    sleep, hrv, fatigue, inputs, fixed, D, score, fireMin, parts, adapt, addDays };
+    sleep, hrv, fatigue, inputs, fixed, D, score, fireMin, parts, adapt, addDays, v1 };
 })(typeof window !== "undefined" ? window : globalThis);
