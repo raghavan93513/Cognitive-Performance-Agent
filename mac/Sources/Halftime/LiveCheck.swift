@@ -103,6 +103,12 @@ final class LiveCheck {
             }
         }
         report["menuBar"] = app.statusTitle.isEmpty ? "(mark only)" : app.statusTitle
+        // a picture of Today, kept on this Mac only (.build/ is never committed): it shows the person's own nights
+        if CommandLine.arguments.contains("--shot") {
+            let img: NSImage? = await withCheckedContinuation { c in web.takeSnapshot(with: nil) { i, _ in c.resume(returning: i) } }
+            if let img, let t = img.tiffRepresentation, let r = NSBitmapImageRep(data: t), let png = r.representation(using: .png, properties: [:]) { try? png.write(to: out.appendingPathComponent("today.png")) }
+            report["todayText"] = await js("document.querySelector('main').innerText") ?? ""
+        }
         let errs = await js("JSON.stringify(window.__errs || [])") as? String ?? "?"
         check("no page errors", errs == "[]", errs)
     }

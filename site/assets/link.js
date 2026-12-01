@@ -65,7 +65,7 @@
       out.progress = nights.length < NEED_NIGHTS
         ? { what: "night", have: nights.length, need: NEED_NIGHTS, text: `Learning you: night ${Math.max(nights.length, 0)} of ${NEED_NIGHTS}.` }
         : { what: "day", have: pairs.length, need: NEED_DAYS, text: `Learning you: study day ${pairs.length} of ${NEED_DAYS} after a logged night.` };
-      out.sentence = out.progress.text + (nights.length < NEED_NIGHTS ? " Log your sleep and study, and the link shows up here." : " Study on days you've logged your sleep.");
+      out.sentence = out.progress.text + (nights.length < NEED_NIGHTS ? " Log your sleep and study, and this comparison shows up here." : " Study on days you've logged your sleep.");
       return out;
     }
     if (shortP.length < MIN_SIDE || usualP.length < MIN_SIDE) {
@@ -77,7 +77,8 @@
     }
     out.state = "ready";
     const s = out.shorter, u = out.usualSide;
-    out.sentence = `After your ${s.n} shorter night${s.n === 1 ? "" : "s"} you kept ${s.kept} of ${s.planned} min; after usual nights, ${u.kept} of ${u.planned}. ${pairs.length} nights, so this could be chance.`;
+    // plain words (2026-12-01, after five testers asked "kept what?"): minutes studied of the minutes planned, on average
+    out.sentence = `After shorter nights you studied about ${s.kept} of the ${s.planned} min you planned; after usual nights, about ${u.kept} of ${u.planned}. Only ${pairs.length} nights so far, so this could be chance.`;
     out.diff = (u.kept / u.planned - s.kept / s.planned);
     return out;
   }

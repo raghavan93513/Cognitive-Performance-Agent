@@ -234,7 +234,7 @@
   // a tapped notification for this session opens /v2, not /app (sw.js matches the notification's session id to this)
   function rememberStudy(id) { try { if (window.caches && !DEMO) caches.open("halftime-v1").then((c) => c.put("/__v2study", new Response(id))).catch(() => {}); } catch {} }
   const deliveryLine = () => ({
-    mac: "Halftime for Mac shows it as a notification, even with the window in the back. Five minutes away from the keyboard counts as a break.",
+    mac: "You'll get a notification, and 5 minutes away from your Mac counts as a break.",
     on: COMPUTER ? "It arrives as a notification, even with this tab in the background." : "It arrives as a notification, even with the phone locked.",
     ask: COMPUTER ? "Turn on notifications to get it with this tab in the background." : "Turn on notifications to get it on a locked phone.",
     denied: COMPUTER ? "Notifications are blocked for this site in your browser, so it shows here while this tab is open." : "Notifications are off for Halftime in Settings, so it shows when you open the app.",
@@ -390,7 +390,7 @@
   function showCue(now) {
     const c = S.cue; c.shownAt = now; c.via = via(now, c.at); S.cues++;
     if (c.kind !== "keep" && S.endMin - sessMin(now) < c.breakMin + 1) { c.kind = "keep"; c.breakMin = 0; }
-    if (S.bf) { if (c.kind === "keep") S.bf.keepShown = true; c.B = Math.round(fx().score(sinceBreakMin(now), S.bf.inp) * 100) / 100; c.since = Math.round(sinceBreakMin(now)); }
+    if (S.bf) { if (c.kind === "keep") S.bf.keepShown = true; c.B = Math.round(fx().score(sinceBreakMin(now), S.bf.inp) * 100) / 100; c.since = Math.round(sinceBreakMin(now) * 100) / 100; } // unrounded, so See why's sums match the moment B reached T
     if (c.via === "app") Push.cancel(CUE_KINDS);
     sev("study_suggest", c.kind, { study: S.id, arm: S.arm, min: Math.round(sessMin(c.at)), late_s: Math.round(((now - c.at) * SPEED) / 1000), via: c.via, snoozes: c.snoozes, ...(S.bf ? { bf_b: c.B, bf_t: S.bf.T, since: c.since, repeat: c.repeat || 0 } : {}) });
     localNotice(cueHead(c), "Open Halftime to see why.");
@@ -615,69 +615,77 @@
   const rateRow = (s, on) => `<div class="row rate" role="group" aria-label="How tired, 1 to 5">${[1, 2, 3, 4, 5].map((r) => `<button type="button" class="chip" data-s="${s}" data-v="${r}" aria-pressed="${on === r}" aria-label="${r}, ${RATE_WORDS[r]}">${r}</button>`).join("")}</div>`;
   const topbar = (title) => `<header class="top"><p class="brand"><span class="dot" aria-hidden="true"></span>Halftime</p><button type="button" class="link" data-s="privacy" aria-haspopup="dialog">Sources &amp; privacy</button></header>${title ? `<p class="date">${esc(title)}</p>` : ""}`;
 
-  // ---------- Today: the two halves
-  function sampleHalves() {
-    return `<div class="halves sample" aria-label="Sample data: what Today looks like once you've used it">
-      <section class="half night"><p class="hl">Last night</p><p class="big">6<small>h</small>10</p><p class="hs">50 min less than your usual 7 h.</p></section>
-      <section class="half day"><p class="hl">Today</p><p class="big">42<small>min</small></p><p class="hs">kept of 50 planned${PHONE ? " · out of view 3 times" : ""}</p></section>
-      <p class="stamp">Sample data</p></div>
-      <p class="linkline">Halftime puts these two side by side. After a week it tells you, in one sentence, what your shorter nights did to your studying.</p>`;
+  // ---------- Today: layout A (2026-12-01; picked by Heramb after a five-persona review of five layouts,
+  // 25-journal/2026-12-01-icp-home-layouts). The one question: "When should I take my break today, and why?"
+  //   1. one big number ("about 25 min of study"), why in at most four bullets that keep their numbers, and how the
+  //      number is worked out (a starting rule, not learned from you yet), so it doesn't look more precise than it is
+  //   2. Start studying, and on a tired evening "Stop for tonight" just as big
+  //   3. two small boxes: last night's sleep (or how to add it, with no watch) and what you've studied today
+  // HRV appears only as a reason, explained in a few words; resting heart rate isn't on Home.
+  const roundQ = (min) => Math.max(15, Math.round(min / 15) * 15); // "about 2 h 15 min", not "2 h 18 min"
+  const srcLabel = (src) => (src === "whoop" || src === "whoop4" ? "WHOOP" : src === "fitbit" ? "Fitbit" : "");
+  // when today's first (or next) break would come if you started now, and the reasons, each with its number
+  function todayPlan() {
+    const n = nightFor(todayKey()), now = Date.now(), T = myT(), next = todaySessions().length > 0;
+    if (!V1) return null;
+    const inp = V1.inputs({ key: todayKey(), nights: n ? nights() : [], nowMs: now, todayActiveMin: todayActiveMin(now) });
+    const plain = Math.round(V1.fireMin(V1.inputs({ key: todayKey(), nights: [], nowMs: now, todayActiveMin: 0 }), T)), fire = V1.fireMin(inp, T);
+    if (!isFinite(fire) || !isFinite(plain)) return null;
+    const p = V1.parts(0, inp), why = [], dev = n && srcLabel(n.src);
+    if (inp.S > 0 && inp.sleep.debt > 0) why.push(inp.sleep.nights > 1 ? `<b>Sleep lately:</b> about ${hm(roundQ(inp.sleep.debt))} less than usual a night (last ${inp.sleep.nights} nights)` : `<b>Last night:</b> about ${hm(roundQ(inp.sleep.debt))} less sleep than usual`);
+    if (p.W > 0) why.push(`<b>Awake:</b> ${Math.floor(p.hoursAwake)} h since you woke up`);
+    if (p.rows.find((x) => x.k === "L").value > 0) why.push(`<b>Studied today:</b> ${hm(inp.A0)} already`);
+    if (inp.H > 0) why.push(`<b>HRV</b> (a recovery signal${dev ? ` from your ${dev}` : ""}): ${inp.hrv.hrv} ms last night, usually ${inp.hrv.usualHrv} ms`);
+    return { n, inp, fire: Math.round(fire), plain, why, next, sooner: Math.round(fire) <= plain - 5, dev }; // a few minutes either way is a usual day
   }
-  function nightHalf() {
-    const key = todayKey(), n = nightFor(key);
-    if (!n) return `<section class="half night"><p class="hl">Last night</p><p class="big none" aria-label="No sleep logged">–</p>
-      ${cloud() && !cloudOn() ? `<button type="button" class="halfbtn" data-s="cloud-connect">Connect ${cloud().name}</button>` : cloud() ? `<p class="hs">${esc(cloudHint())}</p>` : ""}
-      <button type="button" class="halfbtn${cloud() ? " ghost" : ""}" data-s="sleep-open">${cloud() ? "Or type it" : "Add last night's sleep"}</button></section>`;
-    const u = L.usual(nights(), key), w = L.nightWords(n.sleepMin, u), sm = Math.round(n.sleepMin), h = Math.floor(sm / 60), m = sm % 60;
-    const heart = bandSrc(n.src) && (n.rhr != null || n.hrv != null)
-      ? `<dl class="heart">${n.rhr != null ? `<div><dt>Resting HR</dt><dd>${n.rhr} bpm</dd></div>` : ""}${n.hrv != null ? `<div><dt>HRV</dt><dd>${n.hrv} ms</dd></div>` : ""}</dl>` : "";
-    return `<section class="half night"><p class="hl">Last night</p><p class="big">${h}<small>h</small>${m ? String(m).padStart(2, "0") : ""}</p>
-      <p class="hs">${esc(w.text)}</p>${heart}
-      <p class="src">${n.src === "whoop4" ? "From your WHOOP 4.0, over Bluetooth" : n.src === "fitbit" ? "From your Fitbit, through Google" : n.src === "whoop" ? "From your WHOOP" : "Typed by you"}</p>${bandSrc(n.src) ? "" : `<button type="button" class="halfbtn ghost" data-s="sleep-open">Change</button>`}</section>`;
+  // the evening after a long or short-sleep day: stopping is offered as plainly as studying (testers, 2026-12-01)
+  function tiredEvening(t) {
+    const h = new Date().getHours();
+    return !!t && (h >= 19 || h < 5) && (t.fire <= t.plain - 15 || todayActiveMin() >= 180); // a real tired evening, not a 4-minute nudge
   }
-  function dayHalf() {
-    const list = todaySessions(), kept = list.reduce((a, s) => a + s.minutes, 0), planned = list.reduce((a, s) => a + s.planned, 0), away = list.reduce((a, s) => a + (s.awayN || 0), 0);
-    if (!list.length) return `<section class="half day"><p class="hl">Today</p><p class="big none" aria-label="No studying yet">–</p><p class="hs">No sessions yet today.</p></section>`;
-    return `<section class="half day"><p class="hl">Today</p><p class="big">${kept >= 60 ? `${Math.floor(kept / 60)}<small>h</small>${kept % 60 ? String(kept % 60).padStart(2, "0") : ""}` : `${kept}<small>min</small>`}</p>
-      <p class="hs">kept of ${dur(planned)} planned · ${plural(list.length, "session")}${list.some((x) => x.qa) ? " (test speed)" : ""}</p>${PHONE ? `<p class="src">${away ? `Out of view ${away === 1 ? "once" : away + " times"}` : "Never out of view"}</p>` : ""}</section>`;
+  function planCard(t) {
+    const first = t && t.next ? "Next" : "First", mine = Math.abs(myT() - BF.T0) > 0.001;
+    if (!t) return `<section class="plan"><p class="pk">Ready when you are</p><p class="ps">Start a session. Halftime counts your study minutes, looks at how you slept, and suggests a break once, with its reasons.</p></section>`;
+    const status = !t.n ? "No sleep logged for last night, so this is study time alone." : t.sooner ? `Sooner than a usual ${t.plain} min, because of:` : "A usual day, so a usual break.";
+    const how = `How it's worked out: a starting rule the team is testing, ${mine ? "adjusted to you by your last sessions" : "the same for everyone at first, not learned from you yet"}. ${t.dev ? `Sleep from your ${t.dev}` : t.n ? "Sleep typed by you" : "No sleep"}${MAC ? ", study time from this Mac (never apps, sites or keys)" : ""}. No AI reads any of it.`;
+    return `<section class="plan" aria-label="Today's break"><p class="pk">${first} break after about</p><p class="pn">${t.fire}<small>min of study</small></p>
+      <p class="ps">${status}</p>${t.sooner && t.why.length ? `<ul>${t.why.map((w) => `<li><span>${w}</span></li>`).join("")}</ul>` : ""}
+      <p class="pf">${esc(how)}</p></section>`;
   }
-  function changesLine() {
-    const n = nightFor(todayKey()); if (!n) return "";
-    const F = V1 || BF, now = Date.now(), T = myT(), at = { key: todayKey(), nowMs: now, todayActiveMin: todayActiveMin(now) };
-    const inp = V1 ? V1.inputs({ ...at, nights: nights() }) : BF.inputs({ nights: nights(), key: todayKey() });
-    const fire = Math.round(F.fireMin(inp, T)), plain = Math.round(V1 ? V1.fireMin(V1.inputs({ ...at, nights: [] }), T) : BF.fireMin({}, T));
-    if (!isFinite(fire) || !isFinite(plain)) return "";
-    if (V1) { // break-v1: counted in active minutes; it says what brings it sooner, if anything
-      const p = V1.parts(0, inp), why = [];
-      if (inp.S > 0) why.push(`${hm(inp.sleep.debt)} less sleep than usual lately`);
-      if (p.W > 0) why.push(`${Math.floor(p.hoursAwake)} h awake`);
-      if (p.rows.find((x) => x.k === "L").value > 0) why.push(`${hm(inp.A0)} studied today`);
-      if (inp.H > 0) why.push("last night's HRV below your usual");
-      return `<p class="changes">Halftime's ${todaySessions().length ? "next" : "first"} break today: about <b>${fire} active min</b> in${fire < plain && why.length ? `, sooner than ${plain} because of ${why.join(" and ")}` : ""}.</p>`;
-    }
-    if (fire >= plain) return `<p class="changes">Your recent sleep${inp.H != null ? " and HRV don't" : " doesn't"} move Halftime's first break today: about <b>${plain} min</b> in.</p>`;
-    const why = [inp.S > 0 ? `${hm(inp.sleep.debt)} less sleep than usual over your last ${plural(inp.sleep.nights, "night")}` : "", inp.H > 0 ? "last night's HRV below your usual" : ""].filter(Boolean).join(" and ");
-    return `<p class="changes">${cap(why)} ${inp.S > 0 && inp.H > 0 ? "bring" : "brings"} Halftime's first break to about <b>${fire} min</b> in, instead of ${plain}.</p>`;
+  function sleepMini(t) {
+    const n = t ? t.n : nightFor(todayKey());
+    if (!n) return `<section class="mini"><p class="hl">Last night's sleep</p><p class="mb none">–</p><p class="mt">Not logged yet.</p>
+      <div class="mbtns">${cloud() && !cloudOn() ? btn(`Connect ${cloud().name}`, "cloud-connect", "ghost sm") : ""}${btn(cloud() ? "Or type it" : "Add it", "sleep-open", "ghost sm")}</div></section>`;
+    const u = L.usual(nights(), todayKey()), sm = Math.round(n.sleepMin), d = u.mid != null ? sm - u.mid : null;
+    const vs = d == null ? `learning your usual (${u.n} of ${u.need} nights)` : Math.abs(d) < 15 ? "about your usual" : `${hm(Math.abs(d))} ${d < 0 ? "less" : "more"} than usual`;
+    return `<section class="mini"><p class="hl">Last night's sleep</p><p class="mb">${hm(sm)}</p><p class="mt">${esc(vs)}</p>
+      <p class="ms">${srcLabel(n.src) ? `From your ${srcLabel(n.src)}` : "Typed by you"}${bandSrc(n.src) ? "" : ` · <button type="button" class="link sm" data-s="sleep-open">Change</button>`}</p></section>`;
+  }
+  function studyMini() {
+    const list = todaySessions(), kept = list.reduce((a, x) => a + x.minutes, 0);
+    return `<section class="mini"><p class="hl">Studied today</p><p class="mb${list.length ? "" : " none"}">${list.length ? hm(kept) : "–"}</p>
+      <p class="mt">${list.length ? `${plural(list.length, "session")}${list.some((x) => x.qa) ? " (test speed)" : ""}` : "Nothing yet today."}</p></section>`;
   }
   function linkLine(k) {
     if (k.state !== "learning") return k.sentence;
     const left = k.progress.need - k.progress.have;
     return k.progress.what === "night"
-      ? `${left} more logged night${left === 1 ? "" : "s"}, and Halftime starts putting your sleep beside your studying.`
-      : `${left} more study day${left === 1 ? "" : "s"} after a logged night, and the link shows up here.`;
+      ? `Halftime needs ${left} more night${left === 1 ? "" : "s"} of sleep to learn what's usual for you.`
+      : `After ${left} more study day${left === 1 ? "" : "s"}, Halftime will show whether your short nights cost you study time.`;
   }
   function drawToday() {
-    const fresh = !logList().length && !typedNights().length && !whoopNights().length && !cloudNights().length && !cloudOn();
-    const link = L.compute({ nights: nights(), sessions: logList() }), run = shortRun();
+    const link = L.compute({ nights: nights(), sessions: logList() }), run = shortRun(), t = todayPlan(), tired = tiredEvening(t);
     const installNote = Push.state === "install" && !store.get("ht2-install-hide", false)
-      ? `<section class="note" data-attn="v2-install"><h2>Want your break on a locked phone?</h2><p>Add Halftime to your Home Screen${fresh ? " first" : ""}. In Safari only, it shows when you open the page.${fresh ? "" : " The Home Screen app starts fresh: what's here stays in Safari."}</p>
+      ? `<section class="note" data-attn="v2-install"><h2>Want your break on a locked phone?</h2><p>Add Halftime to your Home Screen. In Safari only, it shows when you open the page.</p>
         ${hintOpen ? `<ol class="steps"><li>Tap the <b>Share</b> button (or <b>•••</b>, then <b>Share</b>).</li><li>Choose <b>Add to Home Screen</b>, then <b>Add</b>.</li><li>Open <b>Halftime</b> from your Home Screen.</li></ol>` : ""}
         <div class="row">${btn(hintOpen ? "Hide the steps" : "Show me how", "hint", "ghost sm")}${btn("Not now", "install-hide", "ghost sm")}</div></section>` : "";
     return `${topbar(longDate(Date.now()))}
-      <h1 class="title">${fresh ? "Last night, and today." : "Your two halves"}</h1>
-      ${fresh ? sampleHalves() : `<div class="halves">${nightHalf()}${dayHalf()}</div><p class="linkline">${esc(linkLine(link))}</p>${link.state === "ready" || link.state === "one_side" ? `<button type="button" class="link" data-s="tab" data-v="week">See the week</button>` : ""}`}
-      ${fresh ? "" : changesLine()}
-      <div class="go">${btn("Start studying", "start", "big")}<p class="fine">${fresh ? "Halftime times your session and speaks up once, when a break would help, with its reasons." : esc(deliveryLine())}</p></div>
+      <h1 class="sr">Today</h1>
+      ${planCard(t)}
+      <div class="go">${tired ? `<div class="row two">${btn("Start studying", "start", "big")}${btn("Stop for tonight", "tonight", "big ghost")}</div>` : btn("Start studying", "start", "big")}
+        <p class="fine">When you start, you can say how tired you are. That can bring the break sooner. ${esc(deliveryLine())}</p></div>
+      <div class="minis">${sleepMini(t)}${studyMini()}</div>
+      <p class="fine lk">${esc(linkLine(link))} <button type="button" class="link sm" data-s="tab" data-v="week">How your sleep affects your studying ›</button></p>
       ${run ? `<section class="note care" data-attn="v2-care"><h2>Several short nights</h2><p>${run.short} of your last ${run.of} nights were under 6 hours. If it's more than a busy week, talking to someone can help.</p>${btn("Talk to someone", "talk", "ghost sm")}</section>` : ""}
       ${installNote}
       ${Push.state === "ask" && consent() && joined() ? `<p class="fine center"><button type="button" class="link sm" data-s="push-on">Turn on notifications</button> to get your break on a locked phone.</p>` : ""}
@@ -707,9 +715,9 @@
     const sessRows = log.slice(0, 10).map((s) => `<li><span class="when">${esc(dayName(s.startAt))}<br>${esc(clock(s.startAt))}</span><span><b>${esc(s.plan || "Study session")}</b><br><span class="what">kept ${s.minutes} of ${s.planned} min · ${plural(s.breaks, "break")}${s.awayN ? ` · out of view ${s.awayN}×` : ""} · ${s.arm === "pomodoro" ? "fixed timer" : "Halftime timing"}${s.qa ? " · test" : ""}</span></span></li>`).join("");
     return `${topbar("Your last seven days")}
       <h1 class="title">Your week</h1>
-      <section class="card" data-attn="v2-week-pairs"><div class="phead"><span></span><span>Night</span><span>Studying kept</span></div><ul class="pairs">${rows}</ul>
+      <section class="card" data-attn="v2-week-pairs"><div class="phead"><span></span><span>Night</span><span>Studied (of planned)</span></div><ul class="pairs">${rows}</ul>
         <p class="fine">The red tick is your usual night (after 7 nights). An outlined bar is a shorter night: 45 min or more under your usual.</p></section>
-      <section class="card" data-attn="v2-week-link"><h2>The link</h2>${linkBlock}
+      <section class="card" data-attn="v2-week-link"><h2>How your sleep affects your studying</h2>${linkBlock}
         <button type="button" class="link sm" data-s="how" aria-expanded="${howOpen}">${howOpen ? "Hide how it's worked out" : "How it's worked out"}</button>
         ${howOpen ? `<div class="how"><p>Plain code compares two numbers; no AI is involved. For each day you studied, it takes the minutes you kept on the timer (breaks left out) against the minutes you planned. It splits those days by the night before: <b>shorter</b> (45 min or more under your usual) or <b>usual</b>. Your usual is the middle night of the 28 days before, once there are 7.</p><p>It needs ${L.NEED_NIGHTS} logged nights and ${L.NEED_DAYS} study days after them, with at least 2 on each side, before it says anything. With this few nights a difference can easily be chance, so it always says how many it rests on. Method: ${esc(link.v)}.</p></div>` : ""}</section>
       <section class="card" data-attn="v2-week-sessions"><h2>Sessions</h2>${log.length ? `<ul class="log">${sessRows}</ul>` : `<p class="fine">None yet. Start one from Today.</p>`}</section>
@@ -1089,6 +1097,13 @@
         <p class="sh-p fine">How long the team keeps it isn't set yet. It's used for the BINF 4070 course report.</p>
         <button type="button" class="btn ghost" data-s="sheet-close">Close</button>`;
     }
+    if (sheet === "tonight") {
+      const done = todayActiveMin(), run = shortRun();
+      return `<h2 class="sh-t" id="sheet-title">Done for tonight</h2>
+        <p class="sh-p">Good call. ${done >= 1 ? `You studied ${hm(done)} today. ` : ""}Sleep helps today's studying stick, and a longer night moves tomorrow's first break later.</p>
+        ${run ? `<p class="sh-p">${run.short} of your last ${run.of} nights were under 6 hours. If it's more than a busy week, talking to someone can help.</p>` : ""}
+        <div class="col">${btn("Close", "sheet-close", "big")}${run ? btn("Talk to someone", "talk", "ghost") : ""}</div>`;
+    }
     if (sheet === "talk") return `<h2 class="sh-t" id="sheet-title">Talk to someone</h2>
       <p class="sh-p">Halftime is a study timer, not a counselor. If tiredness, stress or low mood keep coming back, talking to a person helps more than any timer.</p>
       <ul class="reads"><li><b>Your campus counseling service</b><span>Columbia students: Counseling and Psychological Services (CPS). The team is confirming the exact contact to put here.</span></li>
@@ -1179,6 +1194,7 @@
       store.del("ht2-me"); Object.assign(ME, { signedIn: false, name: "", email: "" }); sev("signin", "signout"); toast("Signed out of Halftime."); return go("signin");
     }
     if (k === "privacy") return openSheet("privacy");
+    if (k === "tonight") { sev("stop_tonight", "home", { today_min: Math.round(todayActiveMin()) }); sflush(); return openSheet("tonight"); }
     if (k === "talk") { sev("talk_open", view, S ? { study: S.id, arm: S.arm } : {}); return openSheet("talk"); }
     if (k === "sheet-close") return closeSheet();
     if (k === "sleep-open") return openSheet("sleep");

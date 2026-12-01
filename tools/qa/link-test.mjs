@@ -41,7 +41,7 @@ const r = L.compute({ nights: ns, sessions: sess, now });
 eq("ready with enough nights on both sides", r.state, "ready");
 eq("shorter side", [r.shorter.n, r.shorter.kept, r.shorter.planned], [4, 40, 50]);
 eq("usual side", [r.usualSide.n, r.usualSide.kept, r.usualSide.planned], [10, 48, 50]);
-eq("the sentence says the count and 'could be chance'", r.sentence, "After your 4 shorter nights you kept 40 of 50 min; after usual nights, 48 of 50. 14 nights, so this could be chance.");
+eq("the sentence says the count and 'could be chance'", r.sentence, "After shorter nights you studied about 40 of the 50 min you planned; after usual nights, about 48 of 50. Only 14 nights so far, so this could be chance.");
 eq("kept is capped at the plan (going over isn't 'more kept')", L.compute({ nights: ns, sessions: sess.map((s) => ({ ...s, minutes: 90 })), now }).usualSide.kept, 50);
 eq("test-speed sessions are left out", L.compute({ nights: ns, sessions: sess.map((s) => ({ ...s, qa: true })), now }).state, "learning");
 eq("a 1 am session counts for the day before", L.compute({ nights: ns, sessions: [{ startAt: at("2026-11-19", 1), planned: 50, minutes: 40 }], now }).pairs.map((p) => p.date), ["2026-11-18"]);

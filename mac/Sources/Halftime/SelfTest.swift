@@ -247,12 +247,14 @@ final class SelfTest {
         _ = await tap("done")
         check("Done → Today", await viewIs("today"))
         check("menu bar menu, no session: Start Studying…", menuTitles().contains("Start Studying…"), menuTitles())
-        check("Today shows the next break in active minutes", await waitFor("!document.querySelector('.changes') || /active min/.test(document.querySelector('.changes').textContent)", 2))
+        check("Today leads with the break as one number", await waitFor("document.querySelector('.plan .pn') && /min of study/.test(document.querySelector('.plan').textContent) && /How it's worked out/.test(document.querySelector('.plan').textContent)", 2), await js("(document.querySelector('.plan') || {}).innerText") ?? "")
+        check("Today: two small boxes (sleep, studied)", await waitFor("document.querySelectorAll('.minis .mini').length === 2", 2))
+        check("Today: no resting heart rate on Home", await waitFor("!/Resting heart rate/.test(document.querySelector('main').textContent)", 1))
 
         // Sources & privacy and its rows
         check("Sources & privacy opens", both(await tap("privacy"), (await sheetOn())))
         check("it says what the Mac app reads", await waitFor("/Time away from this Mac/.test(document.getElementById('sheet').textContent)", 2))
-        check("Notifications row: the Mac shows them", await waitFor("/Halftime for Mac shows it as a notification/.test(document.getElementById('sheet').textContent)", 2))
+        check("Notifications row: the Mac shows them", await waitFor("/You.ll get a notification/.test(document.getElementById('sheet').textContent)", 2))
         await snapshot("08-sources")
         _ = await tap("collected")
         check("Everything that's collected: consent, with the Mac line", both(await viewIs("consent"), (await waitFor("/On this Mac\\./.test(document.querySelector('main').textContent)", 2))))

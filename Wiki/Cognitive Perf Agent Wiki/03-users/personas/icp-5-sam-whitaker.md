@@ -9,7 +9,7 @@ lifecycle: draft
 lifecycle_changed: 2026-11-04
 tier: supporting
 created: 2026-11-04T22:40:00Z
-updated: 2026-11-15T18:00:00Z
+updated: 2026-12-01T05:30:00Z
 ---
 
 # ICP_5 — Sam Whitaker (he/him)
@@ -42,8 +42,14 @@ The score line from each `/icp` session, newest last. Scale 1–10: Clarity · T
 | 2026-11-05 | [[25-journal/2026-11-05-icp-moments]] Landing 'When is it?' moments demo (iPhone) · picked Late night | I'D USE IT (late nights) | 8 · 7 · 7 · 6 · 8 · 8 · 5 | 7 (+1) | 0.50 · 0.35 · 0.65 | Named campus counseling line on the late-night card after repeated short nights |
 | 2026-11-05 | [[25-journal/2026-11-05-icp-hero]] Landing hero only (iPhone) | I'D USE IT (Late night chip; headline alone MEH) | 8 · 7 · n/a · 5 · 7 · 8 · n/a | 7 | n/a · 0.35 · n/a | Headline and bold line include stopping for the night, not only an afternoon break |
 | 2026-11-15 | [[25-journal/2026-11-15-icp-three-problems]] Three-problem reframe: free wearable view + device-use tracking + sleep-to-device link (concept, no screens) | I'D QUIT | 6 · 5 · 4 · 4 · 5 · 3 · 3 | 4 (−3) | 0.20 · 0.10 · 0.35 | Name campus counseling (and how to reach it) when short nights persist, before any sleep-to-scrolling number |
+| 2026-12-01 | [[25-journal/2026-12-01-icp-home-layouts]] Mac app home: five layouts (Now, A–D), tired + rested (laptop stills) | MEH | 7 · 6 · n/a · 4 · 5 · 6 · 4 | 5 (+1) | 0.30 · 0.15 · 0.65 | A 'Stop for tonight' button as big as Start studying on the tired evening |
 
 ## Open asks
+
+- **New 2026-12-01:** 'Stop for tonight' as big as Start studying on a tired evening (2026-12-01)
+- **New 2026-12-01:** Explain HRV in one line or drop it; show the typed (Oura) version (2026-12-01)
+- **New 2026-12-01:** Name campus counseling and how to reach it when short nights persist (9th ask, not fixed 2026-12-01)
+- **New 2026-12-01:** Cut the big black sleep tile: it's the morning score again (2026-12-01)
 
 Marked at the hero test (2026-11-05). ✅ fixed · ◐ partly fixed · ⬜ not fixed · 🆕 new.
 

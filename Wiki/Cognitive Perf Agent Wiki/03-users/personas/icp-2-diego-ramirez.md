@@ -9,7 +9,7 @@ lifecycle: draft
 lifecycle_changed: 2026-11-04
 tier: supporting
 created: 2026-11-04T22:40:00Z
-updated: 2026-11-15T18:00:00Z
+updated: 2026-12-01T05:30:00Z
 ---
 
 # ICP_2 — Diego Ramírez (he/him)
@@ -42,8 +42,13 @@ The score line from each `/icp` session, newest last. Scale 1–10: Clarity · T
 | 2026-11-05 | [[25-journal/2026-11-05-icp-moments]] Landing 'When is it?' moments demo (iPhone) · picked After practice | MEH | 8 · 8 · 6 · 6 · 8 · 7 · 4 | 6 (+1) | 0.30 · 0.20 · 0.55 | Garmin supported, with 'your coach never sees this' beside it |
 | 2026-11-05 | [[25-journal/2026-11-05-icp-hero]] Landing hero only (iPhone) | MEH | 8 · 7 · n/a · 5 · 6 · 7 · 4 | 6 (=) | 0.30 · 0.20 · 0.55 | Device line names Garmin (or 'not yet') plus 'your coach never sees it' |
 | 2026-11-15 | [[25-journal/2026-11-15-icp-three-problems]] Three-problem reframe: free wearable view + device-use tracking + sleep-to-device link (concept, no screens) | I'D QUIT | 6 · 5 · 4 · 4 · 4 · n/a · 3 | 4 (−2) | 0.15 · 0.05 · 0.30 | Link number split by practice / lift / travel / off days |
+| 2026-12-01 | [[25-journal/2026-12-01-icp-home-layouts]] Mac app home: five layouts (Now, A–D), tired + rested (laptop stills) | I'D QUIT (no Mac) | 8 · 6 · n/a · 3 · 5 · 6 · 2 | 3 (−1) | 0.05 · 0.10 · 0.60 | Run on my Windows laptop; layout: A with plain statuses + a 'Training today' bullet |
 
 ## Open asks
+
+- **New 2026-12-01:** Windows (or browser) version (2026-12-01, worse: Mac only)
+- **New 2026-12-01:** 'Training today' line so low HRV after a lift day is explained (2026-12-01)
+- **New 2026-12-01:** Say the break's length and what to do under the number (2026-12-01)
 
 Marked at the hero test (2026-11-05). ✅ fixed · ◐ partly fixed · ⬜ not fixed · 🆕 new.
 

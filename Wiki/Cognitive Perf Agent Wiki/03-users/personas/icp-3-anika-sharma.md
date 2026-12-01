@@ -9,7 +9,7 @@ lifecycle: draft
 lifecycle_changed: 2026-11-04
 tier: supporting
 created: 2026-11-04T22:40:00Z
-updated: 2026-11-15T18:00:00Z
+updated: 2026-12-01T05:30:00Z
 ---
 
 # ICP_3 — Anika Sharma (she/her)
@@ -42,8 +42,14 @@ The score line from each `/icp` session, newest last. Scale 1–10: Clarity · T
 | 2026-11-05 | [[25-journal/2026-11-05-icp-moments]] Landing 'When is it?' moments demo (laptop + iPhone) · picked Late night | MEH | 8 · 5 · 6 · 5 · 5 · 7 · 3 | 5 (+1) | 0.10 · 0.20 · 0.40 | 'Where it goes' block: storage, retention, AI fields, who sees pilot data |
 | 2026-11-05 | [[25-journal/2026-11-05-icp-hero]] Landing hero only (laptop + iPhone) | MEH | 8 · 5 · n/a · 4 · 4 · 7 · n/a | 5 | 0.05 · 0.20 · 0.40 | Hero line on what the laptop app records, OS, where it goes, whether AI sees it |
 | 2026-11-15 | [[25-journal/2026-11-15-icp-three-problems]] Three-problem reframe: free wearable view + device-use tracking + sleep-to-device link (concept, no screens) | MEH | 7 · 4 · 6 · 4 · 3 · n/a · 3 | 4 (−1) | 0.15 · 0.10 · 0.30 | 'What's recorded and where it goes' screen before any connect or install: fields, storage, retention, AI yes/no, one-button delete |
+| 2026-12-01 | [[25-journal/2026-12-01-icp-home-layouts]] Mac app home: five layouts (Now, A–D), tired + rested (laptop stills) | I'D QUIT (Linux) | 8 · 5 · 5 · 4 · 5 · 7 · 2 | 4 (=) | 0.05 · 0.15 · 0.50 | Show how 'about 25 min' was worked out (rule or my data, with n) and how often it's been right |
 
 ## Open asks
+
+- **New 2026-12-01:** Linux (2026-12-01, worse: Mac only)
+- **New 2026-12-01:** Under the number: rule vs my data, n, and 'about' (2026-12-01)
+- **New 2026-12-01:** One on-screen line: counts minutes at this Mac, no apps/sites/keys, whether AI sees HRV (2026-12-01)
+- **New 2026-12-01:** 'Done for tonight' next to Start studying on a tired evening (2026-12-01)
 
 Marked at the hero test (2026-11-05). ✅ fixed · ◐ partly fixed · ⬜ not fixed · 🆕 new.
 

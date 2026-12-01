@@ -76,7 +76,29 @@ body:not([data-view="today"]):not([data-view="week"]) main{padding-bottom:calc(e
 .halfbtn.ghost{background:transparent;border:1px solid var(--well2);color:var(--on2);margin-top:10px;font-weight:500}
 .halfbtn{margin-top:auto;min-height:44px;border-radius:14px;background:var(--well2);color:var(--on);font:600 .9375rem/1.2 var(--ui);padding:10px 12px;text-align:left}
 .heart{display:grid;gap:4px;margin-top:10px;font:400 .8125rem/1.3 var(--ui);color:var(--on2)}
-.heart div{display:flex;justify-content:space-between;gap:6px}.heart dd{font-family:var(--mono);color:var(--on)}
+.heart div{display:flex;flex-wrap:wrap;justify-content:space-between;gap:0 6px}.heart dd{font-family:var(--mono);color:var(--on)}
+.heart .hw{flex-basis:100%;font:400 .75rem/1.3 var(--ui);color:var(--on3);margin-bottom:4px}
+/* Today, layout A (2026-12-01): the break as one big number, why in short bullets, then two small boxes */
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+.plan{margin-top:16px;padding:20px 20px 16px;border-radius:26px;background:var(--card)}
+.plan .pk{font:500 .875rem/1.2 var(--ui);color:var(--muted)}
+.plan .pn{font:300 5rem/.95 var(--ui);letter-spacing:-.055em;margin-top:10px;white-space:nowrap}
+.plan .pn small{font:500 1.0625rem/1 var(--ui);letter-spacing:0;color:var(--muted);margin-left:8px}
+.plan .ps{font:500 1rem/1.4 var(--ui);color:var(--ink);margin-top:12px;text-wrap:pretty}
+.plan ul{list-style:none;display:grid;gap:6px;margin-top:8px}
+.plan li{display:flex;gap:10px;font:400 .9375rem/1.4 var(--ui);color:var(--ink2)}
+.plan li::before{content:"";flex:none;width:7px;height:7px;border-radius:50%;background:var(--ink);margin-top:.5em}
+.plan li b{font-weight:600;color:var(--ink)}
+.plan .pf{font:400 .8125rem/1.45 var(--ui);color:var(--muted);margin-top:14px;padding-top:10px;border-top:1px solid var(--line)}
+.minis{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:20px}
+.mini{display:flex;flex-direction:column;padding:14px 16px;border-radius:18px;background:var(--card);min-width:0}
+.mini .mb{font:300 1.875rem/1 var(--ui);letter-spacing:-.04em;margin-top:10px;white-space:nowrap}
+.mini .mb.none{color:var(--muted)}
+.mini .mt{font:400 .875rem/1.35 var(--ui);color:var(--ink2);margin-top:6px}
+.mini .ms{font:400 .8125rem/1.35 var(--ui);color:var(--muted);margin-top:auto;padding-top:8px}
+.mini .mbtns{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
+.fine.lk{text-align:left;margin-top:14px}
+.go .row.two{margin-top:0}
 .halves.sample .stamp{position:absolute;left:50%;bottom:10px;transform:translateX(-50%);padding:5px 10px;border-radius:999px;background:var(--paper);border:1px solid var(--line);font:500 .75rem/1 var(--mono);color:var(--ink2);white-space:nowrap}
 .halves.sample .half{padding-bottom:40px}
 .linkline{font:500 1.0625rem/1.45 var(--ui);margin-top:16px;text-wrap:pretty}

@@ -67,11 +67,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenu
     private var askedNotifications = UserDefaults.standard.bool(forKey: "AskedNotifications")
     var selfTest: SelfTest?
     var liveCheck: LiveCheck?
+    var scenario: Scenario?
+    private var rehearsal: Bool { selfTest != nil || scenario != nil }
     /// The self-test records notifications here instead of showing them.
     var notificationLog: [(id: String, title: String, body: String)] = []
 
     func applicationDidFinishLaunching(_ notification: Notification) {
-        let testing = CommandLine.arguments.contains("--selftest")
+        let testing = CommandLine.arguments.contains("--selftest") || CommandLine.arguments.contains("--scenario")
         main = MainWindowController()
         main.onMessage = { [weak self] type, body in self?.message(type, body) }
         away = AwayWatcher(idle: testing ? FakeIdle() : SystemIdle())
@@ -88,6 +90,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenu
             main.window?.setFrameAutosaveName("HalftimeSelfTest")
             selfTest = SelfTest(app: self, outDir: URL(fileURLWithPath: out))
             selfTest?.start()
+            return
+        }
+        if let i = CommandLine.arguments.firstIndex(of: "--scenario") {
+            let out = CommandLine.arguments.indices.contains(i + 1) ? CommandLine.arguments[i + 1] : NSTemporaryDirectory()
+            main.quiet = true
+            main.window?.setFrameAutosaveName("HalftimeSelfTest")
+            scenario = Scenario(app: self, outDir: URL(fileURLWithPath: out))
+            scenario?.start()
             return
         }
         if let i = CommandLine.arguments.firstIndex(of: "--livecheck") {
@@ -133,7 +143,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenu
         away.active = s.state == "live" || s.state == "card" || s.state == "away"
         if !s.running || s.state == "break" { if away.awaySince != nil { away.reset() } }
         // notifications: asked once, when the first session starts (the moment it's obviously useful)
-        if s.running && !before.running && !askedNotifications && selfTest == nil {
+        if s.running && !before.running && !askedNotifications && !rehearsal {
             askedNotifications = true
             UserDefaults.standard.set(true, forKey: "AskedNotifications")
             UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound]) { _, _ in }
@@ -176,7 +186,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenu
     }
 
     func notify(id: String, title: String, body: String, category: String) {
-        if selfTest != nil { notificationLog.append((id, title, body)); return }
+        if rehearsal { notificationLog.append((id, title, body)); return }
         let c = UNMutableNotificationContent()
         c.title = title
         c.body = body

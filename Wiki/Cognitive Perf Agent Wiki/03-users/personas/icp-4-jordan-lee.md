@@ -9,7 +9,7 @@ lifecycle: draft
 lifecycle_changed: 2026-11-04
 tier: supporting
 created: 2026-11-04T22:40:00Z
-updated: 2026-11-15T18:00:00Z
+updated: 2026-12-01T05:30:00Z
 ---
 
 # ICP_4 — Jordan Lee (they/them)
@@ -42,8 +42,14 @@ The score line from each `/icp` session, newest last. Scale 1–10: Clarity · T
 | 2026-11-05 | [[25-journal/2026-11-05-icp-moments]] Landing 'When is it?' moments demo (iPhone SE + small laptop) · picked Late night, no watch | MEH | 8 · 7 · 7 · 6 · 7 · 7 · 3 | 6 (=) | 0.30 · 0.30 · 0.60 | No-watch late-night card from night one (calendar bedtime math), not a week of 'not enough data yet' |
 | 2026-11-05 | [[25-journal/2026-11-05-icp-hero]] Landing hero only (iPhone SE + small laptop) | MEH | 8 · 7 · n/a · 5 · 6 · 6 · 3 | 6 (=) | 0.25 · 0.25 · 0.60 | Demo opens on 'No watch' + 'No watch needed' in the bold line |
 | 2026-11-15 | [[25-journal/2026-11-15-icp-three-problems]] Three-problem reframe: free wearable view + device-use tracking + sleep-to-device link (concept, no screens) | MEH | 6 · 6 · 5 · 4 · 5 · 4 · 3 | 5 (−1) | 0.25 · 0.15 · 0.40 | A no-watch version of the new number from night one (one-tap sleep or shift end time) |
+| 2026-12-01 | [[25-journal/2026-12-01-icp-home-layouts]] Mac app home: five layouts (Now, A–D), tired + rested (laptop stills) | I'D QUIT (no Mac) | 8 · 6 · n/a · 4 · 6 · 3 · 2 | 4 (−1) | 0.05 · 0.15 · 0.65 | Windows (or browser) version, with the no-watch home screen shown |
 
 ## Open asks
+
+- **New 2026-12-01:** Windows (2026-12-01, worse: Mac only)
+- **New 2026-12-01:** Show the typed-sleep, no-watch home screen (HRV absent, not 'no data') (2026-12-01)
+- **New 2026-12-01:** 'Short session, then sleep' / 'Stop for tonight' next to Start on a tired evening (2026-12-01)
+- **New 2026-12-01:** Cut 'of 3 h planned' (a quota in disguise) (2026-12-01)
 
 Marked at the hero test (2026-11-05). ✅ fixed · ◐ partly fixed · ⬜ not fixed · 🆕 new.
 

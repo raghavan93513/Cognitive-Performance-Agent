@@ -1,0 +1,172 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Halftime Home Layouts</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@300;400;500;600;700&family=Geist+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+/* Layout: a review page. A day switch (rested / tired) at the top, then five home-screen layouts side by side, each in a
+   drawn Mac window at /v2's real sizes, scaled to fit. Page chrome follows the viewer's theme; the windows are /v2's
+   light paper look in both. Sample data only. */
+:root{
+  --bg:#ECEAE4; --fg:#141414; --fg2:#46453F; --mute:#64625C; --rule:#D8D5CD; --chip:#FFFFFF; --chipOn:#141414; --chipOnFg:#F4F3EF; --focus:#0F5E46;
+  --paper:#F4F3EF; --card:#FFFFFF; --ink:#141414; --ink2:#46453F; --muted:#64625C; --line:#E3E1DB; --track:#E6E4DE;
+  --night:#000; --on:#FFF; --on2:rgba(255,255,255,.76); --on3:rgba(255,255,255,.56); --well:#1C1C1E; --well2:#2C2C2E; --mint:#8ED6BC; --mintInk:#0F5E46;
+  --ui:"Geist", system-ui, -apple-system, sans-serif; --mono:"Geist Mono", ui-monospace, Menlo, monospace;
+}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#121211;--fg:#F1F0EC;--fg2:#C9C7C0;--mute:#9A988F;--rule:#2E2D2A;--chip:#24231F;--chipOn:#F1F0EC;--chipOnFg:#121211;--focus:#8ED6BC;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#121211;--fg:#F1F0EC;--fg2:#C9C7C0;--mute:#9A988F;--rule:#2E2D2A;--chip:#24231F;--chipOn:#F1F0EC;--chipOnFg:#121211;--focus:#8ED6BC;color-scheme:dark}
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:var(--bg);color:var(--fg);font:400 16px/1.5 var(--ui);font-variant-numeric:tabular-nums}
+.page{max-width:1500px;margin:0 auto;padding-block:36px 64px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));display:grid;gap:28px}
+header{display:grid;gap:10px;max-width:72ch}
+h1{font:600 clamp(1.75rem,4vw,2.5rem)/1.05 var(--ui);letter-spacing:-.03em;text-wrap:balance}
+header p{color:var(--fg2)}
+.bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.bar span{font:500 .8125rem/1 var(--mono);color:var(--mute);margin-right:4px}
+.bar button{font:500 .875rem/1 var(--ui);min-height:36px;padding:0 14px;border-radius:18px;border:1px solid var(--rule);background:var(--chip);color:var(--fg);cursor:pointer}
+.bar button[aria-pressed="true"]{background:var(--chipOn);color:var(--chipOnFg);border-color:var(--chipOn)}
+.bar button:focus-visible{outline:3px solid var(--focus);outline-offset:2px}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(270px,1fr));gap:22px 18px}
+figure{display:grid;gap:10px;min-width:0}
+figcaption{display:grid;gap:2px}
+figcaption b{font:600 1rem/1.25 var(--ui)}
+figcaption span{font-size:.875rem;color:var(--fg2)}
+figcaption em{font:500 .75rem/1 var(--mono);font-style:normal;color:var(--mute)}
+.frame{position:relative;width:100%;aspect-ratio:600/860;max-width:100%;border-radius:12px;overflow:hidden;box-shadow:0 0 0 .5px rgba(0,0,0,.25),0 14px 40px rgba(0,0,0,.18);background:var(--paper)}
+.stage{position:absolute;left:0;top:0;width:600px;height:860px;transform-origin:0 0}
+.note{font-size:.875rem;color:var(--mute);max-width:80ch}
+
+/* the Mac window and /v2 inside it (sizes from site/v2.html) */
+.win{position:absolute;inset:0;background:var(--paper);color:var(--ink);font:400 16px/1.45 var(--ui)}
+.strip{height:52px;display:flex;align-items:center;justify-content:center;border-bottom:1px solid var(--line);position:relative}
+.lights{position:absolute;left:20px;top:20px;display:flex;gap:8px}.lights i{width:12px;height:12px;border-radius:50%;background:#FF5F57}.lights i:nth-child(2){background:#FEBC2E}.lights i:nth-child(3){background:#28C840}
+.seg{display:flex;padding:2px;border-radius:8px;background:var(--track);font:500 13px/1 var(--ui)}.seg span{padding:6px 18px;border-radius:6px;color:var(--muted)}.seg span.on{background:var(--card);color:var(--ink);box-shadow:0 1px 2px rgba(0,0,0,.12)}
+.v{padding:14px 40px 0}
+.top{display:flex;justify-content:space-between;align-items:center;min-height:40px}
+.brand{display:flex;align-items:center;gap:8px;font:600 16px/1 var(--ui)}.dot{width:9px;height:9px;border-radius:50%;background:var(--mint);box-shadow:0 0 0 2px var(--ink) inset}
+.ul{font:500 15px/1 var(--ui);color:var(--ink2);text-decoration:underline;text-underline-offset:3px}
+.date{font:500 14px/1.2 var(--ui);color:var(--muted);margin-top:12px}
+.title{font:600 30px/1.08 var(--ui);letter-spacing:-.03em;margin-top:6px;text-wrap:balance}
+.lead{font:400 16px/1.5 var(--ui);color:var(--ink2);margin-top:10px}
+.btn{display:flex;align-items:center;justify-content:center;min-height:56px;border-radius:18px;background:var(--ink);color:var(--paper);font:600 18px/1 var(--ui);margin-top:18px}
+.fine{font:400 13px/1.45 var(--ui);color:var(--muted);margin-top:8px;text-align:center}
+.kick{font:500 13px/1.2 var(--ui);color:var(--muted);margin-top:22px}
+.halves{display:grid;grid-template-columns:1fr 1fr;margin-top:10px;border-radius:24px;overflow:hidden;background:var(--card)}
+.half{padding:16px 15px 14px;min-width:0;display:flex;flex-direction:column}.half.night{background:var(--night);color:var(--on)}
+.hl{font:500 13px/1 var(--ui);color:var(--muted)}.night .hl{color:var(--on3)}
+.big{font:300 46px/1 var(--ui);letter-spacing:-.05em;margin-top:14px;white-space:nowrap}.big small{font:500 15px/1 var(--ui);letter-spacing:0;color:var(--muted);margin:0 3px 0 2px}.night .big small{color:var(--on3)}
+.hs{font:400 14px/1.35 var(--ui);margin-top:8px;color:var(--ink2)}.night .hs{color:var(--on2)}
+.heart{display:grid;gap:2px;margin-top:10px;font:400 12.5px/1.3 var(--ui);color:var(--on2)}
+.heart div{display:flex;flex-wrap:wrap;justify-content:space-between}.heart b{font:500 12.5px var(--mono);color:var(--on)}.heart small{flex-basis:100%;font-size:11.5px;color:var(--on3);margin-bottom:3px}
+.src{font:400 12px/1.3 var(--ui);color:var(--on3);margin-top:auto;padding-top:10px}
+.linkline{font:500 16px/1.45 var(--ui);margin-top:6px}
+.more{font:500 15px/1 var(--ui);color:var(--ink2);text-decoration:underline;text-underline-offset:3px;margin-top:12px;display:inline-block}
+.foot{font:400 12px/1.4 var(--ui);color:var(--muted);text-align:center;margin-top:20px}
+.why{list-style:none;display:grid;gap:6px;margin-top:12px}
+.why li{display:flex;gap:10px;align-items:baseline;font:400 15px/1.35 var(--ui);color:var(--ink2)}
+.why li::before{content:"";flex:none;width:7px;height:7px;border-radius:50%;background:var(--ink);transform:translateY(-1px)}
+.hero{margin-top:16px;padding:22px 22px 20px;border-radius:26px;background:var(--card)}
+.hero .k{font:500 14px/1 var(--ui);color:var(--muted)}
+.hero .n{font:300 86px/.95 var(--ui);letter-spacing:-.055em;margin-top:12px}.hero .n small{font:500 18px/1 var(--ui);letter-spacing:0;color:var(--muted);margin-left:8px}
+.hero .s{font:500 15px/1.35 var(--ui);color:var(--ink2);margin-top:10px}
+.minis{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:14px}
+.mini{padding:12px 14px;border-radius:18px;background:var(--card)}.mini.dark{background:var(--night);color:var(--on)}
+.mini .hl{font-size:12.5px}.mini.dark .hl{color:var(--on3)}.mini .b{font:300 32px/1 var(--ui);letter-spacing:-.04em;margin-top:8px}.mini .b small{font:500 13px;letter-spacing:0;color:var(--muted);margin-left:2px}.mini.dark .b small{color:var(--on3)}
+.mini .t{font:400 12.5px/1.35 var(--ui);color:var(--ink2);margin-top:6px}.mini.dark .t{color:var(--on2)}
+.card{margin-top:16px;padding:22px 22px 18px;border-radius:28px;background:var(--night);color:var(--on)}
+.card .k{font:500 12px/1 var(--mono);color:var(--on3)}
+.card .q{font:600 30px/1.05 var(--ui);letter-spacing:-.03em;margin-top:12px}
+.card .why li{color:var(--on2)}.card .why li::before{background:var(--mint)}
+.card .btn{background:var(--on);color:#000;margin-top:18px;min-height:52px;border-radius:26px;font-size:17px}
+.card .fine{color:var(--on3)}
+.list{margin-top:14px;border-radius:18px;background:var(--card);overflow:hidden}
+.row{display:grid;grid-template-columns:1fr auto auto;gap:12px;align-items:baseline;padding:11px 16px;border-bottom:1px solid var(--line)}.row:last-child{border-bottom:0}
+.row .l{font:500 15px/1.3 var(--ui)}.row .v2{font:500 14px var(--mono)}.row .st{font:400 13px/1 var(--ui);color:var(--muted);min-width:92px;text-align:right}
+.row .st.flag{color:var(--ink);font-weight:600}
+.answer{margin-top:18px;padding:16px 18px;border-radius:18px;border:1.5px solid var(--ink);display:flex;justify-content:space-between;align-items:baseline;gap:10px}
+.answer b{font:600 20px/1.2 var(--ui)}.answer span{font:400 14px var(--ui);color:var(--ink2)}
+.sample{position:absolute;right:12px;bottom:12px;padding:5px 10px;border-radius:999px;background:var(--paper);border:1px solid var(--line);font:500 12px/1 var(--mono);color:var(--ink2)}
+</style>
+</head>
+<body>
+<div class="page">
+  <header>
+    <h1>Five ways to lay out Halftime's home screen</h1>
+    <p>Each picture is the Mac window at its real size, scaled down. "Now" is the rewrite from today. The other four are the layouts you can pick from. Switch between a rested day and a tired day to see how each one handles both.</p>
+  </header>
+  <div class="bar" role="group" aria-label="Which day">
+    <span>DAY</span>
+    <button type="button" data-day="tired" aria-pressed="true">Tired evening</button>
+    <button type="button" data-day="rested" aria-pressed="false">Rested morning</button>
+  </div>
+  <div class="grid" id="grid"></div>
+  <p class="note">Sample data, the same made-up student as the app test: three short nights, 16 hours awake, a low HRV and 3 hours studied (tired), or a normal night (rested). The break times are break-v1's real answers for that data, before any tiredness tap.</p>
+</div>
+<script>
+(() => {
+  "use strict";
+  const D = {
+    tired: { fire: 25, plain: 60, next: true, sleep: ["5", ""], sleepWords: "2 h 23 min less than your usual 7 h 23 min.", sleepShort: "2 h 23 less than usual",
+      hrv: ["41 ms", "low for you · usually 60 ms"], rhr: ["64 bpm", "higher than usual · usually 58 bpm"], studied: ["3", ""], studiedWords: "of 3 h planned · 1 session",
+      why: ["Short nights lately (about 2 h 18 min less a night)", "16 hours awake", "3 h studied already", "A low HRV last night"],
+      link: "After your 5 shorter nights you kept 84 of 102 min; after usual nights, 86 of 94. 12 nights, so this could be chance.",
+      list: [["Sleep last night", "5 h", "short", true], ["Sleep lately", "−2 h 18 a night", "short", true], ["Awake", "16 h", "long day", true], ["HRV", "41 ms", "low for you", true], ["Studied today", "3 h", "", false]] },
+    rested: { fire: 60, plain: 60, next: false, sleep: ["7", "50"], sleepWords: "27 min more than your usual 7 h 23 min.", sleepShort: "27 min more than usual",
+      hrv: ["66 ms", "normal for you · usually 61 ms"], rhr: ["58 bpm", "normal for you · usually 58 bpm"], studied: null, studiedWords: "Nothing yet today.",
+      why: [], link: "After 3 more study days, Halftime will show whether your short nights cost you study time.",
+      list: [["Sleep last night", "7 h 50", "usual", false], ["Sleep lately", "as usual", "", false], ["Awake", "1 h", "", false], ["HRV", "66 ms", "normal for you", false], ["Studied today", "–", "", false]] },
+  };
+  const win = (inner) => `<div class="win"><div class="strip"><span class="lights"><i></i><i></i><i></i></span><span class="seg"><span class="on">Today</span><span>Week</span></span></div><div class="v">
+    <div class="top"><p class="brand"><span class="dot"></span>Halftime</p><span class="ul">Sources &amp; privacy</span></div><p class="date">Monday, Nov 30</p>${inner}</div><span class="sample">Sample data</span></div>`;
+  const big = (a, b) => `${a}<small>h</small>${b}`;
+  const first = (d) => (d.next ? "next" : "first");
+  const head = (d) => (d.fire < d.plain - 3 ? `Take your ${first(d)} break after about ${d.fire} min of study.` : `Your ${first(d)} break comes after about ${d.fire} min of study.`);
+  const reason = (d) => (d.why.length ? `Sooner than a usual ${d.plain} min, because of ${d.why.map((w, i) => (i ? w.charAt(0).toLowerCase() + w.slice(1) : w.charAt(0).toLowerCase() + w.slice(1))).join(", ").replace(/, ([^,]*)$/, " and $1")}.` : "You slept about as usual, so nothing moves it today.");
+  const bullets = (d, dark) => (d.why.length ? `<ul class="why">${d.why.map((w) => `<li>${w}</li>`).join("")}</ul>` : `<ul class="why"><li>${dark ? "Slept about as usual" : "You slept about as usual, so nothing moves it today"}</li></ul>`);
+  const halves = (d) => `<div class="halves"><section class="half night"><p class="hl">Last night's sleep</p><p class="big">${big(...d.sleep)}</p><p class="hs">${d.sleepWords}</p>
+      <dl class="heart"><div><dt>HRV</dt><b>${d.hrv[0]}</b><small>${d.hrv[1]}</small></div><div><dt>Resting heart rate</dt><b>${d.rhr[0]}</b><small>${d.rhr[1]}</small></div></dl><p class="src">From your WHOOP</p></section>
+      <section class="half"><p class="hl">Studied today</p><p class="big">${d.studied ? big(...d.studied) : "–"}</p><p class="hs">${d.studiedWords}</p></section></div>`;
+  const L = {
+    now: { name: "Now", sub: "Today's rewrite: the answer as a sentence, then the boxes.", draw: (d) => win(`<h2 class="title">${head(d)}</h2><p class="lead">${reason(d)}</p><span class="btn">Start studying</span>
+      <p class="fine">Sooner if you say you're tired when you start.</p><p class="kick">Last night, and today so far</p>${halves(d)}<p class="kick">How your sleep affects your studying</p><p class="linkline">${d.link}</p>`) },
+    A: { name: "A · Break first, big", sub: "One big number, reasons as bullets, Start, then two small boxes.", draw: (d) => win(`<section class="hero"><p class="k">${d.next ? "Next" : "First"} break after</p><p class="n">${d.fire}<small>min of study</small></p>
+      <p class="s">${d.why.length ? `Sooner than a usual ${d.plain} min, because of:` : "A usual day, so a usual break."}</p>${d.why.length ? bullets(d) : ""}</section><span class="btn">Start studying</span>
+      <div class="minis"><div class="mini dark"><p class="hl">Last night's sleep</p><p class="b">${d.sleep[0]}<small>h</small>${d.sleep[1]}</p><p class="t">${d.sleepShort} · HRV ${d.hrv[1].split(" ·")[0]}</p></div>
+      <div class="mini"><p class="hl">Studied today</p><p class="b">${d.studied ? `${d.studied[0]}<small>h</small>` : "–"}</p><p class="t">${d.studied ? d.studiedWords : "Nothing yet"}</p></div></div>
+      <span class="more">How your sleep affects your studying ›</span>`) },
+    B: { name: "B · Boxes first", sub: "Last night and today on top, then the answer and Start under them.", draw: (d) => win(`<h2 class="title" style="font-size:26px">Last night, and today so far</h2>${halves(d)}
+      <h2 class="title" style="font-size:24px;margin-top:22px">${head(d)}</h2><p class="lead" style="font-size:15px">${reason(d)}</p><span class="btn">Start studying</span>`) },
+    C: { name: "C · One card", sub: "Everything in one black card, like the break suggestion. Details move to Week.", draw: (d) => win(`<section class="card"><p class="k">TODAY</p><p class="q">${d.next ? "Next" : "First"} break after about ${d.fire} min</p>
+      <ul class="why"><li>Slept ${d.sleep[0]} h${d.sleep[1] ? " " + d.sleep[1] : ""}, ${d.sleepShort}</li>${d.why.filter((w) => !/^Short nights/.test(w)).map((w) => `<li>${w}</li>`).join("")}${d.why.length ? "" : "<li>HRV normal for you</li>"}</ul>
+      <span class="btn">Start studying</span><p class="fine">Sooner if you say you're tired when you start.</p></section>
+      <div class="minis"><div class="mini"><p class="hl">Studied today</p><p class="b">${d.studied ? `${d.studied[0]}<small>h</small>` : "–"}</p></div><div class="mini"><p class="hl">This week</p><p class="t" style="margin-top:8px">See every night and session ›</p></div></div>`) },
+    D: { name: "D · Checklist", sub: "What Halftime sees today, one line each with a plain status, then the answer.", draw: (d) => win(`<h2 class="title" style="font-size:26px">What Halftime sees today</h2>
+      <div class="list">${d.list.map(([l, v, st, flag]) => `<div class="row"><span class="l">${l}</span><span class="v2">${v}</span><span class="st${flag ? " flag" : ""}">${st}</span></div>`).join("")}</div>
+      <div class="answer"><b>${d.next ? "Next" : "First"} break: about ${d.fire} min</b><span>${d.fire < d.plain - 3 ? `usually ${d.plain}` : "a usual day"}</span></div><span class="btn">Start studying</span>
+      <p class="fine">Sooner if you say you're tired when you start.</p><span class="more">How your sleep affects your studying ›</span>`) },
+  };
+  const grid = document.getElementById("grid");
+  const Q = new URLSearchParams(location.search);
+  let day = Q.get("day") === "rested" ? "rested" : "tired";
+  // ?only=A (or now, B, C, D): one layout at its real size, for screenshots
+  if (Q.get("only") && L[Q.get("only")]) {
+    document.body.innerHTML = `<div style="position:relative;width:600px;height:860px;margin:20px">${L[Q.get("only")].draw(D[day])}</div>`;
+    return;
+  }
+  function paint() {
+    grid.innerHTML = Object.values(L).map((x) => `<figure><figcaption><b>${x.name}</b><span>${x.sub}</span></figcaption><div class="frame"><div class="stage">${x.draw(D[day])}</div></div></figure>`).join("");
+    fit();
+  }
+  function fit() { grid.querySelectorAll(".frame").forEach((f) => { f.firstElementChild.style.transform = `scale(${f.clientWidth / 600})`; }); }
+  document.querySelectorAll("[data-day]").forEach((b) => b.addEventListener("click", () => {
+    day = b.dataset.day; document.querySelectorAll("[data-day]").forEach((x) => x.setAttribute("aria-pressed", String(x === b))); paint(); }));
+  paint();
+  try { new ResizeObserver(fit).observe(document.body); } catch { addEventListener("resize", fit); }
+})();
+</script>
+</body>
+</html>
