@@ -34,7 +34,7 @@ ok("no watch: sleep is left out and said so; the walk still stands on laptop + c
   assert.equal(d.action, "walk"); assert.ok(!d.reasons.some((r) => r.lane === "watch")); assert.match(d.left[0], /No watch or ring/);
 });
 ok("watch not synced: sleep is left out, never guessed", () => {
-  const s = B({ device: "oura", watch: "stale" });
+  const s = B({ device: "whoop", watch: "stale" });
   assert.equal(s.features.sleepMin, null); assert.match(s.decision.left[0], /hasn't synced since yesterday/); assert.equal(s.sources.watch.hr.length, 0);
 });
 ok("12 minutes in: not enough data, not a small number", () => {

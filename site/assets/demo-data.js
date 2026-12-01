@@ -17,7 +17,7 @@
   const USUAL = { sleep: 7.0, rhr: 55, hrv: 49 }; // the person's own 28-night usual (sample)
 
   // what each wearable reports for HRV (they measure it differently, so the label says which)
-  const HRV_KIND = { fitbit: "RMSSD", oura: "RMSSD", whoop: "RMSSD", garmin: "RMSSD", apple: "SDNN" };
+  const HRV_KIND = { fitbit: "RMSSD", whoop: "RMSSD" };
 
   // today, Thursday Nov 5 (the sample afternoon: studying 1:05 to 4:30 pm)
   const today = (role) => ({

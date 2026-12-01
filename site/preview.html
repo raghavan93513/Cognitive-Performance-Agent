@@ -192,7 +192,7 @@ $("sample").onclick = () => {
   let had = false; try { const p = JSON.parse(localStorage.getItem("ht-profile") || "{}"); had = !!(p.done || p.name); } catch {} // a finished set-up, or one still in progress
   if (had) { $("sample").textContent = "This browser already has a profile"; return; }
   try {
-    localStorage.setItem("ht-profile", JSON.stringify({ name: "Maya", school: "Columbia University", created: new Date().toISOString(), done: true, signedIn: true, role: "student", device: "oura", cal: true, calProvider: "google", paired: true }));
+    localStorage.setItem("ht-profile", JSON.stringify({ name: "Maya", school: "Columbia University", created: new Date().toISOString(), done: true, signedIn: true, role: "student", device: "fitbit", cal: true, calProvider: "google", paired: true }));
     localStorage.setItem("ht-tour-done", "1");
   } catch {}
   $("sample").textContent = "Sample profile added"; st.page = "app"; seg("page", PAGES, "page", load); load();

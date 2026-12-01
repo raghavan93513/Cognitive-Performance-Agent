@@ -684,7 +684,7 @@ const island = document.getElementById("island"), full = document.getElementById
 const Q = new URLSearchParams(location.search);
 // ?preview=1: the admin heat map shows a screen with a sample profile; nothing is saved or recorded
 const PREVIEW = Q.get("preview") === "1";
-const PROFILE = PREVIEW ? { name: "Maya", done: true, signedIn: true, role: "student", device: "oura", cal: true, calProvider: "google", next: "Chem lab", paired: true }
+const PROFILE = PREVIEW ? { name: "Maya", done: true, signedIn: true, role: "student", device: "fitbit", cal: true, calProvider: "google", next: "Chem lab", paired: true }
   : (() => { try { return JSON.parse(localStorage.getItem("ht-profile") || "{}"); } catch { return {}; } })();
 // the laptop is the one required source; until it is paired (setup: "Do this later"), the study session is sample data
 const PAIRED = PROFILE.paired === true;
@@ -694,16 +694,14 @@ const SUBJ0 = document.getElementById("subj").innerHTML;
 // name = the model the device reports after connecting (?model= to change it in a capture).
 const DEVICES = {
   fitbit: { name: Q.get("model") || "Fitbit Air", /* the course loaner; ?model=Fitbit%20Charge%206 for someone's own */ short: "Fitbit", glyph: "band", via: "through Google Health", app: "Fitbit", acct: "your Google account" },
-  oura: { name: "Oura Ring", short: "Oura", glyph: "ring", via: "uses your Oura membership", app: "Oura", acct: "your Oura account" },
   whoop: { name: "WHOOP", short: "WHOOP", glyph: "band", via: "uses your WHOOP membership", app: "WHOOP", acct: "your WHOOP account" },
-  apple: { name: "Apple Watch", short: "Apple Watch", glyph: "watch", via: "through Apple Health", app: "Health", acct: "Apple Health" },
-  garmin: { name: "Garmin Forerunner", short: "Garmin", glyph: "band", via: "through Garmin Connect", app: "Garmin Connect", acct: "your Garmin account" },
 };
 // ?team=1: on a sports team (away games from the calendar can explain short nights). Everyone else: class times only.
 const TEAM = Q.get("team") === "1" || PROFILE.role === "athlete";
 // ?os=mac|windows: which laptop the collector runs on. Linux isn't supported yet, and the screens say so.
 const OS = Q.get("os") === "windows" ? "this Windows laptop" : "this MacBook";
 let devKey = Q.get("device") || PROFILE.device || "fitbit";
+if (devKey !== "none" && !DEVICES[devKey]) devKey = "none"; // 2026-12-01: only WHOOP and Fitbit; an older Oura, Apple Watch or Garmin choice becomes "no wearable"
 const dev = () => DEVICES[devKey] || null; // null = no wearable, laptop and calendar only
 const GLYPH = {
   band: '<rect x="8.5" y="2" width="7" height="20" rx="3.5"/><rect x="10" y="8.5" width="4" height="7" rx="1.2"/>',
@@ -838,10 +836,7 @@ const V = {
     <div class="srcs">
       <button class="src" data-dev="none" data-go="connected">${glyph("laptop")}<span><b>No wearable</b><span>Laptop and calendar only. Add one any time.</span></span><i>Choose</i></button>
       <button class="src" data-dev="fitbit" data-go="connectwarn">${glyph("band")}<span><b>Fitbit</b><span>Any Fitbit: Charge, Inspire, Versa, Sense, Air · through Google Health</span></span><i>Connect</i></button>
-      <button class="src" data-dev="oura" data-go="connected">${glyph("ring")}<span><b>Oura Ring</b><span>Uses your Oura membership</span></span><i>Connect</i></button>
       <button class="src" data-dev="whoop" data-go="connected">${glyph("band")}<span><b>WHOOP</b><span>Uses your WHOOP membership</span></span><i>Connect</i></button>
-      <button class="src" data-dev="apple" data-go="connected">${glyph("watch")}<span><b>Apple Watch</b><span>Through Apple Health on this iPhone</span></span><i>Connect</i></button>
-      <button class="src" data-dev="garmin" data-go="connected">${glyph("band")}<span><b>Garmin</b><span>Through Garmin Connect</span></span><i>Connect</i></button>
     </div>
     <p class="fine">We read how long and when you slept. Nothing else unless you turn it on. Never your location, your messages, or the device's own scores like Readiness or Recovery.</p>
     <p class="fine">Team-issued watch? Your team's staff may already see its data in their own system. Halftime never sends them anything.</p>
@@ -868,7 +863,7 @@ const V = {
     <div class="acts"><button class="a yes" data-go="idle">Done</button><button class="a no" data-go="sources">Data sources</button></div>`,
   reconnect: () => { const D = dev() || DEVICES[PROFILE.lastDevice] || DEVICES.fitbit; return `<div class="status"><span>Halftime · morning</span><span>${D.short}</span></div>
     <h1 class="q q2"><span class="qg">${glyph(D.glyph, 26)}Reconnect ${D.short}?</span></h1>
-    <p class="why">${D === DEVICES.fitbit ? "Google asks every 7 days." : D === DEVICES.apple ? "Apple Health access was turned off. Turn it back on in Settings → Health → Data Access." : `${D.short} asked you to sign in again.`} Until you do, sleep is left out of your reasons. Everything else carries on.</p>
+    <p class="why">${D === DEVICES.fitbit ? "Google asks every 7 days." : `${D.short} asked you to sign in again.`} Until you do, sleep is left out of your reasons. Everything else carries on.</p>
     <div class="acts"><button class="a yes" data-dev="${Object.keys(DEVICES).find((k) => DEVICES[k] === D)}" data-go="connected">Reconnect</button><button class="a no" data-go="idle">Later</button></div>`; },
   escnot: () => `<div class="status"><span>Halftime · morning</span><span>you choose</span></div>
     <h1 class="q q2">OK. Not now.</h1>

@@ -41,7 +41,7 @@
 
   // ---------------------------------------------------------------- the comparison card (step 1)
   // device names come from a fixed map, never inserted raw from storage
-  const DEVICE_NAMES = { fitbit: "Fitbit", oura: "Oura Ring", whoop: "WHOOP", apple: "Apple Watch", garmin: "Garmin" };
+  const DEVICE_NAMES = { fitbit: "Fitbit", whoop: "WHOOP" };
   const wearable = () => { try { const p = JSON.parse(localStorage.getItem("ht-profile") || "{}"); return p.sleep === false ? "" : DEVICE_NAMES[p.device] || ""; } catch { return ""; } };
   const CMP_ROWS = [["Sleep and heart", 1, 0], ["Study time", 0, 1], ["Your day and when to break", 0, 0]];
   function cmpHTML() {

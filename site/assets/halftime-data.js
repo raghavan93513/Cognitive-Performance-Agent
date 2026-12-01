@@ -91,7 +91,7 @@
   }
 
   /* ---------- the watch: sample nights, or the live answer from /api/health ---------- */
-  const DEVICE = { fitbit: ["Fitbit Air", "Fitbit", "through Google Health"], oura: ["Oura Ring", "Oura", "Oura"], whoop: ["WHOOP", "WHOOP", "WHOOP"], apple: ["Apple Watch", "Apple Watch", "through Apple Health"], garmin: ["Garmin Forerunner", "Garmin", "through Garmin Connect"] };
+  const DEVICE = { fitbit: ["Fitbit Air", "Fitbit", "through Google Health"], whoop: ["WHOOP", "WHOOP", "WHOOP"] }; // only the two trackers Halftime reads (2026-12-01)
   const LEARN_NIGHTS = 14; // nights before we call anything "your usual" (team proposal; open decision #19)
 
   function watchSample(role, device, variant) {

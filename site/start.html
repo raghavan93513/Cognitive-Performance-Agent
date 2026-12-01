@@ -151,7 +151,7 @@ html{scroll-padding-top:16px;scroll-padding-bottom:calc(env(safe-area-inset-bott
 const ORDER = ["account", "about", "reads", "laptop", "wearable", "permission", "syncing", "data", "calendar", "done"];
 // ?preview=1: the admin heat map shows a setup screen with a sample profile; nothing is saved or recorded
 const PREVIEW = /[?&]preview=1(&|$)/.test(location.search);
-const P = PREVIEW ? { name: "Maya", school: "Columbia", role: "student", device: "oura", paired: true, calProvider: "google" }
+const P = PREVIEW ? { name: "Maya", school: "Columbia", role: "student", device: "fitbit", paired: true, calProvider: "google" }
   : (() => { try { return JSON.parse(localStorage.getItem("ht-profile") || "{}"); } catch { return {}; } })();
 // set up on a laptop or desktop (not a phone or tablet): the laptop step and the last step say "this computer"
 const COMPUTER = !/iPhone|iPad|iPod|Android|Mobi/i.test(navigator.userAgent) && !(navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
@@ -160,11 +160,9 @@ const save = () => { if (PREVIEW) return; try { localStorage.setItem("ht-profile
 const DEV = {
   none: { name: "No wearable", model: "", acct: "", via: "", glyph: "laptop" },
   fitbit: { name: "Fitbit", model: "Fitbit Air", acct: "Google", via: "Google Health", glyph: "band" },
-  oura: { name: "Oura Ring", model: "Oura Ring 4", acct: "Oura", via: "your Oura account", glyph: "ring" },
   whoop: { name: "WHOOP", model: "WHOOP 4.0", acct: "WHOOP", via: "Bluetooth, from Halftime on your laptop", glyph: "band", bt: true },
-  apple: { name: "Apple Watch", model: "Apple Watch", acct: "Apple Health", via: "Apple Health on this iPhone", glyph: "watch" },
-  garmin: { name: "Garmin", model: "Garmin Forerunner", acct: "Garmin Connect", via: "Garmin Connect", glyph: "band" },
 };
+if (P.device && !DEV[P.device]) P.device = "none"; // 2026-12-01: only WHOOP and Fitbit; an older Oura, Apple Watch or Garmin choice becomes "no wearable"
 const G = {
   band: '<rect x="8.5" y="2" width="7" height="20" rx="3.5"/><rect x="10" y="8.5" width="4" height="7" rx="1.2"/>',
   ring: '<circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="4.6"/>',
@@ -230,9 +228,9 @@ const S = {
     <div class="spacer"></div><button class="cta" id="pair" type="button" data-track="pair laptop">${COMPUTER ? "Pretend it’s installed" : "I’ve entered the code"}</button>
     <button class="ghost" data-next type="button" data-track="skip laptop">${P.done ? "Back to Halftime" : "Do this later"}</button></section>`,
   wearable: () => `<section class="step" data-attn="wearable">
-    <p class="eyebrow">Wearable · 5 of 9</p><h1>Which watch or ring do you wear?</h1>
+    <p class="eyebrow">Wearable · 5 of 9</p><h1>Which tracker do you wear?</h1>
     <p class="lede">Any of these work in the demo. No wearable works too: Halftime uses your laptop and calendar.</p>
-    <div class="list" role="group" aria-label="Watch or ring">${Object.entries(DEV).map(([k, d]) => `<button type="button" class="opt" aria-pressed="${P.device === k}" data-dev="${k}">${glyph(d.glyph)}<div><b>${d.name}</b><span>${k === "none" ? "Laptop and calendar only" : "Sleep, heart rate and HRV, through " + d.via}</span></div><span class="r">${P.device === k ? "Selected" : ""}</span></button>`).join("")}</div>
+    <div class="list" role="group" aria-label="Tracker">${Object.entries(DEV).map(([k, d]) => `<button type="button" class="opt" aria-pressed="${P.device === k}" data-dev="${k}">${glyph(d.glyph)}<div><b>${d.name}</b><span>${k === "none" ? "Laptop and calendar only" : "Sleep, heart rate and HRV, through " + d.via}</span></div><span class="r">${P.device === k ? "Selected" : ""}</span></button>`).join("")}</div>
     <div class="spacer"></div><button class="cta" data-next type="button" ${P.device ? "" : "disabled"} data-track="wearable continue">Continue</button></section>`,
   permission: () => { const d = DEV[P.device]; return `<section class="step" data-attn="permission">
     <p class="eyebrow">Connect ${esc(d.name)} · 6 of 9</p><h1>${d.bt ? "Your WHOOP connects on your laptop." : `${esc(d.acct)} will ask you to allow this.`}</h1>
