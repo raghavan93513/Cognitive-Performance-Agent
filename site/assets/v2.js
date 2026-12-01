@@ -635,7 +635,7 @@
     if (inp.S > 0 && inp.sleep.debt > 0) why.push(inp.sleep.nights > 1 ? `<b>Sleep lately:</b> about ${hm(roundQ(inp.sleep.debt))} less than usual a night (last ${inp.sleep.nights} nights)` : `<b>Last night:</b> about ${hm(roundQ(inp.sleep.debt))} less sleep than usual`);
     if (p.W > 0) why.push(`<b>Awake:</b> ${Math.floor(p.hoursAwake)} h since you woke up`);
     if (p.rows.find((x) => x.k === "L").value > 0) why.push(`<b>Studied today:</b> ${hm(inp.A0)} already`);
-    if (inp.H > 0) why.push(`<b>HRV</b> (a recovery signal${dev ? ` from your ${dev}` : ""}): ${inp.hrv.hrv} ms last night, usually ${inp.hrv.usualHrv} ms`);
+    if (inp.H > 0) why.push(`<b>HRV</b> (a recovery signal${dev ? ` from your ${dev}` : ""}): ${Math.round(inp.hrv.hrv)} ms last night, usually ${Math.round(inp.hrv.usualHrv)} ms`);
     return { n, inp, fire: Math.round(fire), plain, why, next, sooner: Math.round(fire) <= plain - 5, dev }; // a few minutes either way is a usual day
   }
   // the evening after a long or short-sleep day: stopping is offered as plainly as studying (testers, 2026-12-01)
