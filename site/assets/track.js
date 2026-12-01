@@ -36,6 +36,9 @@
   let session = store.sget("ht-session"); if (!session) { session = uid(); store.sset("ht-session", session); }
   const optedOut = () => store.get("ht-optout") === "1" || window.HT_HOLD === true; // /v2 holds recording until "Agree and join" (2026-11-16)
   const consent = () => true; // recording is on by default; opting out (HT.optOut) is the only way to stop it
+  // a scripted or sped-up QA run (?speed=N, ?qa) is stored as test, so it never counts as a real visitor (2026-12-01)
+  const qaRun = () => { try { return /[?&](qa|speed)=/.test(location.search) || +(store.sget("ht-speed") || 1) > 1; } catch { return false; } };
+  const body = (events) => JSON.stringify(qaRun() ? { events, test: true } : { events });
   const page = location.pathname.replace(/\.html$/, "").replace(/\/$/, "/") || "/";
   let seq = +(store.sget("ht-seq") || 0);
   let screen = "", screenStart = performance.now(), queue = [], maxScroll = 0, lastEv = 0;
@@ -91,16 +94,16 @@
       // The database stores each event once (session + seq), so sending one twice is harmless.
       const all = (inflight || []).concat(queue); queue = [];
       while (all.length) {
-        const body = JSON.stringify({ events: take(all) }); let ok = false;
-        try { ok = !!navigator.sendBeacon && navigator.sendBeacon(ENDPOINT, new Blob([body], { type: "application/json" })); } catch {}
-        if (!ok) { try { send(body, true).catch(() => {}); } catch {} }
+        const b = body(take(all)); let ok = false;
+        try { ok = !!navigator.sendBeacon && navigator.sendBeacon(ENDPOINT, new Blob([b], { type: "application/json" })); } catch {}
+        if (!ok) { try { send(b, true).catch(() => {}); } catch {} }
       }
       return;
     }
     if (!queue.length || inflight) return;
     const batch = take(queue); inflight = batch;
     // an ordinary request while the page is open, so the "after close" allowance stays free for the final send
-    send(JSON.stringify({ events: batch }), false)
+    send(body(batch), false)
       .then((r) => { if (!r.ok && r.status !== 400) throw new Error(String(r.status)); backoff = 0; })
       .catch(() => { // the database was busy or the network dropped: keep the events and try again later
         queue.unshift(...batch);
