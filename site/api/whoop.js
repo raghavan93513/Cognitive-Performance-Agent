@@ -1,7 +1,7 @@
 // /api/whoop: a person's own WHOOP account, through Halftime's WHOOP sign-in (see _whoop.js). Stores nothing.
-//   GET  ?op=start        to WHOOP to allow read-only sleep, recovery, cycles and workouts, back to /api/whoop-callback
+//   GET  ?op=start        to WHOOP to allow read-only sleep and recovery, back to /api/whoop-callback
 //   GET  ?op=status       { configured, connected }
-//   GET  ?op=nights       { connected, lastSync, nights, days, workouts } for the last 28 days
+//   GET  ?op=nights       { connected, lastSync, nights: [{date, sleepMin, bed, wake, rhr, hrv}] } for the last 28 days
 //   POST ?op=disconnect   revokes Halftime's access at WHOOP and clears the cookie
 import { origin, cookie, seal, readUser } from "./_oauth.js";
 import { configured, authUrl, tokenCookie, readToken, access, revoke, snapshotFor, WHOOP_STATE } from "./_whoop.js";

@@ -1,12 +1,12 @@
 // Halftime's own WHOOP sign-in (developer-dashboard.whoop.com, app "Halftime", Sandbox: up to 10 members), added 2026-11-30.
-// Read-only scopes: read:sleep, read:recovery (HRV, resting HR), read:cycles (day strain, average and max HR),
-// read:workout (workout strain and HR), plus "offline" for a refresh token. Data reaches WHOOP's servers only while
+// Read-only scopes, trimmed 2026-12-01 to what the formula uses: read:sleep (time asleep, bed and wake time) and
+// read:recovery (overnight HRV, resting HR), plus "offline" for a refresh token. Data reaches WHOOP's servers only while
 // the person's WHOOP membership is active; a band without one has nothing here (the Bluetooth route covers that).
 // Same storage rule as Fitbit (_oauth.js): the person's tokens live only in their own sealed HttpOnly cookie.
 // Env vars (never in the repo): WHOOP_CLIENT_ID, WHOOP_CLIENT_SECRET, and FITBIT_COOKIE_KEY (shared cookie seal key).
 import { origin, cookie, seal, unseal, cookies, forceRefresh } from "./_oauth.js";
 
-export const SCOPES = ["offline", "read:sleep", "read:recovery", "read:cycles", "read:workout"];
+export const SCOPES = ["offline", "read:sleep", "read:recovery"];
 export const CALLBACK = "/api/whoop-callback";
 export const TOKEN_COOKIE = "ht_wh", STATE_COOKIE = "ht_wh_state";
 const AUTH = "https://api.prod.whoop.com/oauth/oauth2/auth", TOKEN = "https://api.prod.whoop.com/oauth/oauth2/token";
@@ -33,7 +33,8 @@ async function tokenCall(params) {
 }
 export const exchange = (req, code) => tokenCall({ grant_type: "authorization_code", code, redirect_uri: origin(req) + CALLBACK });
 // WHOOP rotates refresh tokens: the new one replaces the old one, so the cookie is rewritten on every refresh
-export const refresh = (rt) => tokenCall({ grant_type: "refresh_token", refresh_token: rt, scope: "offline" });
+// asks for exactly today's scopes, so a grant made when the app asked for more (cycles, workouts) can narrow instead of failing
+export const refresh = (rt) => tokenCall({ grant_type: "refresh_token", refresh_token: rt, scope: SCOPES.join(" ") });
 export async function revoke(at) {
   try { await fetch(API + "/v2/user/access", { method: "DELETE", signal: AbortSignal.timeout(10000), headers: { Authorization: "Bearer " + at } }); } catch {}
 }
@@ -74,35 +75,20 @@ export function nightsFrom(sleeps, recoveries) {
     if (!s || s.nap || s.score_state !== "SCORED" || !s.score || !s.score.stage_summary || !s.end) continue;
     const st = s.score.stage_summary, asleepMs = (st.total_light_sleep_time_milli || 0) + (st.total_slow_wave_sleep_time_milli || 0) + (st.total_rem_sleep_time_milli || 0);
     const a = local(s.start, s.timezone_offset), b = local(s.end, s.timezone_offset), r = rec.get(s.id) || {};
-    const row = {
-      date: b.date, sleepMin: Math.round(asleepMs / 60000), inBedMin: Math.round((st.total_in_bed_time_milli || 0) / 60000), bed: clock(a.min), wake: clock(b.min),
-      rhr: num(r.resting_heart_rate), hrv: num(r.hrv_rmssd_milli) == null ? null : Math.round(r.hrv_rmssd_milli * 10) / 10,
-      // WHOOP's own composite scores (recovery %, sleep performance %) are left out on purpose: Halftime uses raw numbers only
-      spo2: num(r.spo2_percentage), skinTemp: num(r.skin_temp_celsius), respRate: num(s.score.respiratory_rate), efficiency: num(s.score.sleep_efficiency_percentage),
-      rem: Math.round((st.total_rem_sleep_time_milli || 0) / 60000), deep: Math.round((st.total_slow_wave_sleep_time_milli || 0) / 60000), light: Math.round((st.total_light_sleep_time_milli || 0) / 60000),
-    };
+    // only what Halftime uses (2026-12-01): time asleep, bed and wake time, HRV, resting HR. Not kept: stages, efficiency,
+    // breathing rate, SpO2, skin temperature, and WHOOP's own scores (recovery %, sleep performance, strain)
+    const row = { date: b.date, sleepMin: Math.round(asleepMs / 60000), bed: clock(a.min), wake: clock(b.min), wakeMin: b.min,
+      rhr: num(r.resting_heart_rate), hrv: num(r.hrv_rmssd_milli) == null ? null : Math.round(r.hrv_rmssd_milli * 10) / 10 };
     const old = by.get(row.date);
     if (!old || row.sleepMin > old.sleepMin) by.set(row.date, row);
   }
   return [...by.values()].sort((x, y) => (x.date < y.date ? -1 : 1));
 }
-// cycles → one row per WHOOP day: heart rate and energy across the day (not WHOOP's strain score)
-export const daysFrom = (cycles) => cycles.filter((c) => c && c.start && c.score_state === "SCORED" && c.score)
-  .map((c) => ({ date: local(c.start, c.timezone_offset).date, avgHr: num(c.score.average_heart_rate), maxHr: num(c.score.max_heart_rate), kj: num(c.score.kilojoule) == null ? null : Math.round(c.score.kilojoule) }))
-  .sort((x, y) => (x.date < y.date ? -1 : 1));
-// workouts → what, when, heart rate (no GPS, no route, not WHOOP's strain score)
-export const workoutsFrom = (ws) => ws.filter((w) => w && w.start && w.score_state === "SCORED" && w.score)
-  .map((w) => { const a = local(w.start, w.timezone_offset); return { date: a.date, at: clock(a.min), min: w.end ? Math.round((Date.parse(w.end) - Date.parse(w.start)) / 60000) : null, sport: w.sport_name || null, avgHr: num(w.score.average_heart_rate), maxHr: num(w.score.max_heart_rate) }; })
-  .sort((x, y) => (x.date < y.date ? -1 : 1));
-
-// the last 28 days for one person's access token: nights, days and workouts. No raw records leave this function.
+// the last 28 days of nights for one person's access token. No raw records leave this function.
 export async function snapshotFor(token) {
   const start = new Date(Date.now() - 28 * 864e5).toISOString();
-  const [sleeps, recs, cycles, works] = await Promise.all([
-    list(token, "/v2/activity/sleep", start), list(token, "/v2/recovery", start), list(token, "/v2/cycle", start), list(token, "/v2/activity/workout", start),
-  ]);
+  const [sleeps, recs] = await Promise.all([list(token, "/v2/activity/sleep", start), list(token, "/v2/recovery", start)]);
   const nights = nightsFrom(sleeps, recs);
   const synced = [...sleeps, ...recs].map((r) => r.updated_at).filter(Boolean).sort().pop() || null;
-  return { device: "WHOOP", lastSync: synced, nights, days: daysFrom(cycles), workouts: workoutsFrom(works),
-    counts: { sleep: sleeps.length, recovery: recs.length, cycles: cycles.length, workouts: works.length } };
+  return { device: "WHOOP", lastSync: synced, nights, counts: { sleep: sleeps.length, recovery: recs.length } };
 }

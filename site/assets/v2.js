@@ -98,10 +98,10 @@
     try { return window.HalftimeNight ? HalftimeNight.nightsAll().filter((n) => n.ok).map((n) => ({ date: n.date, sleepMin: n.sleepMin, rhr: n.rhr, hrv: n.hrv, src: "whoop4" })) : []; } catch { return []; }
   }
   // a tracker account through Halftime's own sign-in: Fitbit via Google (/api/fitbit), or WHOOP (/api/whoop; needs an
-  // active WHOOP membership). Nights (and WHOOP's days and workouts) are kept in this browser, refreshed every 15 min.
+  // active WHOOP membership). Nights (sleep, bed and wake time, HRV, resting HR) are kept on this device, refreshed every 15 min.
   const CLOUD = {
     fitbit: { api: "/api/fitbit", key: "ht2-fitbit", src: "fitbit", name: "Fitbit", via: "Google", reads: "sleep, resting heart rate and HRV" },
-    whoop: { api: "/api/whoop", key: "ht2-whoopcloud", src: "whoop", name: "WHOOP", via: "WHOOP", reads: "sleep, HRV, resting heart rate, and heart rate across the day and in workouts" },
+    whoop: { api: "/api/whoop", key: "ht2-whoopcloud", src: "whoop", name: "WHOOP", via: "WHOOP", reads: "sleep, HRV and resting heart rate" },
   };
   const CS = { fitbit: { state: "unknown", reason: "", busy: false }, whoop: { state: "unknown", reason: "", busy: false } };
   const cloud = () => CLOUD[band()] || null;
@@ -120,7 +120,7 @@
     st.busy = true;
     try {
       const r = await (await fetch(p.api + "?op=nights", { cache: "no-store", credentials: "same-origin" })).json();
-      if (r.connected) { store.set(p.key, { at: Date.now(), device: r.device, lastSync: r.lastSync, nights: r.nights, days: r.days || [], workouts: r.workouts || [] }); st.state = "connected"; st.reason = ""; }
+      if (r.connected) { store.set(p.key, { at: Date.now(), device: r.device, lastSync: r.lastSync, nights: r.nights }); st.state = "connected"; st.reason = ""; }
       else { st.state = r.reason === "off" ? "off" : r.reason === "unavailable" && c ? "connected" : "disconnected"; st.reason = r.reason || ""; if (r.reason === "reconnect" || r.reason === "not_connected") store.del(p.key); }
       sev(p.src + "_sync", r.connected ? "ok" : r.reason || "no", r.connected ? { nights: (r.nights || []).length, hrv: (r.nights || []).filter((n) => n.hrv != null).length } : {});
     } catch { st.state = c ? "connected" : "unavailable"; }
