@@ -318,7 +318,7 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, WKNaviga
     // MARK: Offline (Peesta's): a quiet page with one button, and a look every 15 s until the connection is back
 
     private var returnTo: URL?
-    private func showOffline(from url: URL?) {
+    func showOffline(from url: URL?) {
         if !offline { returnTo = url.flatMap { Config.isOurs($0) && $0.path.hasPrefix("/v2") ? $0 : nil } }
         offline = true
         pageReady = false

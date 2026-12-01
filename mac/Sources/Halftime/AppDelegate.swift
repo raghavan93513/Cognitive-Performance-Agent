@@ -68,12 +68,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenu
     var selfTest: SelfTest?
     var liveCheck: LiveCheck?
     var scenario: Scenario?
-    private var rehearsal: Bool { selfTest != nil || scenario != nil }
+    var tour: Tour?
+    private var rehearsal: Bool { selfTest != nil || scenario != nil || tour != nil }
     /// The self-test records notifications here instead of showing them.
     var notificationLog: [(id: String, title: String, body: String)] = []
 
     func applicationDidFinishLaunching(_ notification: Notification) {
-        let testing = CommandLine.arguments.contains("--selftest") || CommandLine.arguments.contains("--scenario")
+        let testing = CommandLine.arguments.contains("--selftest") || CommandLine.arguments.contains("--scenario") || CommandLine.arguments.contains("--tour")
         main = MainWindowController()
         main.onMessage = { [weak self] type, body in self?.message(type, body) }
         away = AwayWatcher(idle: testing ? FakeIdle() : SystemIdle())
@@ -90,6 +91,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenu
             main.window?.setFrameAutosaveName("HalftimeSelfTest")
             selfTest = SelfTest(app: self, outDir: URL(fileURLWithPath: out))
             selfTest?.start()
+            return
+        }
+        if let i = CommandLine.arguments.firstIndex(of: "--tour") {
+            let out = CommandLine.arguments.indices.contains(i + 1) ? CommandLine.arguments[i + 1] : NSTemporaryDirectory()
+            main.quiet = true
+            main.window?.setFrameAutosaveName("HalftimeSelfTest")
+            tour = Tour(app: self, outDir: URL(fileURLWithPath: out))
+            tour?.start()
             return
         }
         if let i = CommandLine.arguments.firstIndex(of: "--scenario") {
@@ -384,6 +393,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenu
         case "live", "away": return Self.clock(session.studyNow())
         case "card": return "Break?"
         case "break": return "Break \(session.breakLeft()) min"
+        case "stale": return "Still studying?"
         default: return ""
         }
     }
@@ -445,6 +455,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenu
             act("End Break", #selector(endBreak))
             menu.addItem(.separator())
             act("End Session…", #selector(endSession), "e")
+        case "stale":
+            menu.addItem(header("A session was left running"))
+            info("Open Halftime to say when you stopped", dim: true)
         case "live", "away":
             menu.addItem(header("Studying" + (s.plan.isEmpty ? "" : " · \(s.plan)")))
             info("\(Self.clock(s.studyNow())) · \(s.breaks == 0 ? "no break yet" : s.breaks == 1 ? "1 break" : "\(s.breaks) breaks")", big: true)

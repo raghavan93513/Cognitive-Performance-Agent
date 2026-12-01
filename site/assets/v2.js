@@ -483,6 +483,11 @@
     const now = Date.now(); b.endAt = Math.min(now, Math.max(b.startAt, +to || now));
     const len = ((b.endAt - b.startAt) * SPEED) / MIN;
     if (len < AWAY_MIN) { S.breaks.splice(S.breaks.indexOf(b), 1); save(); if (view === "live") draw(); return true; } // back sooner: still studying
+    if (len >= 60) { // an hour or more away (left running overnight, a lecture, dinner): ask instead of counting a long break
+      S.staleAt = b.startAt; S.awayLong = Math.round(len); save(); sflush();
+      if (tickT) { clearInterval(tickT); tickT = null; }
+      view = "stale"; draw(); return true;
+    }
     sev("study_break", "away", { study: S.id, arm: S.arm, why: b.why, len: Math.round(len), min: Math.round(sessMin(b.startAt)) });
     if (S.bf) afterBreakBf(b.startAt, b.endAt);
     else if (S.arm === "halftime" && S.cue && !S.cue.done && !S.cue.shownAt && S.cue.kind !== "keep") { S.cue.at += b.endAt - b.startAt; S.cue.min = sessMin(S.cue.at); } // rule v0
@@ -505,7 +510,7 @@
     report() {
       if (!MAC || !booted) return;
       const now = Date.now(), live = S && S.phase === "live";
-      const state = !live ? "none" : S.brk ? "break" : awayOpen() ? "away" : S.cue && S.cue.shownAt && !S.cue.done ? "card" : "live";
+      const state = !live ? "none" : view === "stale" ? "stale" : S.brk ? "break" : awayOpen() ? "away" : S.cue && S.cue.shownAt && !S.cue.done ? "card" : "live";
       const c = live && S.bf && S.cue && !S.cue.done && !S.cue.shownAt && S.cue.kind === "consider" ? S.cue : null;
       const B = live && S.bf ? Math.round(fx().score(sinceBreakMin(now), S.bf.inp) * 100) / 100 : null;
       const msg = {
@@ -647,7 +652,7 @@
     const first = t && t.next ? "Next" : "First", mine = Math.abs(myT() - BF.T0) > 0.001;
     if (!t) return `<section class="plan"><p class="pk">Ready when you are</p><p class="ps">Start a session. Halftime counts your study minutes, looks at how you slept, and suggests a break once, with its reasons.</p></section>`;
     const status = !t.n ? "No sleep logged for last night, so this is study time alone." : t.sooner ? `Sooner than a usual ${t.plain} min, because of:` : "A usual day, so a usual break.";
-    const how = `How it's worked out: a starting rule the team is testing, ${mine ? "adjusted to you by your last sessions" : "the same for everyone at first, not learned from you yet"}. ${t.dev ? `Sleep from your ${t.dev}` : t.n ? "Sleep typed by you" : "No sleep"}${MAC ? ", study time from this Mac (never apps, sites or keys)" : ""}. No AI reads any of it.`;
+    const how = `How it's worked out: a starting rule the team is testing, ${mine ? "adjusted to you by your last sessions" : "the same for everyone at first, not learned from you yet"}. ${t.dev ? `Sleep from your ${t.dev}` : t.n ? "Sleep typed by you" : "No sleep logged"}${MAC ? ", study time from this Mac (never apps, sites or keys)" : ""}. No AI reads any of it.`;
     return `<section class="plan" aria-label="Today's break"><p class="pk">${first} break after about</p><p class="pn">${t.fire}<small>min of study</small></p>
       <p class="ps">${status}</p>${t.sooner && t.why.length ? `<ul>${t.why.map((w) => `<li><span>${w}</span></li>`).join("")}</ul>` : ""}
       <p class="pf">${esc(how)}</p></section>`;
@@ -712,7 +717,7 @@
       ? `<div class="cmp"><div><span>After shorter nights</span><b>${link.shorter.kept}<small> of ${link.shorter.planned} min</small></b><em>${plural(link.shorter.n, "night")}</em></div><div><span>After usual nights</span><b>${link.usualSide.kept}<small> of ${link.usualSide.planned} min</small></b><em>${plural(link.usualSide.n, "night")}</em></div></div><p class="ls">${esc(link.sentence)}</p>`
       : link.state === "one_side" ? `<p class="ls">${esc(link.sentence)}</p>`
       : `<div class="prog" role="img" aria-label="${esc(link.progress.text)}">${Array.from({ length: link.progress.need }, (_, i) => `<i class="${i < link.progress.have ? "on" : ""}"></i>`).join("")}</div><p class="ls">${esc(link.sentence)}</p>`;
-    const sessRows = log.slice(0, 10).map((s) => `<li><span class="when">${esc(dayName(s.startAt))}<br>${esc(clock(s.startAt))}</span><span><b>${esc(s.plan || "Study session")}</b><br><span class="what">kept ${s.minutes} of ${s.planned} min · ${plural(s.breaks, "break")}${s.awayN ? ` · out of view ${s.awayN}×` : ""} · ${s.arm === "pomodoro" ? "fixed timer" : "Halftime timing"}${s.qa ? " · test" : ""}</span></span></li>`).join("");
+    const sessRows = log.slice(0, 10).map((s) => `<li><span class="when">${esc(dayName(s.startAt))}<br>${esc(clock(s.startAt))}</span><span><b>${esc(s.plan || "Study session")}</b><br><span class="what">studied ${s.minutes} of ${s.planned} min · ${plural(s.breaks, "break")}${s.awayN ? ` · out of view ${s.awayN}×` : ""} · ${s.arm === "pomodoro" ? "fixed timer" : "Halftime timing"}${s.qa ? " · test" : ""}</span></span></li>`).join("");
     return `${topbar("Your last seven days")}
       <h1 class="title">Your week</h1>
       <section class="card" data-attn="v2-week-pairs"><div class="phead"><span></span><span>Night</span><span>Studied (of planned)</span></div><ul class="pairs">${rows}</ul>
@@ -797,7 +802,7 @@
     const opt = (k, label, sub) => `<button type="button" class="opt" data-s="band" data-v="${k}"><b>${label}</b><span>${sub}</span></button>`;
     return `<header class="sub"><button type="button" class="back" data-s="band-back">‹ Back</button><span>One question</span></header>
       <h1 class="title">Do you wear a sleep tracker?</h1>
-      <p class="lead">Halftime reads two trackers. Without one, you type how long you slept: a rough guess is fine. A WHOOP 4.0 without a membership can still sync over Bluetooth on a laptop.</p>
+      <p class="lead">Halftime reads two trackers. Without one, you type how long you slept: a rough guess is fine. ${MAC ? "" : "A WHOOP 4.0 without a membership can still sync over Bluetooth on a laptop."}</p>
       <div class="opts">${opt("whoop", "WHOOP", "Connect your WHOOP account (needs an active membership): sleep, HRV, resting heart rate")}
         ${opt("fitbit", "Fitbit", "Connect through Google: Halftime reads your sleep, resting heart rate and HRV, nothing else")}
         ${opt("none", "No tracker", "Type your sleep each morning")}</div>
@@ -813,7 +818,7 @@
       : d.sleepKnown && !d.sleepEdit
         ? `<p class="val">${sleepText(d.sleepMin)}</p><p class="fine">${d.sleepSrc === "whoop4" ? "From your WHOOP 4.0, synced in this browser." : d.sleepSrc === "fitbit" ? "From your Fitbit, through Google." : d.sleepSrc === "whoop" ? "From your WHOOP." : "You logged it this morning."}</p><div class="row">${bandSrc(d.sleepSrc) ? "" : btn("Change", "sleep-edit", "ghost sm")}${btn("Leave it out", "sleep-skip", "ghost sm")}</div>`
         : `<div class="stepper"><button type="button" data-s="sleep-dec" aria-label="15 minutes less">−</button><p class="val" aria-live="polite">${sleepText(d.sleepMin)}</p><button type="button" data-s="sleep-inc" aria-label="15 minutes more">+</button></div>
-           <p class="fine">${cloudHint()}${from ? `Type it ${from}.` : "A rough guess is fine."} It's saved for today's Week and link.</p><div class="row">${cloud() && !cloudOn() ? btn(`Connect ${cloud().name}`, "cloud-connect", "ghost sm") : ""}${btn("Leave it out", "sleep-skip", "ghost sm")}</div>`;
+           <p class="fine">${cloudHint()}${from ? `Type it ${from}.` : "A rough guess is fine."} It's saved for today's Week.</p><div class="row">${cloud() && !cloudOn() ? btn(`Connect ${cloud().name}`, "cloud-connect", "ghost sm") : ""}${btn("Leave it out", "sleep-skip", "ghost sm")}</div>`;
     const arm = nextArm();
     return `<header class="sub"><button type="button" class="back" data-s="cancel-setup">‹ Today</button><span>Session ${store.get("ht2-n", 0) + 1}</span></header>
       <h1 class="title">Ready when you are</h1>
@@ -951,7 +956,7 @@
       return consider(`You've been going <b>${sinceC}</b> since ${S.bfFrom ? "your last break" : "you started"}<span class="nw">${num(1, "time since your last break")}</span>${bits.length ? `, and ${bits.join(", and ")}. Together that reaches your break threshold.` : ". On its own, that reaches your break threshold."}`);
     }
     function consider(why) {
-      return `<div class="status"><span>Halftime · ${dur(sessMin(c.at))} in</span><span>${late || (c.repeat ? "asking again" : "")}</span></div>
+      return `<div class="status"><span>Halftime · ${isV1() ? `${Math.round(c.since != null ? c.since : sinceBreakMin())} active min` : `${dur(sessMin(c.at))} in`}</span><span>${late || (c.repeat ? "asking again" : "")}</span></div>
       <h2 class="q">Consider a break?</h2><p class="subq">${c.breakMin} minutes, away from the screen if you can. Back by ${clock(Date.now() + (c.breakMin * MIN) / SPEED)}.</p><p class="why">${why}</p>
       <p class="sure"><span class="tag">How sure</span><span>${bfSureLine()}</span></p>
       ${whyOpen ? bfRows(c) : ""}
@@ -975,10 +980,12 @@
   // the live break score while studying, and when the next suggestion is due (S, F and H are fixed until re-rated)
   function scoreLine() {
     const c = S.cue, B = fx().score(sinceBreakMin(), S.bf.inp);
-    if (!c || c.done) return `Break score ${B.toFixed(2)} of ${S.bf.T.toFixed(2)}.`;
-    if (c.kind === "keep") return `Break score ${B.toFixed(2)} of ${S.bf.T.toFixed(2)}. You'll reach your planned end first, so that's your break.`;
-    if (B >= S.bf.T) return `Break score ${B.toFixed(2)}, past your threshold of ${S.bf.T.toFixed(2)}. Halftime asks again at about ${clock(c.at)}.`;
-    return `Break score ${B.toFixed(2)} of ${S.bf.T.toFixed(2)} · a break suggestion at about ${clock(c.at)}.`;
+    // plain words while studying (2026-12-01 tour): when, not "break score 0.08 of 0.40"; the numbers live in See why
+    if (!c || c.done) return "Halftime is done suggesting breaks for this session.";
+    if (c.kind === "keep") return "You'll reach your planned end first, so that's your break.";
+    const left = Math.max(1, Math.round(((c.at - Date.now()) * SPEED) / MIN));
+    if (B >= S.bf.T) return `Halftime asks again at about ${clock(c.at)}.`;
+    return `Your break comes at about ${clock(c.at)}, in about ${dur(left)} of study.`;
   }
   function feedbackHtml() {
     const f = S.fb, pick = (s, v, l, on) => `<button type="button" class="chip" data-s="${s}" data-v="${v}" aria-pressed="${on}">${l}</button>`;
@@ -1029,7 +1036,7 @@
       ${lineHtml()}`;
   }
   function drawStale() {
-    return `<h1 class="title">Still studying?</h1><p class="lead">This session started ${dur(sessMin())} ago, and Halftime was last open at ${clock(S.staleAt)}.</p>
+    return `<h1 class="title">Still studying?</h1><p class="lead">This session started ${dur(sessMin())} ago, and ${S.awayLong ? `you left your Mac at ${clock(S.staleAt)}, ${dur(S.awayLong)} ago` : `Halftime was last open at ${clock(S.staleAt)}`}.</p>
       <div class="col">${btn("I stopped around " + clock(S.staleAt), "stale-stop", "big")}${btn("Still going", "stale-go", "ghost")}</div>`;
   }
 
@@ -1039,7 +1046,7 @@
     const head = (k, title) => `<p class="kick">Check-in · ${n(k)} of ${total}</p><h1 class="title">${title}</h1>`;
     if (c.step === "task") return `${head(1, esc(T.title))}<p class="lead">${esc(T.intro)}</p><div id="v-task"></div>
       <div class="col">${T.run ? btn("Start", "task-run", "big") + btn("Skip this", "task-skip", "ghost") : btn("Continue", "task-skip", "big")}</div>`;
-    if (c.step === "finished") return `${head(2, "Did you finish what you planned?")}<p class="lead">${S.plan ? `You planned: <b>${esc(S.plan)}</b>. ` : ""}${S.minutes > S.planned ? `You studied ${dur(S.minutes)}, past the ${dur(S.planned)} you planned.` : `You kept ${dur(S.minutes)} of ${dur(S.planned)} on the timer.`}</p>
+    if (c.step === "finished") return `${head(2, "Did you finish what you planned?")}<p class="lead">${S.plan ? `You planned: <b>${esc(S.plan)}</b>. ` : ""}${S.minutes > S.planned ? `You studied ${dur(S.minutes)}, past the ${dur(S.planned)} you planned.` : `You studied ${dur(S.minutes)} of the ${dur(S.planned)} you planned.`}</p>
       <div class="col">${[["yes", "Yes"], ["mostly", "Mostly"], ["no", "No"]].map(([v, l]) => `<button type="button" class="btn pick" data-s="fin" data-v="${v}">${l}</button>`).join("")}</div>`;
     return `${head(3, "How much did your phone pull you away?")}<p class="lead">Your honest guess. Halftime can't see other apps, so this is the part only you know.</p>
       <div class="col">${[["none", "Not at all"], ["little", "A little"], ["lot", "A lot"]].map(([v, l]) => `<button type="button" class="btn pick" data-s="pull" data-v="${v}">${l}</button>`).join("")}</div>`;
@@ -1047,7 +1054,7 @@
   function drawDone() {
     const s = checkin.done, due = logList().filter((x) => !x.qa || SPEED !== 1).length >= 3 && !store.get("ht2-sus-done", false);
     const pct = s.planned ? Math.round((Math.min(s.minutes, s.planned) / s.planned) * 100) : 0;
-    return `<p class="kick">Session ${s.n} saved</p><h1 class="title">${Math.min(s.minutes, s.planned)} of ${s.planned} min kept${s.awayN ? ` · out of view ${s.awayN === 1 ? "once" : s.awayN + " times"}` : ""}</h1>
+    return `<p class="kick">Session ${s.n} saved</p><h1 class="title">${Math.min(s.minutes, s.planned)} of ${s.planned} min studied${s.awayN ? ` · out of view ${s.awayN === 1 ? "once" : s.awayN + " times"}` : ""}</h1>
       <div class="keptbar" role="img" aria-label="${pct}% of your planned time kept"><i style="width:${pct}%"></i></div>
       <p class="lead">${s.minutes > s.planned ? `You went ${dur(s.minutes - s.planned)} past your plan. ` : ""}${plural(s.breaks.length, "break")}${s.awayN ? `, and ${dur(s.awayMin)} out of view (another app, or the screen locked)` : ""}. This session used ${s.arm === "pomodoro" ? "the <b>fixed 25/5 timer</b>" : "<b>Halftime's timing</b>"}.${joined() ? "" : " Nothing was sent: you're not sharing data."}</p>
       <div class="col">${due ? btn("Two more minutes: 10 quick questions", "sus-start", "big") + btn("Not now", "done", "ghost") : btn("Done", "done", "big")}</div>
@@ -1065,7 +1072,7 @@
   function drawDelete() {
     return `<header class="sub">${delBusy ? "<span></span>" : `<button type="button" class="back" data-s="del-cancel">‹ Back</button>`}<span></span></header>
       <h1 class="title">Delete my data</h1>
-      <p class="lead">This removes everything saved for ${here} from the team's server: sessions, answers, usage data and the push address. It also clears Halftime on ${here}, including your nights, and turns sharing off.</p>
+      <p class="lead">This removes everything saved for ${here} from the team's server: sessions, answers${MAC ? " and usage data" : ", usage data and the push address"}. It also clears Halftime on ${here}, including your nights, and turns sharing off.</p>
       <p class="lead"><b>It can't be undone.</b></p><p class="fine" id="v-delmsg" role="alert"></p>
       <div class="col">${btn(delBusy ? "Deleting…" : "Delete everything", "del-yes", "big danger")}${delBusy ? "" : btn("Cancel", "del-cancel", "ghost")}</div>`;
   }
@@ -1277,7 +1284,9 @@
     if (k === "end-discard") return endSession("discard");
     if (k === "wake") { setWake(!wakeWanted).then(draw); return; }
     if (k === "stale-stop") return endSession("stale", S.staleAt);
-    if (k === "stale-go") { S.seenAt = Date.now(); S.hidAt = 0; save(); if (!tickT) tickT = setInterval(tick, 1000); return go(home()); }
+    if (k === "stale-go") { // "Still going" after an hour away from the Mac: it was study (on paper, reading), so it counts
+      if (S.awayLong) { const i = S.breaks.map((x) => x.from).lastIndexOf("away"); if (i >= 0) S.breaks.splice(i, 1); S.awayLong = 0; sev("study_break", "away_was_study", { study: S.id, arm: S.arm }); }
+      S.seenAt = Date.now(); S.hidAt = 0; save(); if (!tickT) tickT = setInterval(tick, 1000); return go(home()); }
     // check-in
     if (k === "task-skip") { checkin.step = "finished"; save(); return go("checkin"); }
     if (k === "task-run") { const T = task(), el = root.querySelector("#v-task"), mine = checkin; root.querySelector(".col").hidden = true; taskRunning = true;
