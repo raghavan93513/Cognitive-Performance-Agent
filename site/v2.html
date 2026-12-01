@@ -261,6 +261,20 @@ body.has-stick main{padding-bottom:calc(env(safe-area-inset-bottom,0px) + 190px)
 @media (max-width:360px){ .big{font-size:2.75rem} .clock{font-size:4.5rem} .title{font-size:1.75rem} .half{padding:16px 12px 14px} }
 @media (prefers-reduced-motion:reduce){ *,*::before,*::after{animation:none!important;transition:none!important} }
 @media (hover:hover) and (pointer:fine){ .btn:hover{filter:brightness(1.08)} .btn.ghost:hover,.chip:hover,.opt:hover{background:#FBFAF7} }
+/* Halftime for Mac (mac/PLAN.md, html.mac-app, set by the app before the first paint): the window's 52 pt title strip
+   holds Today · Week as a segmented control, paper behind the traffic lights; pressing the strip moves the window */
+html.mac-app body{-webkit-user-select:none;cursor:default}
+html.mac-app input,html.mac-app textarea{-webkit-user-select:text;cursor:text}
+html.mac-app main{padding-top:66px}
+html.mac-app body:not(.has-stick) main{padding-bottom:28px}
+html.mac-app .tabs,html.mac-app .tabs[hidden]{display:flex!important;align-items:center;justify-content:center;top:0;bottom:auto;height:52px;padding:0 96px;border-top:0;border-bottom:1px solid var(--line);background:var(--paper);z-index:7}
+html.mac-app .tabs[hidden] .in{visibility:hidden}
+html.mac-app .tabs .in{display:flex;max-width:none;margin:0;padding:2px;border-radius:8px;background:var(--track)}
+html.mac-app .tabs button{flex-direction:row;min-height:28px;padding:0 18px;border-radius:6px;font:500 .8125rem/1 var(--ui);color:var(--muted)}
+html.mac-app .tabs svg{display:none}
+html.mac-app .tabs button[aria-current="page"]{background:var(--card);color:var(--ink);box-shadow:0 1px 2px rgba(0,0,0,.12)}
+html.mac-app .demo{top:52px}
+html.mac-app .toast{bottom:24px}
 </style>
 </head>
 <body data-view="today">

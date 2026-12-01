@@ -1,0 +1,59 @@
+#!/bin/bash
+# Halftime for Mac: one command builds the app, signs it on this Mac (no App Store, no Apple account) and installs it.
+#   ./build.sh             build + install to /Applications + open
+#   ./build.sh --no-open   build + install only
+#   ./build.sh --app-only  dist/Halftime.app only (tests: ./test.sh)
+set -euo pipefail
+HERE="$(cd "$(dirname "$0")" && pwd)"; cd "$HERE"
+NAME="Halftime"; EXE="Halftime"; ID="study.halftime.mac"; VER="1.0"
+BUILD="$(date -u +%y%m%d%H%M)"
+
+swift build -c release
+BIN="$(swift build -c release --show-bin-path)/$EXE"
+
+# The icon, drawn from the brand mark (tools/icon.swift), at every size macOS asks for.
+ICONSET="$HERE/.build/AppIcon.iconset"
+if [ ! -f "$HERE/.build/AppIcon.icns" ] || [ "$HERE/tools/icon.swift" -nt "$HERE/.build/AppIcon.icns" ]; then
+  rm -rf "$ICONSET"; mkdir -p "$ICONSET"
+  swift "$HERE/tools/icon.swift" "$HERE/.build/icon-1024.png"
+  for s in 16 32 128 256 512; do
+    sips -z $s $s "$HERE/.build/icon-1024.png" --out "$ICONSET/icon_${s}x${s}.png" >/dev/null
+    sips -z $((s * 2)) $((s * 2)) "$HERE/.build/icon-1024.png" --out "$ICONSET/icon_${s}x${s}@2x.png" >/dev/null
+  done
+  iconutil -c icns "$ICONSET" -o "$HERE/.build/AppIcon.icns"
+fi
+
+APP="$HERE/dist/$NAME.app"
+rm -rf "$APP"; mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
+cp "$BIN" "$APP/Contents/MacOS/$EXE"
+cp "$HERE/.build/AppIcon.icns" "$APP/Contents/Resources/AppIcon.icns"
+cat > "$APP/Contents/Info.plist" <<PLIST
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0"><dict>
+  <key>CFBundleName</key><string>$NAME</string>
+  <key>CFBundleDisplayName</key><string>$NAME</string>
+  <key>CFBundleIdentifier</key><string>$ID</string>
+  <key>CFBundleExecutable</key><string>$EXE</string>
+  <key>CFBundlePackageType</key><string>APPL</string>
+  <key>CFBundleShortVersionString</key><string>$VER</string>
+  <key>CFBundleVersion</key><string>$BUILD</string>
+  <key>CFBundleIconFile</key><string>AppIcon</string>
+  <key>LSApplicationCategoryType</key><string>public.app-category.education</string>
+  <key>LSMinimumSystemVersion</key><string>13.0</string>
+  <key>NSHighResolutionCapable</key><true/>
+  <key>NSSupportsAutomaticGraphicsSwitching</key><true/>
+  <key>NSAppTransportSecurity</key><dict><key>NSAllowsArbitraryLoads</key><false/><key>NSAllowsLocalNetworking</key><true/></dict>
+  <key>NSHumanReadableCopyright</key><string>Halftime, a class project (BINF 4070)</string>
+</dict></plist>
+PLIST
+codesign --force --deep --sign - "$APP"
+
+[ "${1:-}" = "--app-only" ] && { echo "app: $APP"; exit 0; }
+
+osascript -e 'tell application id "study.halftime.mac" to quit' >/dev/null 2>&1 || true
+pkill -x "$EXE" 2>/dev/null || true
+DEST="/Applications"; [ -w "$DEST" ] || DEST="$HOME/Applications"; mkdir -p "$DEST"
+rm -rf "$DEST/$NAME.app"; cp -R "$APP" "$DEST/"
+echo "installed: $DEST/$NAME.app"
+[ "${1:-}" = "--no-open" ] || open "$DEST/$NAME.app"

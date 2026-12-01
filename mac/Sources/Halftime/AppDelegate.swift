@@ -1,0 +1,477 @@
+import AppKit
+import UserNotifications
+
+/// What /v2 last said about the session ("session" message, site/assets/v2.js Mac.report). The menu bar works out the
+/// running clock from studyMin + at, so the page doesn't have to speak every second.
+struct Session {
+    var state = "none"          // none · live · card · break · away
+    var signedIn = false
+    var at = Date()
+    var speed: Double = 1
+    var startAt = Date.distantPast
+    var studyMin: Double = 0
+    var plan = ""
+    var breaks = 0
+    var B: Double?
+    var T: Double?
+    var cueAt: Date?
+    var cueId = ""
+    var cueTitle = ""
+    var cueBody = ""
+    var cardTitle = ""
+    var cardBreakMin = 0
+    var breakEndAt: Date?
+    var todayMin = 0
+
+    init() {}
+    init(_ b: [String: Any]) {
+        func num(_ k: String) -> Double? { (b[k] as? NSNumber)?.doubleValue }
+        func date(_ k: String) -> Date? { num(k).flatMap { $0 > 0 ? Date(timeIntervalSince1970: $0 / 1000) : nil } }
+        state = b["state"] as? String ?? "none"
+        signedIn = b["signedIn"] as? Bool ?? false
+        at = date("at") ?? Date()
+        speed = max(1, num("speed") ?? 1)
+        startAt = date("startAt") ?? .distantPast
+        studyMin = num("studyMin") ?? 0
+        plan = String((b["plan"] as? String ?? "").prefix(60))
+        breaks = Int(num("breaks") ?? 0)
+        B = num("B"); T = num("T")
+        cueAt = date("cueAt")
+        if let c = b["cue"] as? [String: Any] { cueId = c["id"] as? String ?? ""; cueTitle = c["title"] as? String ?? ""; cueBody = c["body"] as? String ?? "" }
+        if let c = b["card"] as? [String: Any] { cardTitle = c["title"] as? String ?? ""; cardBreakMin = Int((c["breakMin"] as? NSNumber)?.doubleValue ?? 0) }
+        breakEndAt = date("breakEndAt")
+        todayMin = Int(num("todayMin") ?? 0)
+    }
+
+    var running: Bool { state != "none" }
+    /// study minutes now, while the clock runs (it stops on a break and while away)
+    func studyNow(_ now: Date = Date()) -> Double {
+        state == "live" || state == "card" ? studyMin + now.timeIntervalSince(at) / 60 * speed : studyMin
+    }
+    func breakLeft(_ now: Date = Date()) -> Int {
+        guard let e = breakEndAt else { return 0 }
+        return max(0, Int((e.timeIntervalSince(now) / 60 * speed).rounded(.up)))
+    }
+}
+
+final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenuItemValidation, UNUserNotificationCenterDelegate {
+    private(set) var main: MainWindowController!
+    private(set) var status: NSStatusItem!
+    let statusMenu = NSMenu()
+    private(set) var session = Session()
+    private(set) var away: AwayWatcher!
+    private var clockTimer: Timer?
+    private var cueTimer: Timer?
+    private var breakTimer: Timer?
+    private var notifiedCue = ""
+    private var askedNotifications = UserDefaults.standard.bool(forKey: "AskedNotifications")
+    var selfTest: SelfTest?
+    /// The self-test records notifications here instead of showing them.
+    var notificationLog: [(id: String, title: String, body: String)] = []
+
+    func applicationDidFinishLaunching(_ notification: Notification) {
+        let testing = CommandLine.arguments.contains("--selftest")
+        main = MainWindowController()
+        main.onMessage = { [weak self] type, body in self?.message(type, body) }
+        away = AwayWatcher(idle: testing ? FakeIdle() : SystemIdle())
+        away.onStart = { [weak self] from, why in self?.main.run("awayStart", ["from": from.timeIntervalSince1970 * 1000, "why": why]) }
+        away.onEnd = { [weak self] to in self?.main.run("awayEnd", ["to": to.timeIntervalSince1970 * 1000]) }
+        NSApp.mainMenu = buildMainMenu()
+        buildStatusItem()
+        UNUserNotificationCenter.current().delegate = self
+        registerCategories()
+
+        if let i = CommandLine.arguments.firstIndex(of: "--selftest") {
+            let out = CommandLine.arguments.indices.contains(i + 1) ? CommandLine.arguments[i + 1] : NSTemporaryDirectory()
+            main.quiet = true
+            main.window?.setFrameAutosaveName("HalftimeSelfTest")
+            selfTest = SelfTest(app: self, outDir: URL(fileURLWithPath: out))
+            selfTest?.start()
+            return
+        }
+        main.show()
+    }
+
+    func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool { false }
+
+    func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {
+        if !flag { main.show() }
+        return true
+    }
+
+    // MARK: From /v2
+
+    private func message(_ type: String, _ body: [String: Any]) {
+        selfTest?.message(type, body)
+        switch type {
+        case "session":
+            let before = session
+            session = Session(body)
+            sessionChanged(from: before)
+        case "notification-settings":
+            let id = Bundle.main.bundleIdentifier ?? "study.halftime.mac"
+            if let url = URL(string: "x-apple.systempreferences:com.apple.Notifications-Settings.extension?id=\(id)") { NSWorkspace.shared.open(url) }
+        default:
+            break
+        }
+    }
+
+    private func sessionChanged(from before: Session) {
+        let s = session
+        rememberCueBody(before)
+        rememberCueBody(s)
+        // away detection: only while studying (not on a break, not after the session)
+        away.speed = s.speed
+        away.active = s.state == "live" || s.state == "card" || s.state == "away"
+        if !s.running || s.state == "break" { if away.awaySince != nil { away.reset() } }
+        // notifications: asked once, when the first session starts (the moment it's obviously useful)
+        if s.running && !before.running && !askedNotifications && selfTest == nil {
+            askedNotifications = true
+            UserDefaults.standard.set(true, forKey: "AskedNotifications")
+            UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound]) { _, _ in }
+        }
+        // the card came up while you weren't looking at Halftime: tell you, once per suggestion
+        if s.state == "card" && before.state != "card" {
+            let id = before.cueId.isEmpty ? "card-\(Int(Date().timeIntervalSince1970))" : before.cueId
+            if notifiedCue != id && !main.isSeen && away.awaySince == nil {
+                notifiedCue = id
+                notify(id: id, title: s.cardTitle.isEmpty ? "Consider a break?" : s.cardTitle, body: before.cueBody.isEmpty ? "Open Halftime to see why." : before.cueBody, category: "cue")
+            }
+        }
+        // a break that ran out while you weren't looking
+        if before.state == "break", s.state != "break", let end = before.breakEndAt, abs(Date().timeIntervalSince(end)) < 30, !main.isSeen {
+            notify(id: "break-over-\(Int(end.timeIntervalSince1970))", title: "Break's over", body: "Back to \(s.plan.isEmpty ? "your session" : s.plan) when you're ready. The study clock starts again when you do.", category: "")
+        }
+        // /v2's own timers slow down in a hidden window: the app wakes it when the suggestion or the break end is due
+        schedule(&cueTimer, at: s.state == "live" ? s.cueAt : nil)
+        schedule(&breakTimer, at: s.state == "break" ? s.breakEndAt : nil)
+        updateStatus()
+        startClock()
+    }
+
+    private func schedule(_ timer: inout Timer?, at: Date?) {
+        if let t = timer, let at, abs(t.fireDate.timeIntervalSince(at)) < 1 { return }
+        timer?.invalidate(); timer = nil
+        guard let at else { return }
+        let t = Timer(fire: max(at, Date().addingTimeInterval(0.2)), interval: 0, repeats: false) { [weak self] _ in self?.main.run("tick") }
+        t.tolerance = 2
+        RunLoop.main.add(t, forMode: .common)
+        timer = t
+    }
+
+    // MARK: Notifications (UserNotifications), with Start break / Not now on the suggestion
+
+    private func registerCategories() {
+        let take = UNNotificationAction(identifier: "take", title: "Start break", options: [])
+        let keep = UNNotificationAction(identifier: "keep", title: "Not now", options: [])
+        UNUserNotificationCenter.current().setNotificationCategories([UNNotificationCategory(identifier: "cue", actions: [take, keep], intentIdentifiers: [], options: [])])
+    }
+
+    func notify(id: String, title: String, body: String, category: String) {
+        if selfTest != nil { notificationLog.append((id, title, body)); return }
+        let c = UNMutableNotificationContent()
+        c.title = title
+        c.body = body
+        c.sound = .default
+        c.categoryIdentifier = category
+        UNUserNotificationCenter.current().add(UNNotificationRequest(identifier: id, content: c, trigger: nil))
+    }
+
+    func userNotificationCenter(_ center: UNUserNotificationCenter, didReceive response: UNNotificationResponse, withCompletionHandler done: @escaping () -> Void) {
+        handleNotificationAction(response.actionIdentifier)
+        done()
+    }
+
+    func handleNotificationAction(_ action: String) {
+        switch action {
+        case "take": main.run("take")
+        case "keep": main.run("keep")
+        default: main.show(); main.run("go")
+        }
+    }
+
+    func userNotificationCenter(_ center: UNUserNotificationCenter, willPresent notification: UNNotification, withCompletionHandler done: @escaping (UNNotificationPresentationOptions) -> Void) {
+        done([.banner, .sound])
+    }
+
+    // MARK: Menus
+
+    private func item(_ title: String, _ action: Selector?, _ key: String = "", _ mods: NSEvent.ModifierFlags = .command) -> NSMenuItem {
+        let i = NSMenuItem(title: title, action: action, keyEquivalent: key)
+        i.keyEquivalentModifierMask = mods
+        i.target = (action.map { self.responds(to: $0) } ?? false) ? self : nil
+        return i
+    }
+
+    private func buildMainMenu() -> NSMenu {
+        let bar = NSMenu()
+        let appMenu = NSMenu(title: "Halftime")
+        appMenu.addItem(item("About Halftime", #selector(about)))
+        appMenu.addItem(.separator())
+        appMenu.addItem(item("Sources & Privacy…", #selector(openSettings), ","))
+        appMenu.addItem(.separator())
+        let services = NSMenuItem(title: "Services", action: nil, keyEquivalent: "")
+        services.submenu = NSMenu(title: "Services")
+        NSApp.servicesMenu = services.submenu
+        appMenu.addItem(services)
+        appMenu.addItem(.separator())
+        appMenu.addItem(NSMenuItem(title: "Hide Halftime", action: #selector(NSApplication.hide(_:)), keyEquivalent: "h"))
+        let hideOthers = NSMenuItem(title: "Hide Others", action: #selector(NSApplication.hideOtherApplications(_:)), keyEquivalent: "h")
+        hideOthers.keyEquivalentModifierMask = [.command, .option]
+        appMenu.addItem(hideOthers)
+        appMenu.addItem(NSMenuItem(title: "Show All", action: #selector(NSApplication.unhideAllApplications(_:)), keyEquivalent: ""))
+        appMenu.addItem(.separator())
+        appMenu.addItem(NSMenuItem(title: "Quit Halftime", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q"))
+        add(appMenu, to: bar)
+
+        let file = NSMenu(title: "File")
+        file.addItem(item("Start Studying…", #selector(startStudying), "n"))
+        file.addItem(item("Take a 5-Minute Break", #selector(break5), "b"))
+        file.addItem(item("Take a 15-Minute Break", #selector(break15), "b", [.command, .shift]))
+        file.addItem(item("End Session…", #selector(endSession), "e"))
+        file.addItem(.separator())
+        file.addItem(NSMenuItem(title: "Close Window", action: #selector(NSWindow.performClose(_:)), keyEquivalent: "w"))
+        add(file, to: bar)
+
+        let edit = NSMenu(title: "Edit")
+        edit.addItem(NSMenuItem(title: "Undo", action: Selector(("undo:")), keyEquivalent: "z"))
+        let redo = NSMenuItem(title: "Redo", action: Selector(("redo:")), keyEquivalent: "z")
+        redo.keyEquivalentModifierMask = [.command, .shift]
+        edit.addItem(redo)
+        edit.addItem(.separator())
+        edit.addItem(NSMenuItem(title: "Cut", action: #selector(NSText.cut(_:)), keyEquivalent: "x"))
+        edit.addItem(NSMenuItem(title: "Copy", action: #selector(NSText.copy(_:)), keyEquivalent: "c"))
+        edit.addItem(NSMenuItem(title: "Paste", action: #selector(NSText.paste(_:)), keyEquivalent: "v"))
+        edit.addItem(NSMenuItem(title: "Select All", action: #selector(NSText.selectAll(_:)), keyEquivalent: "a"))
+        add(edit, to: bar)
+
+        let view = NSMenu(title: "View")
+        view.addItem(item("Today", #selector(goToday), "1"))
+        view.addItem(item("Week", #selector(goWeek), "2"))
+        view.addItem(.separator())
+        view.addItem(item("Actual Size", #selector(zoomReset), "0"))
+        view.addItem(item("Zoom In", #selector(zoomIn), "+"))
+        let zoomInAlt = item("Zoom In", #selector(zoomIn), "=")
+        zoomInAlt.isHidden = true
+        zoomInAlt.allowsKeyEquivalentWhenHidden = true
+        view.addItem(zoomInAlt)
+        view.addItem(item("Zoom Out", #selector(zoomOut), "-"))
+        view.addItem(.separator())
+        view.addItem(item("Reload", #selector(reload), "r"))
+        view.addItem(.separator())
+        let fs = NSMenuItem(title: "Enter Full Screen", action: #selector(NSWindow.toggleFullScreen(_:)), keyEquivalent: "f")
+        fs.keyEquivalentModifierMask = [.command, .control]
+        view.addItem(fs)
+        add(view, to: bar)
+
+        let window = NSMenu(title: "Window")
+        window.addItem(NSMenuItem(title: "Minimize", action: #selector(NSWindow.performMiniaturize(_:)), keyEquivalent: "m"))
+        window.addItem(NSMenuItem(title: "Zoom", action: #selector(NSWindow.performZoom(_:)), keyEquivalent: ""))
+        window.addItem(.separator())
+        window.addItem(item("Halftime", #selector(openWindow), "0", [.command, .option]))
+        window.addItem(.separator())
+        window.addItem(NSMenuItem(title: "Bring All to Front", action: #selector(NSApplication.arrangeInFront(_:)), keyEquivalent: ""))
+        add(window, to: bar)
+        NSApp.windowsMenu = window
+
+        let help = NSMenu(title: "Help")
+        help.addItem(item("What Halftime Reads", #selector(whatItReads)))
+        add(help, to: bar)
+        NSApp.helpMenu = help
+        return bar
+    }
+
+    private func add(_ menu: NSMenu, to bar: NSMenu) {
+        let holder = NSMenuItem(title: menu.title, action: nil, keyEquivalent: "")
+        holder.submenu = menu
+        bar.addItem(holder)
+    }
+
+    // Each command brings the window forward when it needs it, so it works from the menu bar and the Dock too.
+    @objc func startStudying() { main.show(); main.run("start") }
+    @objc func break5() { main.run("break", 5) }
+    @objc func break15() { main.run("break", 15) }
+    @objc func endSession() { main.show(); main.run("end") }
+    @objc func takeSuggested() { main.run("take") }
+    @objc func notNow() { main.run("keep") }
+    @objc func seeWhy() { main.show(); main.run("why") }
+    @objc func plus5() { main.run("plus5") }
+    @objc func endBreak() { main.run("breakEnd") }
+    @objc func goToday() { main.show(); main.run("go", "today") }
+    @objc func goWeek() { main.show(); main.run("go", "week") }
+    @objc func openSettings() { main.show(); main.run("settings") }
+    @objc func whatItReads() { main.show(); main.run("reads") }
+    @objc func openWindow() { main.show() }
+    @objc func reload() { main.webView.reload() }
+    @objc func zoomIn() { main.zoom(by: 0.1) }
+    @objc func zoomOut() { main.zoom(by: -0.1) }
+    @objc func zoomReset() { main.zoom(by: nil) }
+
+    @objc func about() {
+        NSApp.activate(ignoringOtherApps: true)
+        NSApp.orderFrontStandardAboutPanel(options: [
+            .applicationName: "Halftime",
+            .credits: NSAttributedString(string: "A class project (BINF 4070). Halftime suggests study breaks, with its reasons. A wellness tool, not medical advice.\nOn this Mac it reads only how long since your last keyboard or trackpad input, and when the screen locks.",
+                                         attributes: [.font: NSFont.systemFont(ofSize: 11), .foregroundColor: NSColor.secondaryLabelColor]),
+        ])
+    }
+
+    func validateMenuItem(_ menuItem: NSMenuItem) -> Bool {
+        let s = session
+        switch menuItem.action {
+        case #selector(startStudying): return !s.running && s.signedIn
+        case #selector(break5), #selector(break15): return s.state == "live" || s.state == "card"
+        case #selector(endSession): return s.running
+        default: return true
+        }
+    }
+
+    // MARK: The menu bar: the mark and the study clock (mockup 2)
+
+    private func buildStatusItem() {
+        status = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
+        status.button?.imagePosition = .imageLeading
+        status.button?.font = NSFont.monospacedDigitSystemFont(ofSize: NSFont.systemFontSize, weight: .regular)
+        status.button?.setAccessibilityLabel("Halftime")
+        statusMenu.delegate = self
+        status.menu = statusMenu
+        updateStatus()
+    }
+
+    /// The pill with its dot: a template image the system tints, or the full-colour logo while a suggestion waits.
+    static func mark(alert: Bool) -> NSImage {
+        let img = NSImage(size: NSSize(width: 22, height: 12), flipped: false) { r in
+            let pill = NSBezierPath(roundedRect: r.insetBy(dx: alert ? 0.5 : 1, dy: alert ? 0.5 : 1), xRadius: alert ? 5.5 : 5, yRadius: alert ? 5.5 : 5)
+            if alert {
+                Config.ink.setFill(); pill.fill()
+                Config.mint.setFill(); NSBezierPath(ovalIn: NSRect(x: 3, y: 3, width: 6, height: 6)).fill()
+            } else {
+                pill.lineWidth = 1.4; NSColor.black.setStroke(); pill.stroke()
+                NSColor.black.setFill(); NSBezierPath(ovalIn: NSRect(x: 3.6, y: 3.6, width: 4.8, height: 4.8)).fill()
+            }
+            return true
+        }
+        img.isTemplate = !alert
+        return img
+    }
+
+    static func clock(_ min: Double) -> String {
+        let m = max(0, Int(min.rounded(.down)))
+        return "\(m / 60):\(String(format: "%02d", m % 60))"
+    }
+
+    /// The text beside the mark: the study clock, "Break?" while a suggestion waits, the minutes left on a break.
+    var statusTitle: String {
+        switch session.state {
+        case "live", "away": return Self.clock(session.studyNow())
+        case "card": return "Break?"
+        case "break": return "Break \(session.breakLeft()) min"
+        default: return ""
+        }
+    }
+
+    func updateStatus() {
+        guard let b = status?.button else { return }
+        b.image = Self.mark(alert: session.state == "card")
+        b.title = statusTitle.isEmpty ? "" : " " + statusTitle
+        b.setAccessibilityValue(statusTitle)
+    }
+
+    /// One update a minute while a session runs, on the minute (with slack so macOS can batch the wake-up). Nothing
+    /// runs when there's no session.
+    private func startClock() {
+        clockTimer?.invalidate(); clockTimer = nil
+        guard session.running else { return }
+        let every = 60 / session.speed
+        let t = Timer(fire: Date().addingTimeInterval(min(every, max(0.5, every - Date().timeIntervalSince1970.truncatingRemainder(dividingBy: every)))), interval: every, repeats: true) { [weak self] _ in self?.updateStatus() }
+        t.tolerance = min(5, every / 4)
+        RunLoop.main.add(t, forMode: .common)
+        clockTimer = t
+    }
+
+    func menuNeedsUpdate(_ menu: NSMenu) {
+        menu.removeAllItems()
+        let s = session
+        func info(_ t: String, big: Bool = false, dim: Bool = false) {
+            let i = NSMenuItem(title: t, action: nil, keyEquivalent: "")
+            i.isEnabled = false
+            i.attributedTitle = NSAttributedString(string: t, attributes: [
+                .font: big ? NSFont.monospacedDigitSystemFont(ofSize: 15, weight: .semibold) : NSFont.menuFont(ofSize: dim ? 12 : 0),
+                .foregroundColor: dim ? NSColor.secondaryLabelColor : NSColor.labelColor])
+            menu.addItem(i)
+        }
+        func act(_ t: String, _ sel: Selector, _ key: String = "", _ mods: NSEvent.ModifierFlags = .command) {
+            let i = NSMenuItem(title: t, action: sel, keyEquivalent: key)
+            i.keyEquivalentModifierMask = mods
+            i.target = self
+            menu.addItem(i)
+        }
+        let score = s.B.flatMap { b in s.T.map { String(format: "Break score %.2f of %.2f", b, $0) } }
+        switch s.state {
+        case "card":
+            menu.addItem(header("Halftime suggests"))
+            info(s.cardTitle.isEmpty ? "Consider a break?" : s.cardTitle, big: true)
+            if !notifiedBody.isEmpty { info(notifiedBody, dim: true) }
+            menu.addItem(.separator())
+            act(s.cardBreakMin > 0 ? "Start \(s.cardBreakMin)-Minute Break" : "Start Break", #selector(takeSuggested))
+            act("Not Now", #selector(notNow))
+            act("See Why in Halftime", #selector(seeWhy))
+            menu.addItem(.separator())
+            act("End Session…", #selector(endSession), "e")
+        case "break":
+            menu.addItem(header("On a break" + (s.breakEndAt.map { " · back by " + Self.time($0) } ?? "")))
+            info("\(s.breakLeft()) min left", big: true)
+            info("Study clock paused at \(Self.clock(s.studyMin))", dim: true)
+            menu.addItem(.separator())
+            act("Add 5 Minutes", #selector(plus5))
+            act("End Break", #selector(endBreak))
+            menu.addItem(.separator())
+            act("End Session…", #selector(endSession), "e")
+        case "live", "away":
+            menu.addItem(header("Studying" + (s.plan.isEmpty ? "" : " · \(s.plan)")))
+            info("\(Self.clock(s.studyNow())) · \(s.breaks == 0 ? "no break yet" : s.breaks == 1 ? "1 break" : "\(s.breaks) breaks")", big: true)
+            if let score { info(score, dim: true) }
+            if let at = s.cueAt { info("A break suggestion at about \(Self.time(at))", dim: true) }
+            menu.addItem(.separator())
+            let take = NSMenuItem(title: "Take a Break", action: nil, keyEquivalent: "")
+            let sub = NSMenu(title: "Take a Break")
+            let b5 = NSMenuItem(title: "5 Minutes", action: #selector(break5), keyEquivalent: "b"); b5.target = self; sub.addItem(b5)
+            let b15 = NSMenuItem(title: "15 Minutes", action: #selector(break15), keyEquivalent: "b"); b15.keyEquivalentModifierMask = [.command, .shift]; b15.target = self; sub.addItem(b15)
+            take.submenu = sub
+            menu.addItem(take)
+            act("End Session…", #selector(endSession), "e")
+            menu.addItem(.separator())
+            info("Away from the Mac for 5 min counts as a break", dim: true)
+        default:
+            if s.todayMin > 0 { menu.addItem(header("Today")); info("\(s.todayMin) min studied", dim: true); menu.addItem(.separator()) }
+            if s.signedIn { act("Start Studying…", #selector(startStudying), "n") }
+        }
+        menu.addItem(.separator())
+        act("Open Halftime", #selector(openWindow), "0", [.command, .option])
+        act("What Halftime Reads…", #selector(whatItReads))
+        menu.addItem(.separator())
+        menu.addItem(NSMenuItem(title: "Quit Halftime", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q"))
+    }
+
+    /// The suggestion's reason in one line, from the last "session" message that carried it
+    private var notifiedBody: String { lastCueBody }
+    private var lastCueBody = ""
+    func menuWillOpen(_ menu: NSMenu) {}
+
+    private func header(_ s: String) -> NSMenuItem {
+        if #available(macOS 14.0, *) { return NSMenuItem.sectionHeader(title: s) }
+        let i = NSMenuItem(title: s, action: nil, keyEquivalent: "")
+        i.isEnabled = false
+        return i
+    }
+
+    static func time(_ d: Date) -> String {
+        let f = DateFormatter()
+        f.dateFormat = "h:mm a"
+        f.amSymbol = "am"; f.pmSymbol = "pm"
+        return f.string(from: d)
+    }
+
+    /// Keeps the suggestion's words for the menu once the card is up (the card's message no longer carries them).
+    func rememberCueBody(_ s: Session) { if !s.cueBody.isEmpty { lastCueBody = s.cueBody } }
+}

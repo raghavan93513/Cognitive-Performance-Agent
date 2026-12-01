@@ -1,0 +1,52 @@
+#!/bin/bash
+# Halftime for Mac, end to end on this Mac: starts a local copy of the site with test-only keys (no real accounts, no
+# team database), signs in with a test code, runs the real app with --selftest at test speed, then measures what it
+# costs while idle. Output in .build/selftest/ (report.json + snapshots).
+#   ./test.sh            (also: node ../tools/qa/native-auth-test.mjs for the sign-in server side)
+set -euo pipefail
+HERE="$(cd "$(dirname "$0")" && pwd)"; cd "$HERE"
+REPO="$(cd .. && pwd)"
+PORT="${PORT:-3019}"; BASE="http://127.0.0.1:$PORT"
+OUT="$HERE/.build/selftest"; rm -rf "$OUT"; mkdir -p "$OUT"
+
+# test-only values: nothing real, and the local server never writes to the team's database (serve.mjs)
+export GOOGLE_OAUTH_CLIENT_ID=test-client GOOGLE_OAUTH_CLIENT_SECRET=test-secret FITBIT_COOKIE_KEY="selftest-$RANDOM-$RANDOM" WHOOP_CLIENT_ID=test-whoop WHOOP_CLIENT_SECRET=test-whoop-secret
+unset SUPABASE_URL SUPABASE_KEY ALLOWED_EMAILS
+node "$REPO/tools/site/serve.mjs" "$PORT" > "$OUT/server.log" 2>&1 &
+SERVER=$!
+trap 'kill $SERVER 2>/dev/null || true' EXIT
+for _ in $(seq 1 40); do curl -sf -o /dev/null "$BASE/v2" && break; sleep 0.25; done
+curl -sf -o /dev/null "$BASE/v2" || { echo "test: the local site didn't start (see $OUT/server.log)" >&2; exit 1; }
+
+# a sign-in code for a test person, the same shape the system sheet brings back (site/api/_native.js)
+SIGNIN=$(cd "$REPO" && node --input-type=module -e '
+const O = await import("./site/api/_oauth.js"), N = await import("./site/api/_native.js");
+const secret = "selftest-" + Math.random().toString(36).slice(2), vh = N.hashOf(secret);
+const code = O.seal({ k: "code", kind: "login", vh, user: { sub: "selftest", email: "tester@example.com", name: "Test Person", picture: "", at: Date.now() }, exp: Date.now() + 10 * 60000 });
+console.log(`'"$BASE"'/api/native?op=finish&kind=login&code=${encodeURIComponent(code)}&v=${secret}`);')
+
+./build.sh --app-only >/dev/null
+IDLE=40
+"$HERE/dist/Halftime.app/Contents/MacOS/Halftime" -BaseURL "$BASE" --selftest "$OUT" --signin "$SIGNIN" --idle $IDLE > "$OUT/app.log" 2>&1 &
+APP=$!
+for _ in $(seq 1 300); do [ -f "$OUT/report.json" ] && break; sleep 1; done
+[ -f "$OUT/report.json" ] || { echo "test: no report after 5 minutes" >&2; kill $APP 2>/dev/null; exit 1; }
+WEB=$(python3 -c "import json;print(json.load(open('$OUT/report.json')).get('webProcessPid',0))")
+sleep 8
+for i in $(seq 1 6); do ps -o %cpu=,rss= -p "$APP" -p "$WEB" 2>/dev/null | tr '\n' ' '; echo; sleep 5; done > "$OUT/idle.txt"
+wait $APP 2>/dev/null || true
+python3 - "$OUT" <<'PY'
+import json, sys
+out = sys.argv[1]
+r = json.load(open(f"{out}/report.json"))
+rows = [l.split() for l in open(f"{out}/idle.txt") if l.strip()]
+cpu = [float(x[0]) + (float(x[2]) if len(x) > 2 else 0) for x in rows]
+mem = [(int(x[1]) + (int(x[3]) if len(x) > 3 else 0)) / 1024 for x in rows]
+for c in r['checks']: print(("ok   " if c['ok'] else "FAIL ") + c['name'] + ("" if c['ok'] or not c['detail'] else f"  ({c['detail']})"))
+print(f"\nchecks: {r['passed']} passed, {len(r['failed'])} failed")
+print(f"launch to ready: {r.get('launchToReadySeconds', 0):.2f} s")
+if r.get('notificationBody'): print("notification:", r['notificationBody'])
+if cpu: print(f"idle CPU (app + page, no session), 6 samples over 30 s: avg {sum(cpu)/len(cpu):.2f}%  max {max(cpu):.2f}%")
+if mem: print(f"memory (app + page): {sum(mem)/len(mem):.0f} MB")
+sys.exit(1 if r['failed'] else 0)
+PY
