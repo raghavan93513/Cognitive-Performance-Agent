@@ -9,7 +9,7 @@ lifecycle: draft
 lifecycle_changed: 2026-11-30
 tier: core
 created: 2026-11-30T12:00:00Z
-updated: 2026-11-30T12:00:00Z
+updated: 2026-12-01T12:00:00Z
 relationships:
   - target: "[[12-research/productivity-metrics-2026-11-23]]"
     type: supersedes
@@ -70,7 +70,7 @@ Four inputs go into the formula. Each one is converted to a **0–1 scale, where
   - It needs at least 14 nights from the **same device**. Before that, H is "not enough data".
 - **Normalization:** `H = clip(−z / 2, 0, 1)`. At or above the usual level counts as 0. 1 SD below counts as 0.5. 2 SD or more below counts as 1.
 - **Why only overnight HRV, and only drops:** HRV measured **while studying** goes *up* as mental fatigue builds (Matuz 2021). So daytime HRV would point the wrong way and is not used. Only a drop below the student's own usual level counts.
-- **Athletes:** in heavy training, low HRV can go with good adaptation (Plews 2013). So for students who mark themselves as athletes, H is off by default.
+- **No athlete switch (2026-12-01):** Halftime is general, with no student/athlete question, so H counts the same for everyone. The caveat stands: in heavy training, low HRV can go with good adaptation (Plews 2013). That is one reason H carries the smallest weight.
 
 ### 1.5 Idle time: evaluated, used only to detect breaks
 
@@ -271,7 +271,7 @@ For each metric, two notes follow the findings:
 - **Findings:** during about 1.5 hours of a demanding 2-back task, subjective fatigue rose and vagal HRV **increased** compared with watching documentaries.
 - **Limitations:** one lab task in young adults. Many HRV indices also changed during passive viewing.
 
-**Supports:** using HRV only as an overnight, within-person "below your usual" flag. Daytime HRV would point the wrong way. **Does not support:** any direct link from last night's HRV to today's studying (no such validation was found), or the 0.10 weight and 2-SD cap. For athletes: Plews et al. (2013), *Sports Medicine* 43(9):773–781 ([DOI](https://doi.org/10.1007/s40279-013-0071-8)), shows HRV falls can go with *positive* training adaptation in elite athletes, and recommends averaging and an individual baseline. Hence H is off by default for athletes.
+**Supports:** using HRV only as an overnight, within-person "below your usual" flag. Daytime HRV would point the wrong way. **Does not support:** any direct link from last night's HRV to today's studying (no such validation was found), or the 0.10 weight and 2-SD cap. For athletes: Plews et al. (2013), *Sports Medicine* 43(9):773–781 ([DOI](https://doi.org/10.1007/s40279-013-0071-8)), shows HRV falls can go with *positive* training adaptation in elite athletes, and recommends averaging and an individual baseline. Halftime has no athlete switch, so this is why H gets the smallest weight rather than being turned off for some people.
 
 ### 3.5 Idle time (used only to detect breaks, not as a fatigue metric)
 
