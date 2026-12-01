@@ -66,6 +66,8 @@ The **Week** tab puts your nights next to your study days. After about a week, i
 - Your sleep, from your WHOOP or Fitbit, or the number you type.
 - **Never** which apps, websites or keys you use, your screen, your files, your camera or your microphone. No AI reads your data.
 
+The installer tells the team it ran: your macOS version, Apple or Intel chip, and whether it worked. No name or email. To skip that, paste `curl -fsSL https://halftime-study.vercel.app/mac/install.sh | HALFTIME_NO_COUNT=1 bash` instead.
+
 To change any of this, open **Sources & privacy** (top right of the window). You can turn sharing off, disconnect your tracker, sign out, or delete everything.
 
 ## If something's off

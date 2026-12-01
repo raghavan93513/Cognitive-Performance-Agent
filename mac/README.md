@@ -16,7 +16,7 @@ curl -fsSL https://halftime-study.vercel.app/mac/install.sh | bash
 ```
 
 It downloads `Halftime.zip` (built for Apple silicon and Intel) from the Halftime site, puts the app in Applications and
-opens it. The installer is [site/mac/install.sh](../site/mac/install.sh), short enough to read first.
+opens it. The installer is [site/mac/install.sh](../site/mac/install.sh), short enough to read first. It counts each run (a random id, macOS version, chip, new or update, and the failed step if any) as a `mac_install` event, shown in /admin → Requests & installs; `HALFTIME_NO_COUNT=1` skips it and `HALFTIME_TEST=1` marks it a test.
 
 **For developers:** `./build.sh` builds from source on this Mac, signs it ad hoc, installs it and opens it (needs the
 Xcode Command Line Tools). After changing the Mac app (`mac/Sources`), run `./release.sh` to refresh

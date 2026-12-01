@@ -816,6 +816,17 @@
   // ------------------------------------------------------------------ Requests: people asking to join the test (2026-12-01)
   // From "Request access" on the landing page and the sign-in screen. Add the email in Google Cloud → Google Auth
   // Platform → Audience → Test users (and in WHOOP's developer dashboard if needed), then mark it added here.
+  // Mac installs: each run of site/mac/install.sh (started → ok | failed at a step). All time; test runs left out.
+  function installsHtml(i) {
+    const STEP = { macos: "macOS too old", download: "download", unzip: "unzip", copy: "copying to Applications", start: "start" };
+    const rows = arr(i.recent).map(obj).map((r) => [`<span style="white-space:nowrap">${esc(when(r.at))}</span>`,
+      r.result === "ok" ? tag(r.update ? "updated" : "installed", "m") : r.result === "failed" ? tag(`failed: ${STEP[r.step] || r.step || "?"}`, "w") : tag("stopped"),
+      esc(r.macos ? `macOS ${r.macos}` : "—"), esc(r.arch === "arm64" ? "Apple chip" : r.arch === "x86_64" ? "Intel" : r.arch || "—"), esc(r.place || "—")]);
+    return `<div class="kpis">${kpi("Installed", fmt(n0(i.new)), false, "new Macs")}${kpi("Updated", fmt(n0(i.updates)))}${kpi("Failed", fmt(n0(i.failed)), n0(i.failed) > 0)}${kpi("Stopped", fmt(n0(i.stopped)), false, "started, never finished")}</div>
+      ${card("Mac installs", "Every run of the one-line installer, all time. A run that started but never reported back was stopped (Ctrl-C, the Mac slept or lost the internet). Updates are runs on a Mac that already had Halftime.",
+        table([{ h: "When" }, { h: "Result" }, { h: "macOS" }, { h: "Chip" }, { h: "Place" }], rows, { empty: "No installs yet. They appear here when someone runs the install line." }))}`;
+  }
+
   function renderRequests(d) {
     const rows = arr(d.rows), c = obj(d.counts), tr = { whoop: "WHOOP", fitbit: "Fitbit", none: "None" };
     const fresh = rows.filter((r) => r.status === "new").map((r) => r.email);
@@ -829,6 +840,7 @@
       <div class="kpis">${kpi("New", fmt(c.new), n0(c.new) > 0, "waiting to be added")}${kpi("Added", fmt(c.added))}${kpi("Declined", fmt(c.declined))}</div>
       ${card("Requests to join", "Add each email in Google Cloud → Google Auth Platform → Audience → Test users (WHOOP: in its developer dashboard, if needed), email them, then mark it added.",
         `${fresh.length ? `<p style="margin:0 0 12px"><button type="button" class="btn sm" id="req-copy">Copy the ${fresh.length} new email${fresh.length === 1 ? "" : "s"}</button></p>` : ""}${t}`)}
+      ${installsHtml(obj(d.installs))}
     </div>`;
     const copy = $("req-copy");
     if (copy) copy.onclick = () => { const txt = fresh.join(", "); (navigator.clipboard ? navigator.clipboard.writeText(txt) : Promise.reject()).then(() => { copy.textContent = "Copied"; }, () => { prompt("Copy these emails:", txt); }); };

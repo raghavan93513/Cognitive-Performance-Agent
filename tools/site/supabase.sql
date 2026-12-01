@@ -825,7 +825,18 @@ begin
     'counts', (select jsonb_build_object('new', count(*) filter (where status = 'new'), 'added', count(*) filter (where status = 'added'), 'declined', count(*) filter (where status = 'declined')) from halftime.access_requests),
     'rows', (select coalesce(jsonb_agg(jsonb_build_object('id', id, 'at', created_at, 'updated', updated_at, 'email', email, 'tracker', tracker,
                'tracker_email', tracker_email, 'note', note, 'source', source, 'status', status) order by (status = 'new') desc, updated_at desc), '[]')
-             from (select * from halftime.access_requests order by updated_at desc limit 500) x));
+             from (select * from halftime.access_requests order by updated_at desc limit 500) x),
+    -- Mac installs (2026-12-01): site/mac/install.sh sends mac_install started → ok | failed {step}, one random id per run
+    'installs', (with r as (
+        select visitor run, min(received_at) at, bool_or(value = 'ok') ok, bool_or(value = 'failed') failed,
+          max(extra->>'step') filter (where value = 'failed') step, max(extra->>'macos') macos, max(extra->>'arch') arch,
+          bool_or((extra->>'update')::boolean) is_update, max(concat_ws(', ', city, country)) place
+        from halftime.events where event = 'mac_install' and not test group by visitor)
+      select jsonb_build_object('runs', count(*), 'ok', count(*) filter (where ok), 'failed', count(*) filter (where failed and not ok),
+        'stopped', count(*) filter (where not ok and not failed), 'new', count(*) filter (where ok and not is_update), 'updates', count(*) filter (where ok and is_update),
+        'recent', coalesce((select jsonb_agg(jsonb_build_object('at', at, 'result', case when ok then 'ok' when failed then 'failed' else 'stopped' end, 'step', step,
+            'macos', macos, 'arch', arch, 'update', is_update, 'place', place) order by at desc) from (select * from r order by at desc limit 100) x), '[]'))
+      from r));
 end $$;
 
 revoke all on function public.halftime_request(jsonb), public.halftime_admin_requests(text, jsonb) from public, anon, authenticated;
