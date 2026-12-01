@@ -75,7 +75,7 @@
 
   // ---------- the band they wear (asked once): only changes the words, never what is read
   // 2026-11-30: only the two trackers Halftime can read. An older answer (Oura, Apple Watch, Garmin) is asked again.
-  const BANDS = { whoop: "WHOOP 4.0", fitbit: "Fitbit", none: "" };
+  const BANDS = { whoop: "WHOOP", fitbit: "Fitbit", none: "" };
   const band = () => { const b = store.get("ht2-band", null); return b in BANDS ? b : null; };
   const bandSrc = (src) => src === "whoop4" || src === "fitbit" || src === "whoop";
   // why a connected tracker has no night for today yet (it reaches Halftime only after its phone app syncs)
@@ -856,7 +856,7 @@
         <p class="sh-l">What Halftime reads</p>
         <ul class="reads"><li><b>This timer</b><span>Your sessions, breaks and taps on ${here}.</span></li>
           <li><b>How tired you say you are</b><span>Optional, 1 to 5, when you start or any time during a session.</span></li>
-          <li><b>Last night's sleep</b><span>${cloud() ? (cloudOn() ? `From your ${cloud().name}, through ${cloud().via}: ${cloud().reads}. Read only. Or typed by you.` : `Your ${cloud().name} isn't connected, so you type it.`) : "Typed by you."}${whoopNights().length ? " A WHOOP 4.0 synced over Bluetooth in this browser." : ""}</span></li>
+          <li><b>Last night's sleep</b><span>${cloud() ? (cloudOn() ? `From your ${cloud().name}${cloud().via !== cloud().name ? `, through ${cloud().via}` : " account"}: ${cloud().reads}. Read only. Or typed by you.` : `Your ${cloud().name} isn't connected, so you type it.`) : "Typed by you."}${whoopNights().length ? " A WHOOP 4.0 synced over Bluetooth in this browser." : ""}</span></li>
           <li><b>Out of view</b><span>How long Halftime wasn't on screen during a session. Not which app.</span></li></ul>
         <p class="sh-l">What it can't see</p>
         <p class="sh-p">Other apps, Screen Time, websites, messages, contacts, photos or your exact location. No AI reads your data: plain code does the math.</p>

@@ -4,7 +4,7 @@
 // the person's WHOOP membership is active; a band without one has nothing here (the Bluetooth route covers that).
 // Same storage rule as Fitbit (_oauth.js): the person's tokens live only in their own sealed HttpOnly cookie.
 // Env vars (never in the repo): WHOOP_CLIENT_ID, WHOOP_CLIENT_SECRET, and FITBIT_COOKIE_KEY (shared cookie seal key).
-import { origin, cookie, seal, unseal, cookies } from "./_oauth.js";
+import { origin, cookie, seal, unseal, cookies, forceRefresh } from "./_oauth.js";
 
 export const SCOPES = ["offline", "read:sleep", "read:recovery", "read:cycles", "read:workout"];
 export const CALLBACK = "/api/whoop-callback";
@@ -39,7 +39,7 @@ export async function revoke(at) {
 }
 export async function access(req, res) {
   const t = readToken(req); if (!t || !t.rt) return null;
-  if (t.at && t.atUntil > Date.now() + 60000) return t.at;
+  if (t.at && t.atUntil > Date.now() + 60000 && !forceRefresh(req)) return t.at;
   const j = await refresh(t.rt);
   res.setHeader("Set-Cookie", tokenCookie(req, { rt: j.refresh_token || t.rt, at: j.access_token, atUntil: Date.now() + (j.expires_in - 60) * 1000, since: t.since }));
   return j.access_token;

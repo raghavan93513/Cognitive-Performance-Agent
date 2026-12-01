@@ -72,10 +72,14 @@ export async function revoke(token) {
   try { await fetch("https://oauth2.googleapis.com/revoke", { method: "POST", signal: AbortSignal.timeout(10000), headers: { "Content-Type": "application/x-www-form-urlencoded" }, body: new URLSearchParams({ token }) }); } catch {}
 }
 
+// QA only: on this laptop (127.0.0.1 / localhost), the header x-halftime-refresh: 1 skips the cached access token, so the
+// refresh path can be tested without waiting an hour. Ignored on the live site.
+export const forceRefresh = (req) => /^(127\.0\.0\.1|localhost):3007$/.test(String(req.headers.host || "")) && req.headers["x-halftime-refresh"] === "1";
+
 // a live access token for this person: the one in their cookie while it lasts, else a fresh one (and a new cookie)
 export async function access(req, res) {
   const t = readToken(req); if (!t || !t.rt) return null;
-  if (t.at && t.atUntil > Date.now() + 60000) return t.at;
+  if (t.at && t.atUntil > Date.now() + 60000 && !forceRefresh(req)) return t.at;
   const j = await refresh(t.rt);
   res.setHeader("Set-Cookie", tokenCookie(req, { rt: j.refresh_token || t.rt, at: j.access_token, atUntil: Date.now() + (j.expires_in - 60) * 1000, since: t.since }));
   return j.access_token;
