@@ -28,6 +28,11 @@ create index if not exists events_visitor on halftime.events (visitor, received_
 create index if not exists events_session on halftime.events (session, received_at);
 create index if not exists events_event   on halftime.events (event, received_at);
 create unique index if not exists events_session_seq on halftime.events (session, seq); -- one row per event, even if a batch is sent twice
+-- 2026-12-01: person = a coded id for the Google login (an HMAC made by /api/collect from the signed-in cookie; the email
+-- itself is never sent here), so one person's Mac app and browser line up. client = "mac 1.0 (12)", "web" or "pwa".
+alter table halftime.events add column if not exists person text;
+alter table halftime.events add column if not exists client text;
+create index if not exists events_person on halftime.events (person, received_at);
 
 create table if not exists halftime.admins (
   username text primary key, pass_hash text not null, created_at timestamptz not null default now()
@@ -63,8 +68,50 @@ alter function halftime._ts(text) set search_path = pg_catalog;
 alter function halftime._num(jsonb) set search_path = pg_catalog;
 alter function halftime._s(jsonb, int) set search_path = pg_catalog;
 
+-- ---------------------------------------------------------------- issues: the problems people run into (2026-12-01)
+-- One row per kind of problem, filled by halftime_ingest as events arrive: script errors, failed requests, server
+-- errors, rage taps, failed sign-ins and tracker connections, "Looks wrong" taps and written reports. The admin page
+-- lists them, the team marks one fixed, and if it happens again it reopens by itself.
+create table if not exists halftime.issues (
+  id bigint generated always as identity primary key,
+  fp text not null unique, kind text not null, title text not null, where_ text, event text,
+  first_seen timestamptz not null default now(), last_seen timestamptz not null default now(),
+  count int not null default 0, people text[] not null default '{}',
+  status text not null default 'open' check (status in ('open', 'fixed', 'ignored')),
+  note text, fixed_at timestamptz, fixed_by text, reopened int not null default 0, last_event bigint,
+  test boolean not null default false
+);
+create index if not exists issues_seen on halftime.issues (status, last_seen desc);
+alter table halftime.issues enable row level security;
+
+-- what kind of problem an event is (null: not a problem), its title, and a fingerprint that groups repeats.
+-- Numbers in messages are blanked in the fingerprint, so "line 412" and "line 413" of one bug stay one issue.
+create or replace function halftime._issue(p_id bigint, ev text, val text, tgt text, pg text, st text, ex jsonb) returns jsonb
+language sql immutable set search_path = pg_catalog as $$
+  select case when kind is null then null else jsonb_build_object('kind', kind, 'title', left(title, 200),
+    'where', left(concat_ws(' · ', nullif(pg, ''), nullif(st, '')), 120), 'fp', md5(concat_ws('|', ev, key))) end
+  from (select
+    case when ev in ('js_error', 'api_error', 'server_error') then 'error'
+         when ev = 'rage_tap' then 'friction'
+         when ev = 'feedback' or (ev = 'study_response' and val = 'wrong') then 'report'
+         when (ev in ('whoop_connect', 'fitbit_connect') and val is distinct from 'connected') or (ev = 'push_status' and val = 'error')
+              or (ev = 'signin' and val not in ('start', 'signout', 'ok')) then 'failure' end kind,
+    case ev when 'js_error' then 'Script error: ' || coalesce(val, '?') || coalesce(' (' || nullif(tgt, '') || ')', '')
+            when 'api_error' then 'Request failed: ' || coalesce(tgt, '?') || ' → ' || coalesce(val, '?')
+            when 'server_error' then 'Server error in ' || coalesce(tgt, '?') || ': ' || coalesce(val, '?')
+            when 'rage_tap' then 'Rage taps on ' || coalesce(nullif(nullif(tgt, ''), 'body:'), 'an empty spot')
+            when 'feedback' then 'Report: ' || coalesce(ex->>'text', val, '')
+            when 'study_response' then '“Looks wrong” on a suggestion: ' || coalesce(ex->>'detail', '?')
+            else replace(ev, '_', ' ') || ': ' || coalesce(val, '?') end title,
+    case when ev = 'feedback' then p_id::text -- every written report is its own issue
+         when ev = 'study_response' then coalesce(ex->>'detail', '')
+         when ev = 'rage_tap' then concat_ws('|', tgt, st)
+         when ev in ('js_error', 'server_error') then concat_ws('|', regexp_replace(coalesce(val, ''), '[0-9]+', '#', 'g'), tgt)
+         when ev = 'api_error' then concat_ws('|', regexp_replace(coalesce(tgt, ''), '[0-9]{3,}', '#', 'g'), val)
+         else coalesce(val, '') end key) t $$;
+
 -- ---------------------------------------------------------------- ingest (called by /api/collect only)
--- p = { rows: [event...], ip, country, region, city, test }
+-- p = { rows: [event...], ip, country, region, city, test, person }
 create or replace function public.halftime_ingest(p jsonb) returns jsonb
 language plpgsql security definer set search_path = halftime, public, extensions as $$
 declare n int; v text; recent int;
@@ -75,8 +122,9 @@ begin
   -- one browser can't flood the table: at most 2,000 events a minute per visitor
   select count(*) into recent from halftime.events where visitor = v and received_at > now() - interval '1 minute';
   if recent > 2000 then return jsonb_build_object('ok', true, 'stored', 0, 'throttled', true); end if;
+  with ins as (
   insert into halftime.events (ip, country, region, city, visitor, session, name, device, os, browser, screen, viewport,
-    event, page, state, target, x, y, scroll, dwell, value, client_time, seq, ref, extra, test)
+    event, page, state, target, x, y, scroll, dwell, value, client_time, seq, ref, extra, test, person, client)
   select halftime._s(p->'ip', 64), halftime._s(p->'country', 8), halftime._s(p->'region', 60), halftime._s(p->'city', 80),
     halftime._s(e->'visitor', 64), halftime._s(e->'session', 64), halftime._s(e->'name', 40),
     halftime._s(e->'device', 16), halftime._s(e->'os', 16), halftime._s(e->'browser', 24), halftime._s(e->'screen', 24), halftime._s(e->'viewport', 24),
@@ -84,11 +132,25 @@ begin
     halftime._num(e->'x'), halftime._num(e->'y'), halftime._num(e->'scroll'), halftime._num(e->'dwell')::int, halftime._s(e->'value', 200),
     halftime._ts(halftime._s(e->'t', 40)), halftime._num(e->'seq')::int, halftime._s(e->'ref', 120),
     case when jsonb_typeof(e->'extra') in ('object', 'array') and length((e->'extra')::text) < 4000 then e->'extra' end,
-    coalesce((p->>'test')::boolean, false)
+    coalesce((p->>'test')::boolean, false), halftime._s(p->'person', 40), halftime._s(e->'client', 40)
   from jsonb_array_elements(p->'rows') with ordinality as r(e, i)
   where i <= 200 and jsonb_typeof(e) = 'object' and halftime._s(e->'visitor', 64) is not null
-  on conflict (session, seq) do nothing; -- a batch sent twice (retry, or resent as the page closed) is stored once
-  get diagnostics n = row_count;
+  on conflict (session, seq) do nothing -- a batch sent twice (retry, or resent as the page closed) is stored once
+  returning *),
+  -- problems become issues as they arrive (one row per kind of problem; see halftime._issue)
+  iss as (select i.id, i.received_at, i.test, coalesce(i.person, i.visitor) who, i.event, halftime._issue(i.id, i.event, i.value, i.target, i.page, i.state, i.extra) k from ins i),
+  agg as (select k->>'fp' fp, min(k->>'kind') kind, min(k->>'title') title, min(k->>'where') wh, min(event) ev, count(*) c,
+                 array_agg(distinct who) ppl, max(id) last_id, min(received_at) first_at, max(received_at) last_at, bool_and(test) test
+          from iss where k is not null group by 1),
+  up as (insert into halftime.issues as t (fp, kind, title, where_, event, first_seen, last_seen, count, people, last_event, test)
+         select fp, kind, title, wh, ev, first_at, last_at, c, ppl[1:200], last_id, test from agg
+         on conflict (fp) do update set count = t.count + excluded.count, last_seen = excluded.last_seen, last_event = excluded.last_event,
+           people = (select array_agg(distinct x) from unnest(t.people || excluded.people) x)[1:200], test = t.test and excluded.test,
+           -- a problem marked fixed that happens again reopens by itself: the loop closes only when it stops happening
+           reopened = t.reopened + case when t.status = 'fixed' then 1 else 0 end,
+           status = case when t.status = 'fixed' then 'open' else t.status end
+         returning 1)
+  select count(*) into n from ins;
   return jsonb_build_object('ok', true, 'stored', n);
 end $$;
 
@@ -464,15 +526,21 @@ select cron.schedule('halftime-cron-clean', '17 9 * * *', $c$delete from cron.jo
 
 -- ---------------------------------------------------------------- "Delete my data" (called by /api/forget)
 -- Removes everything stored for one browser's visitor id. The id is a random uuid made on the phone.
-create or replace function public.halftime_forget(p_visitor text) returns jsonb
+drop function if exists public.halftime_forget(text);
+create or replace function public.halftime_forget(p_visitor text, p_person text default null) returns jsonb
 language plpgsql security definer set search_path = halftime, public, extensions as $$
 declare n int;
 begin
   if p_visitor is null or length(p_visitor) < 16 then return jsonb_build_object('ok', false, 'error', 'bad'); end if;
+  if p_person is not null and p_person !~ '^p_[0-9a-f]{20}$' then p_person := null; end if;
   delete from halftime.push_jobs where visitor = p_visitor;
   delete from halftime.push_subs where visitor = p_visitor;
-  delete from halftime.events where visitor = p_visitor;
+  delete from halftime.events where visitor = p_visitor or (p_person is not null and person = p_person);
   get diagnostics n = row_count;
+  -- their written reports go too, and they drop out of every other issue's list of people
+  delete from halftime.issues where kind = 'report' and people <@ array_remove(array[p_visitor, p_person], null);
+  update halftime.issues set people = array_remove(array_remove(people, p_visitor), p_person)
+    where people && array_remove(array[p_visitor, p_person], null);
   -- one anonymous marker, so the admin page can count deletions without keeping anything about the person
   if n > 0 then insert into halftime.events (visitor, event, value) values ('deleted', 'data_deleted', n::text); end if;
   return jsonb_build_object('ok', true, 'deleted', n);
@@ -548,6 +616,217 @@ begin
 end $$;
 
 revoke all on function public.halftime_push_save(jsonb), public.halftime_push_remove(text), public.halftime_push_schedule(jsonb), public.halftime_push_cancel(jsonb),
-  public.halftime_push_take(bigint, text), public.halftime_push_result(bigint, text, int, text), public.halftime_forget(text), public.halftime_admin_study(text, jsonb) from public, anon, authenticated;
+  public.halftime_push_take(bigint, text), public.halftime_push_result(bigint, text, int, text), public.halftime_forget(text, text), public.halftime_admin_study(text, jsonb) from public, anon, authenticated;
 grant execute on function public.halftime_push_save(jsonb), public.halftime_push_remove(text), public.halftime_push_schedule(jsonb), public.halftime_push_cancel(jsonb),
-  public.halftime_push_take(bigint, text), public.halftime_push_result(bigint, text, int, text), public.halftime_forget(text), public.halftime_admin_study(text, jsonb) to anon;
+  public.halftime_push_take(bigint, text), public.halftime_push_result(bigint, text, int, text), public.halftime_forget(text, text), public.halftime_admin_study(text, jsonb) to anon;
+
+-- ---------------------------------------------------------------- admin: issues, people and the /v2 journey (2026-12-01)
+-- p_view: issues {status} · issue {id} · people {range, tests} · person {id} · journey {range, tests}
+-- A person is the coded Google login (p_…), or "v:" + the browser's visitor id for events from before sign-in.
+create or replace function public.halftime_admin_insight(p_token text, p_view text, p_args jsonb default '{}') returns jsonb
+language plpgsql security definer set search_path = halftime, public, extensions as $$
+declare
+  u text := halftime._who(p_token);
+  rng text := coalesce(p_args->>'range', '7d');
+  since timestamptz := case rng when 'live' then now() - interval '30 minutes' when 'today' then date_trunc('day', now() at time zone 'America/New_York') at time zone 'America/New_York'
+                                when '24h' then now() - interval '24 hours' when '7d' then now() - interval '7 days' else '-infinity'::timestamptz end;
+  tests boolean := coalesce((p_args->>'tests')::boolean, false);
+  want text := left(coalesce(p_args->>'id', ''), 80); -- the person asked for (p_… or v:…)
+  res jsonb;
+begin
+  if u is null then return jsonb_build_object('error', 'auth'); end if;
+
+  if p_view = 'issues' then
+    -- the backlog ignores the time range: an open problem stays on the list until it's fixed or ignored
+    select jsonb_build_object(
+      'counts', coalesce((select jsonb_object_agg(status, c) from (select status, count(*) c from halftime.issues where tests or not test group by status) t), '{}'),
+      'list', coalesce((select jsonb_agg(jsonb_build_object('id', id, 'kind', kind, 'title', title, 'where', where_, 'first', first_seen, 'last', last_seen,
+          'count', count, 'people', cardinality(people), 'status', status, 'note', note, 'reopened', reopened, 'fixed_at', fixed_at, 'fixed_by', fixed_by) order by last_seen desc)
+        from (select * from halftime.issues where (tests or not test)
+              and (coalesce(p_args->>'status', 'open') = 'all' or status = coalesce(p_args->>'status', 'open')) order by last_seen desc limit 300) i), '[]')
+    ) into res;
+
+  elsif p_view = 'issue' then
+    -- the issue, its latest occurrences, and for each the 15 things that person did just before it
+    select jsonb_build_object('issue', to_jsonb(i),
+      'occurrences', coalesce((select jsonb_agg(o order by (o->>'id')::bigint desc) from (
+          select jsonb_build_object('id', e.id, 'at', e.received_at, 'who', coalesce(e.person, 'v:' || e.visitor), 'session', e.session, 'client', e.client,
+                 'device', concat_ws(' · ', e.device, e.os, e.browser), 'viewport', e.viewport, 'place', concat_ws(', ', e.city, e.country), 'where', concat_ws(' · ', e.page, e.state),
+                 'value', e.value, 'target', e.target, 'extra', e.extra,
+                 'trail', (select coalesce(jsonb_agg(jsonb_build_object('at', b.received_at, 'event', b.event, 'state', b.state, 'target', b.target, 'value', b.value, 'dwell', b.dwell) order by b.id), '[]')
+                           from (select * from halftime.events b where b.session = e.session and b.id < e.id and b.event not in ('movement', 'hb', 'scroll', 'scroll_depth', 'attention')
+                                 order by b.id desc limit 15) b)) o
+          from halftime.events e
+          where e.event = i.event and e.received_at between i.first_seen - interval '1 second' and i.last_seen + interval '1 second'
+            and halftime._issue(e.id, e.event, e.value, e.target, e.page, e.state, e.extra)->>'fp' = i.fp
+          order by e.id desc limit 10) x), '[]'))
+    into res from halftime.issues i where i.id = (case when p_args->>'id' ~ '^[0-9]{1,18}$' then (p_args->>'id')::bigint end);
+
+  elsif p_view = 'people' then
+    with e as (select * from halftime.events where received_at >= since and (tests or not test) and visitor not in ('server', 'deleted')),
+    p as (
+      select coalesce(person, 'v:' || visitor) pid, min(received_at) first, max(received_at) last, count(*) events,
+        count(distinct session) visits, count(distinct visitor) browsers,
+        coalesce(array_agg(distinct client) filter (where client is not null), '{}') clients,
+        array_agg(distinct concat_ws(' · ', device, os, browser)) devices,
+        count(distinct date_trunc('minute', received_at)) filter (where event not in ('hb', 'idle')) active_min,
+        count(*) filter (where event = 'study_start') studies,
+        count(*) filter (where event = 'study_suggest') suggested,
+        count(*) filter (where event = 'study_response' and value = 'take') taken,
+        count(*) filter (where event = 'study_response' and value = 'keep') not_now,
+        count(*) filter (where event in ('js_error', 'api_error')) errors,
+        count(*) filter (where event in ('rage_tap', 'dead_tap')) friction,
+        count(*) filter (where event = 'feedback' or (event = 'study_response' and value = 'wrong')) reports,
+        (array_agg(value order by received_at desc) filter (where event = 'band'))[1] tracker,
+        (array_agg(state order by received_at desc) filter (where event = 'screen_view'))[1] last_screen,
+        (array_agg(concat_ws(', ', city, country) order by received_at desc) filter (where city is not null))[1] place
+      from e group by 1)
+    select coalesce(jsonb_agg(to_jsonb(p) order by p.last desc), '[]') into res from (select * from p order by last desc limit 500) p;
+
+  elsif p_view = 'person' then
+    with e as (select * from halftime.events where (person = want or 'v:' || visitor = want) and (tests or not test))
+    select jsonb_build_object(
+      'id', want,
+      'summary', (select jsonb_build_object('first', min(received_at), 'last', max(received_at), 'events', count(*), 'visits', count(distinct session),
+          'clients', coalesce(array_agg(distinct client) filter (where client is not null), '{}'), 'devices', array_agg(distinct concat_ws(' · ', device, os, browser)),
+          'viewports', array_agg(distinct viewport) filter (where viewport is not null), 'places', array_agg(distinct concat_ws(', ', city, region, country)) filter (where city is not null),
+          'active_min', count(distinct date_trunc('minute', received_at)) filter (where event not in ('hb', 'idle')),
+          'studies', count(*) filter (where event = 'study_start'), 'taken', count(*) filter (where event = 'study_response' and value = 'take'),
+          'not_now', count(*) filter (where event = 'study_response' and value = 'keep'),
+          'tracker', (array_agg(value order by received_at desc) filter (where event = 'band'))[1]) from e),
+      -- each visit (an app or tab session): when, on what, and the screens in order with the time on each
+      'visits', coalesce((select jsonb_agg(v order by v->>'start' desc) from (
+          select jsonb_build_object('session', session, 'start', min(received_at), 'end', max(received_at), 'events', count(*),
+                 'client', max(client), 'device', max(concat_ws(' · ', device, os, browser)), 'viewport', max(viewport), 'place', max(concat_ws(', ', city, country)),
+                 'problems', count(*) filter (where halftime._issue(id, event, value, target, page, state, extra) is not null),
+                 'screens', coalesce(jsonb_agg(jsonb_build_array(value, dwell) order by id) filter (where event = 'screen_leave'), '[]')) v
+          from e group by session order by min(received_at) desc limit 60) t), '[]'),
+      'events', coalesce((select jsonb_agg(x order by (x->>'id')::bigint desc) from (
+          select jsonb_build_object('id', id, 'at', received_at, 'session', session, 'event', event, 'page', page, 'state', state, 'target', target, 'value', value,
+                 'x', x, 'y', y, 'scroll', scroll, 'dwell', dwell, 'client', client, 'device', device, 'os', os, 'browser', browser, 'viewport', viewport,
+                 'extra', case when event = 'movement' then null else extra end) x
+          from e order by id desc limit 1500) t), '[]'),
+      'issues', coalesce((select jsonb_agg(jsonb_build_object('id', id, 'kind', kind, 'title', title, 'status', status, 'last', last_seen, 'count', count) order by last_seen desc)
+          from halftime.issues where want = any(people) or substr(want, 3) = any(people)), '[]')
+    ) into res;
+
+  elsif p_view = 'journey' then
+    -- /v2 from "Agree and join" to the survey: who reached each step, how long it took, and where people stopped
+    with e as (select * from halftime.events where received_at >= since and (tests or not test) and visitor not in ('server', 'deleted')),
+    p as (
+      select coalesce(person, 'v:' || visitor) pid,
+        min(received_at) filter (where event = 'consent_study' and value = 'agree') s1,
+        min(received_at) filter (where event = 'band') s2,
+        coalesce(min(received_at) filter (where event in ('whoop_connect', 'fitbit_connect') and value = 'connected'),
+                 min(received_at) filter (where event = 'band' and value = 'none')) s3,
+        min(received_at) filter (where event = 'study_start') s4,
+        min(received_at) filter (where event = 'study_suggest') s5,
+        min(received_at) filter (where (event = 'study_response' and value = 'take') or (event = 'study_break' and value not in ('end', 'away_was_study'))) s6,
+        min(received_at) filter (where event = 'study_feedback') s7,
+        min(received_at) filter (where event = 'study_checkin') s8,
+        (array_agg(received_at order by received_at) filter (where event = 'study_start'))[3] s9,
+        min(received_at) filter (where event = 'study_sus') s10,
+        max(received_at) last,
+        (array_agg(state order by received_at desc) filter (where event = 'screen_view'))[1] last_screen
+      from e group by 1),
+    j as (select * from p where s1 is not null),
+    steps as (select * from (values (1, 'Agreed and joined'), (2, 'Answered the tracker question'), (3, 'Connected a tracker (or chose none)'), (4, 'Started a first session'),
+                                     (5, 'Got a first break suggestion'), (6, 'Took a first break'), (7, 'Answered after a break'), (8, 'Did a check-in'),
+                                     (9, 'Reached 3 sessions'), (10, 'Did the survey')) v(n, label)),
+    reach as (select j.pid, n, case n when 1 then s1 when 2 then s2 when 3 then s3 when 4 then s4 when 5 then s5 when 6 then s6 when 7 then s7 when 8 then s8 when 9 then s9 else s10 end at, s1
+              from j cross join steps)
+    select jsonb_build_object(
+      'people', (select count(*) from j),
+      'steps', coalesce((select jsonb_agg(jsonb_build_object('n', s.n, 'label', s.label, 'people', (select count(*) from reach r where r.n = s.n and r.at is not null),
+            'median_min', (select round((percentile_cont(0.5) within group (order by extract(epoch from r.at - r.s1) / 60))::numeric, 1) from reach r where r.n = s.n and r.at is not null))
+          order by s.n) from steps s), '[]'),
+      'stopped', coalesce((select jsonb_agg(x order by x->>'last' desc) from (
+          select jsonb_build_object('pid', j.pid, 'last', j.last, 'last_screen', last_screen,
+                 'step', (select max(r.n) from reach r where r.pid = j.pid and r.at is not null and not exists (select 1 from reach q where q.pid = j.pid and q.n < r.n and q.at is null))) x
+          from j order by last desc limit 200) t), '[]')
+    ) into res;
+
+  else
+    return jsonb_build_object('error', 'unknown view');
+  end if;
+  return coalesce(res, '{}'::jsonb);
+end $$;
+
+-- mark an issue fixed (it reopens by itself if it happens again), ignored, or open, with an optional note
+create or replace function public.halftime_admin_issue_set(p_token text, p_id bigint, p_status text, p_note text default null) returns jsonb
+language plpgsql security definer set search_path = halftime, public, extensions as $$
+declare u text := halftime._who(p_token);
+begin
+  if u is null then return jsonb_build_object('error', 'auth'); end if;
+  if p_status not in ('open', 'fixed', 'ignored') then return jsonb_build_object('ok', false, 'error', 'status'); end if;
+  update halftime.issues set status = p_status, note = coalesce(nullif(left(p_note, 500), ''), note),
+    fixed_at = case when p_status = 'fixed' then now() end, fixed_by = case when p_status = 'fixed' then u end
+  where id = p_id;
+  return jsonb_build_object('ok', found);
+end $$;
+
+revoke all on function public.halftime_admin_insight(text, text, jsonb), public.halftime_admin_issue_set(text, bigint, text, text),
+  halftime._issue(bigint, text, text, text, text, text, jsonb) from public, anon, authenticated;
+grant execute on function public.halftime_admin_insight(text, text, jsonb), public.halftime_admin_issue_set(text, bigint, text, text) to anon;
+
+-- ================================================================ access requests (added 2026-12-01)
+-- "Request access" on the landing page and the sign-in screen: someone asks to join the test with the Google email
+-- they'll sign in with, which tracker they have, and (optionally) the tracker account's email and a note. The team
+-- reads them in /admin → Requests, adds the email to Google's test-user list (and WHOOP if needed), and marks it added.
+-- One row per email (asking again updates it). The IP is kept only to stop one place sending many requests.
+create table if not exists halftime.access_requests (
+  id bigint generated always as identity primary key,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now(),
+  email text not null,
+  tracker text not null default 'none',          -- whoop | fitbit | none
+  tracker_email text,                             -- the WHOOP or Fitbit account's email, if different
+  note text,
+  source text,                                    -- landing | signin | app
+  ip text,
+  status text not null default 'new'             -- new | added | declined
+);
+create unique index if not exists access_requests_email on halftime.access_requests (lower(email));
+create index if not exists access_requests_time on halftime.access_requests (created_at desc);
+alter table halftime.access_requests enable row level security;
+
+create or replace function public.halftime_request(p jsonb) returns jsonb
+language plpgsql security definer set search_path = halftime, public, extensions as $$
+declare
+  e text := lower(btrim(coalesce(p->>'email', '')));
+  te text := nullif(lower(btrim(coalesce(p->>'tracker_email', ''))), '');
+  t text := coalesce(p->>'tracker', 'none');
+  v_ip text := left(coalesce(p->>'ip', ''), 64);
+  n int;
+begin
+  if length(e) > 200 or e !~ '^[^@[:space:]]+@[^@[:space:]]+\.[^@[:space:]]+$' then return jsonb_build_object('ok', false, 'error', 'email'); end if;
+  if te is not null and (length(te) > 200 or te !~ '^[^@[:space:]]+@[^@[:space:]]+\.[^@[:space:]]+$') then te := null; end if;
+  if t not in ('whoop', 'fitbit', 'none') then t := 'none'; end if;
+  -- one place can't flood it: at most 10 requests an hour from one IP
+  select count(*) into n from halftime.access_requests where v_ip <> '' and access_requests.ip = v_ip and updated_at > now() - interval '1 hour';
+  if n >= 10 then return jsonb_build_object('ok', false, 'error', 'busy'); end if;
+  insert into halftime.access_requests as r (email, tracker, tracker_email, note, source, ip)
+  values (e, t, te, left(nullif(btrim(coalesce(p->>'note', '')), ''), 500), left(coalesce(p->>'source', ''), 20), v_ip)
+  on conflict (lower(email)) do update set tracker = excluded.tracker, tracker_email = coalesce(excluded.tracker_email, r.tracker_email),
+    note = coalesce(excluded.note, r.note), source = excluded.source, ip = excluded.ip, updated_at = now();
+  return jsonb_build_object('ok', true);
+end $$;
+
+-- /admin → Requests: the list, newest first, and (with p_args.set = {id, status}) marking one added or declined
+create or replace function public.halftime_admin_requests(p_token text, p_args jsonb default '{}') returns jsonb
+language plpgsql security definer set search_path = halftime, public, extensions as $$
+declare u text := halftime._who(p_token);
+begin
+  if u is null then return jsonb_build_object('error', 'auth'); end if;
+  if p_args ? 'set' and (p_args->'set'->>'status') in ('new', 'added', 'declined') then
+    update halftime.access_requests set status = p_args->'set'->>'status', updated_at = now() where id = (p_args->'set'->>'id')::bigint;
+  end if;
+  return jsonb_build_object(
+    'counts', (select jsonb_build_object('new', count(*) filter (where status = 'new'), 'added', count(*) filter (where status = 'added'), 'declined', count(*) filter (where status = 'declined')) from halftime.access_requests),
+    'rows', (select coalesce(jsonb_agg(jsonb_build_object('id', id, 'at', created_at, 'updated', updated_at, 'email', email, 'tracker', tracker,
+               'tracker_email', tracker_email, 'note', note, 'source', source, 'status', status) order by (status = 'new') desc, updated_at desc), '[]')
+             from (select * from halftime.access_requests order by updated_at desc limit 500) x));
+end $$;
+
+revoke all on function public.halftime_request(jsonb), public.halftime_admin_requests(text, jsonb) from public, anon, authenticated;
+grant execute on function public.halftime_request(jsonb), public.halftime_admin_requests(text, jsonb) to anon;

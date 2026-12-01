@@ -121,7 +121,7 @@
     try { data = await r.json(); } catch { data = null; }
     return { status: r.status, data: data || {} };
   }
-  const rangeArgs = (extra) => Object.assign({ range: S.range, tests: S.tests }, extra || {});
+  const rangeArgs = (extra) => Object.assign({ range: S.range, tests: S.tests }, S.view === "issues" ? { status: ui.issueStatus } : null, extra || {});
   async function data(view, args, signal) {
     const r = await call("data", { view, args: args || rangeArgs() }, signal);
     if (r.status === 401) { showLogin(); throw new AuthError("auth"); }
@@ -131,7 +131,7 @@
   }
 
   // ------------------------------------------------------------------ state, kept in the hash: #pulse/today[/tests]
-  const VIEWS = ["pulse", "study", "funnel", "screens", "tour", "taps", "visitors", "devices", "health"];
+  const VIEWS = ["pulse", "issues", "people", "journey", "requests", "study", "funnel", "screens", "tour", "taps", "visitors", "devices", "health"];
   const RANGES = ["live", "today", "24h", "7d", "all"];
   const S = { view: "pulse", range: "today", tests: false };
   const ui = { sort: { key: "views", dir: -1 }, q: "", heatKey: null, heatDesk: false, visitors: [], showMove: false };
@@ -813,7 +813,181 @@
     </div>`;
   }
 
-  const RENDER = { study: renderStudy, pulse: renderPulse, funnel: renderFunnel, screens: renderScreens, tour: renderTour, taps: renderTaps, visitors: renderVisitors, devices: renderDevices, health: renderHealth };
+  // ------------------------------------------------------------------ Requests: people asking to join the test (2026-12-01)
+  // From "Request access" on the landing page and the sign-in screen. Add the email in Google Cloud → Google Auth
+  // Platform → Audience → Test users (and in WHOOP's developer dashboard if needed), then mark it added here.
+  function renderRequests(d) {
+    const rows = arr(d.rows), c = obj(d.counts), tr = { whoop: "WHOOP", fitbit: "Fitbit", none: "None" };
+    const fresh = rows.filter((r) => r.status === "new").map((r) => r.email);
+    const act = (r) => r.status === "new"
+      ? `<button type="button" class="btn sm" data-req="${esc(r.id)}" data-st="added">Mark added</button> <button type="button" class="btn sm ghost" data-req="${esc(r.id)}" data-st="declined">Decline</button>`
+      : `${tag(r.status === "added" ? "added" : "declined", r.status === "added" ? "m" : "")} <button type="button" class="linkbtn" data-req="${esc(r.id)}" data-st="new">Undo</button>`;
+    const t = table([{ h: "When" }, { h: "Google email" }, { h: "Tracker" }, { h: "Tracker email" }, { h: "Note" }, { h: "From" }, { h: "" }],
+      rows.map((r) => [`<span style="white-space:nowrap">${esc(when(r.updated || r.at))}</span>`, `<b>${esc(r.email)}</b>`, esc(tr[r.tracker] || r.tracker), esc(r.tracker_email || "—"), trunc(r.note, 260), esc(r.source || "—"), act(r)]),
+      { empty: "No requests yet. They appear here when someone uses Request access on the landing page or the sign-in screen." });
+    view.innerHTML = `<div class="stack">
+      <div class="kpis">${kpi("New", fmt(c.new), n0(c.new) > 0, "waiting to be added")}${kpi("Added", fmt(c.added))}${kpi("Declined", fmt(c.declined))}</div>
+      ${card("Requests to join", "Add each email in Google Cloud → Google Auth Platform → Audience → Test users (WHOOP: in its developer dashboard, if needed), email them, then mark it added.",
+        `${fresh.length ? `<p style="margin:0 0 12px"><button type="button" class="btn sm" id="req-copy">Copy the ${fresh.length} new email${fresh.length === 1 ? "" : "s"}</button></p>` : ""}${t}`)}
+    </div>`;
+    const copy = $("req-copy");
+    if (copy) copy.onclick = () => { const txt = fresh.join(", "); (navigator.clipboard ? navigator.clipboard.writeText(txt) : Promise.reject()).then(() => { copy.textContent = "Copied"; }, () => { prompt("Copy these emails:", txt); }); };
+    view.querySelectorAll("[data-req]").forEach((b) => b.addEventListener("click", async () => {
+      b.disabled = true;
+      try { await data("requests", { set: { id: Number(b.dataset.req), status: b.dataset.st } }); } catch (e) { console.error("[admin] request", e); }
+      load(true);
+    }));
+  }
+
+  // ------------------------------------------------------------------ Issues, People, Journey (2026-12-01)
+  // Issues: every problem people hit (script errors, failed requests, server errors, rage taps, failed sign-ins and
+  // tracker connections, "Looks wrong", written reports), grouped. Mark one fixed; if it happens again it reopens.
+  // People: one row per Google login (a coded id; the server never keeps emails) or per browser before sign-in.
+  // Journey: /v2 from "Agree and join" to the survey, and where each person stopped.
+  const KIND = { error: ["Error", "w"], failure: ["Failed", "w"], friction: ["Friction", ""], report: ["Report", "m"] };
+  const kindTag = (k) => tag((KIND[k] || [k || "—"])[0], (KIND[k] || [])[1] || "");
+  const STATUS_TAG = { open: "w", fixed: "m", ignored: "" };
+  const personLabel = (pid) => !pid ? "—" : pid.startsWith("v:") ? `Browser ${String(pid).slice(2, 8)}` : `Person ${String(pid).slice(2, 8)}`;
+  const clientLabel = (c) => !c ? "—" : c === "web" ? "Browser" : c === "pwa" ? "Home Screen app" : c === "server" ? "Server" : c.startsWith("mac ") ? `Mac app ${c.slice(4)}` : c;
+  const screenLabel = (s) => String(s || "").replace(/^v2_/, "").replace(/^sheet_/, "sheet: ").replace(/_/g, " ") || "—";
+  const mmss = (ms) => { const s = Math.round(n0(ms) / 1000); return s < 60 ? `${s}s` : s < 3600 ? `${Math.floor(s / 60)}m ${String(s % 60).padStart(2, "0")}s` : `${fmt(s / 3600, 1)} h`; };
+  ui.issueStatus = ui.issueStatus || "open";
+
+  function renderIssues(d) {
+    const counts = obj(d.counts), list = arr(d.list).map(obj);
+    const seg = ["open", "fixed", "ignored", "all"].map((s) => `<button type="button" data-ist="${s}" aria-pressed="${ui.issueStatus === s}">${esc(s[0].toUpperCase() + s.slice(1))}${s !== "all" ? ` ${fmt(n0(counts[s]))}` : ""}</button>`).join("");
+    const cols = [{ h: "Kind" }, { h: "What" }, { h: "Where" }, { h: "Times", n: true }, { h: "People", n: true }, { h: "Last" }, { h: "First" }, { h: "Status" }];
+    const rows = list.map((i) => [kindTag(i.kind), trunc(i.title, 420), `<span class="tiny">${esc(screenLabel(String(i.where || "").split(" · ").pop()))}</span>`, esc(fmt(i.count)), esc(fmt(i.people)),
+      `<span style="white-space:nowrap">${esc(ago(i.last))}</span>`, `<span style="white-space:nowrap">${esc(when(i.first))}</span>`,
+      tag(i.status, STATUS_TAG[i.status]) + (n0(i.reopened) ? " " + tag(`back ${fmt(i.reopened)}×`, "w") : "")]);
+    view.innerHTML = `<div class="kpis">${kpi("Open", fmt(n0(counts.open)), n0(counts.open) > 0)}${kpi("Fixed", fmt(n0(counts.fixed)))}${kpi("Ignored", fmt(n0(counts.ignored)))}</div>
+      <section class="card" style="margin-top:14px"><h2>Issues</h2><p class="sub">Problems people ran into, grouped, newest first. This list ignores the time range: an open issue stays until it's fixed or ignored. A fixed issue that happens again reopens by itself. Tap one for each time it happened and what the person did just before.</p>
+      <div class="seg" role="group" aria-label="Show issues" style="margin:4px 0 12px">${seg}</div>
+      ${table(cols, rows, { empty: ui.issueStatus === "open" ? "No open issues. Nothing has gone wrong that isn't handled." : "None here.", rowAttr: (i) => ` class="click" tabindex="0" data-iss="${esc(list[i].id)}"` })}</section>`;
+  }
+
+  // what the drawer shows, kept in variables (not attributes on the drawer, which the click handler would match)
+  const open = { iss: null, pid: null };
+  async function openIssue(id, from) {
+    openDrawer(`<div class="hd"><h2 id="dTitle">Issue</h2><button class="iconbtn" type="button" data-close>Close</button></div><div id="dBody"><p class="empty">Loading…</p></div>`, from, "dTitle");
+    open.iss = String(id); open.pid = null;
+    let d;
+    try { d = await data("issue", { id: String(id), tests: S.tests }); } catch (e) { if (!(e instanceof AuthError) && $("dBody")) $("dBody").innerHTML = empty("Couldn't load it. Close and try again."); return; }
+    if (open.iss !== String(id) || !$("dBody")) return;
+    const i = obj(d.issue), occ = arr(d.occurrences).map(obj);
+    $("dTitle").textContent = (KIND[i.kind] || [i.kind])[0];
+    const trail = (t) => arr(t).map(obj).map((e) => `<div class="ev"><span class="mono tiny">${esc(tSec(e.at))}</span><span class="k">${esc(e.event)}</span><span>${esc(screenLabel(e.state))}${e.target ? ` · <span class="d">${esc(e.target)}</span>` : ""}${e.value ? ` · <span class="d">${esc(String(e.value).slice(0, 80))}</span>` : ""}</span></div>`).join("");
+    $("dBody").innerHTML = `<p style="font-weight:600;margin:0 0 8px">${esc(i.title)}</p>
+      <dl class="sum"><dt>Status</dt><dd>${tag(i.status, STATUS_TAG[i.status])}${i.fixed_at ? ` <span class="tiny muted">fixed ${esc(when(i.fixed_at))} by ${esc(i.fixed_by || "—")}</span>` : ""}${n0(i.reopened) ? ` ${tag(`came back ${fmt(i.reopened)}×`, "w")}` : ""}</dd>
+        <dt>Happened</dt><dd>${esc(plural(i.count, "time"))} · ${esc(plural(arr(i.people).length, "person", "people"))}</dd><dt>First</dt><dd>${esc(when(i.first_seen))}</dd><dt>Last</dt><dd>${esc(when(i.last_seen))} (${esc(ago(i.last_seen))})</dd>
+        ${i.where_ ? `<dt>Where</dt><dd>${esc(i.where_)}</dd>` : ""}</dl>
+      <label class="small" for="iNote" style="display:grid;gap:6px;margin-top:10px">Note for the team (what was wrong, the commit that fixed it)<textarea id="iNote" rows="2" maxlength="500" style="border:1px solid var(--line);border-radius:10px;padding:8px;font:inherit">${esc(i.note || "")}</textarea></label>
+      <div class="row" style="display:flex;gap:8px;flex-wrap:wrap;margin:10px 0 4px">
+        ${i.status !== "fixed" ? `<button class="btn" type="button" data-iset="fixed">Mark fixed</button>` : ""}
+        ${i.status !== "ignored" ? `<button class="btn ghost" type="button" data-iset="ignored">Ignore</button>` : ""}
+        ${i.status !== "open" ? `<button class="btn ghost" type="button" data-iset="open">Reopen</button>` : ""}
+        <button class="btn ghost" type="button" data-iset="${esc(i.status)}">Save note</button></div>
+      <h3 class="small" style="margin:18px 0 4px">Latest ${esc(plural(occ.length, "time"))} it happened</h3>
+      ${occ.length ? occ.map((o) => `<div class="card" style="padding:12px;margin:8px 0">
+        <p class="small" style="margin:0"><b>${esc(when(o.at))}</b> · <button type="button" class="linkish" data-pid="${esc(o.who)}">${esc(personLabel(o.who))}</button> · ${esc(clientLabel(o.client))} · ${esc(o.device || "—")}${o.viewport ? ` · ${esc(o.viewport)}` : ""}${o.place ? ` · ${esc(o.place)}` : ""}</p>
+        <p class="small" style="margin:6px 0">${esc(screenLabel(String(o.where || "").split(" · ").pop()))}${o.target ? ` · <span class="mono tiny">${esc(o.target)}</span>` : ""}${o.value ? ` · <span class="mono tiny">${esc(o.value)}</span>` : ""}</p>
+        ${obj(o.extra).text ? `<blockquote class="small" style="margin:6px 0;padding:8px 10px;border-left:3px solid var(--line);white-space:pre-wrap">${esc(obj(o.extra).text)}</blockquote>` : ""}
+        ${arr(o.trail).length ? `<details><summary class="small">What they did just before (${esc(fmt(arr(o.trail).length))})</summary><div class="tl">${trail(o.trail)}</div></details>` : ""}</div>`).join("")
+        : empty("No occurrences in the stored events (they may have been deleted with Delete my data).")}`;
+  }
+  async function setIssue(btn) {
+    const id = open.iss; if (!id) return;
+    btn.disabled = true;
+    const note = $("iNote") ? $("iNote").value : null;
+    const r = await call("issue", { id: Number(id), status: btn.dataset.iset, note });
+    if (r.status === 401) { showLogin(); return; }
+    if (r.status !== 200) { btn.disabled = false; btn.textContent = "Couldn't save, try again"; return; }
+    await openIssue(id, opener);
+    if (S.view === "issues") load(true);
+  }
+
+  function renderPeople(d) {
+    const list = arr(d).map(obj);
+    if (!$("pfind")) {
+      view.innerHTML = `<section class="card"><h2>People</h2><p class="sub" id="psub"></p>
+        <form class="row" id="pfind" style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px"><label class="vh" for="pemail">Find a person by their Google email</label>
+          <input type="search" id="pemail" data-k="pemail" placeholder="Find by Google email (not stored)" autocomplete="off" spellcheck="false" style="flex:1;min-width:220px"><button class="btn ghost" type="submit">Find</button></form>
+        <p class="tiny muted" id="pmsg" style="margin:0 0 8px"></p><div id="pt"></div></section>`;
+      $("pfind").addEventListener("submit", async (e) => {
+        e.preventDefault();
+        const email = $("pemail").value.trim(); if (!email) return;
+        const r = await call("find", { email });
+        if (r.status === 401) { showLogin(); return; }
+        if (!r.data.id) { $("pmsg").textContent = "That doesn't look like an email."; return; }
+        $("pmsg").textContent = `Their code is ${r.data.id}. Opening…`;
+        openPerson(r.data.id, $("pemail"));
+      });
+    }
+    const cols = [{ h: "Person" }, { h: "App" }, { h: "Device" }, { h: "Last seen" }, { h: "First seen" }, { h: "Visits", n: true }, { h: "Active min", n: true },
+      { h: "Sessions", n: true }, { h: "Breaks taken", n: true }, { h: "Not now", n: true }, { h: "Problems", n: true }, { h: "Reports", n: true }, { h: "Tracker" }, { h: "Last screen" }, { h: "Place" }];
+    const rows = list.map((p) => [
+      `${esc(personLabel(p.pid))}${String(p.pid).startsWith("v:") ? ` <span class="tiny muted">not signed in</span>` : ""}`,
+      esc(arr(p.clients).map(clientLabel).join(", ") || "—"), trunc(arr(p.devices).join(" | "), 200),
+      `<span style="white-space:nowrap">${esc(ago(p.last))}</span>`, `<span style="white-space:nowrap">${esc(when(p.first))}</span>`,
+      esc(fmt(p.visits)), esc(fmt(p.active_min)), esc(fmt(p.studies)), esc(fmt(p.taken)), esc(fmt(p.not_now)),
+      n0(p.errors) + n0(p.friction) ? tag(fmt(n0(p.errors) + n0(p.friction)), "w") : "0", n0(p.reports) ? tag(fmt(p.reports), "m") : "0",
+      esc(p.tracker ? wearLabel(p.tracker) : "—"), esc(screenLabel(p.last_screen)), esc(p.place || "—")]);
+    $("psub").textContent = `${plural(list.length, "person", "people")} ${RANGE_WORDS[S.range]}${list.length >= 500 ? " (the latest 500)" : ""}. "Active min" counts the minutes with any input. Tap a row for their visits, screens and full timeline.`;
+    $("pt").innerHTML = table(cols, rows, { empty: `Nobody ${RANGE_WORDS[S.range]} yet.`, rowAttr: (i) => ` class="click" tabindex="0" data-k="p:${esc(list[i].pid)}" data-pid="${esc(list[i].pid)}"` });
+  }
+
+  async function openPerson(pid, from) {
+    openDrawer(`<div class="hd"><h2 id="dTitle">${esc(personLabel(pid))}</h2><button class="iconbtn" type="button" data-close>Close</button></div>
+      <dl class="sum" id="dSum"></dl><div id="dIss"></div><div id="dVis"></div>
+      <label class="chk" style="margin:10px 0 6px"><input type="checkbox" id="dMove"${ui.showMove ? " checked" : ""}> <span>Show movement and heartbeats</span></label>
+      <div id="dTl"><p class="empty">Loading…</p></div>`, from, "dTitle");
+    open.pid = pid; open.iss = null;
+    let d;
+    try { d = await data("person", { id: pid, tests: S.tests }); } catch (e) { if (!(e instanceof AuthError) && $("dTl")) $("dTl").innerHTML = empty("Couldn't load them. Close and try again."); return; }
+    if (open.pid !== pid || !$("dTl")) return;
+    const s = obj(d.summary), visits = arr(d.visits).map(obj), iss = arr(d.issues).map(obj), events = arr(d.events).map(obj);
+    if (!n0(s.events)) { $("dTl").innerHTML = empty("Nothing recorded for this person (or they deleted their data)."); return; }
+    const rows = [["Code", pid], ["App", arr(s.clients).map(clientLabel).join(", ")], ["Devices", arr(s.devices).join(" | ")], ["Window sizes", arr(s.viewports).join(", ")],
+      ["Places", arr(s.places).join(" | ")], ["First seen", when(s.first)], ["Last seen", `${when(s.last)} (${ago(s.last)})`],
+      ["Use", `${plural(s.visits, "visit")} · ${fmt(s.active_min)} active min · ${plural(s.events, "event")}`],
+      ["Study", `${plural(s.studies, "session")} · ${fmt(s.taken)} breaks taken · ${fmt(s.not_now)} "Not now"`], ["Tracker", s.tracker ? wearLabel(s.tracker) : "—"]].filter((r) => r[1]);
+    $("dSum").innerHTML = rows.map((r) => `<dt>${esc(r[0])}</dt><dd${r[0] === "Code" ? ' class="mono tiny"' : ""}>${esc(r[1])}</dd>`).join("");
+    $("dIss").innerHTML = iss.length ? `<h3 class="small" style="margin:14px 0 4px">Problems they hit</h3>${iss.map((i) => `<p class="small" style="margin:4px 0">${kindTag(i.kind)} <button type="button" class="linkish" data-iss="${esc(i.id)}">${esc(i.title)}</button> ${tag(i.status, STATUS_TAG[i.status])} <span class="tiny muted">${esc(plural(i.count, "time"))} in all · ${esc(ago(i.last))}</span></p>`).join("")}` : "";
+    $("dVis").innerHTML = `<h3 class="small" style="margin:14px 0 4px">Visits</h3>${visits.map((v) => `<div class="card" style="padding:10px 12px;margin:6px 0"><p class="small" style="margin:0"><b>${esc(when(v.start))}</b> to ${esc(tShort(v.end))} · ${esc(clientLabel(v.client))} · ${esc(v.device || "—")}${v.viewport ? ` · ${esc(v.viewport)}` : ""}${n0(v.problems) ? " " + tag(`${fmt(v.problems)} problem${n0(v.problems) === 1 ? "" : "s"}`, "w") : ""}</p>
+      <p class="tiny" style="margin:6px 0 0;line-height:1.7">${arr(v.screens).length ? arr(v.screens).map((x) => `${esc(screenLabel(x[0]))} <span class="muted">${esc(mmss(x[1]))}</span>`).join(" → ") : `<span class="muted">${esc(plural(v.events, "event"))}, no screen changes</span>`}</p></div>`).join("") || empty("No visits.")}`;
+    const paint = () => { if ($("dTl")) $("dTl").innerHTML = `<h3 class="small" style="margin:14px 0 4px">Everything, newest first</h3>${timeline(events)}${events.length >= 1500 ? `<p class="note">Their latest 1,500 events.</p>` : ""}`; };
+    $("dMove").addEventListener("change", (e) => { ui.showMove = e.target.checked; paint(); });
+    paint();
+  }
+
+  function renderJourney(d) {
+    const steps = arr(d.steps).map(obj), base = Math.max(1, n0(d.people)), stopped = arr(d.stopped).map(obj);
+    const label = (n) => (steps.find((s) => s.n === n) || {}).label || "Not joined";
+    const drows = steps.map((s) => ({ label: `${s.n}. ${s.label}`, n: n0(s.people), val: `${fmt(s.people)} · ${pct(s.people, base)}`, drop: s.n > 1 && s.median_min != null ? `median ${dur(n0(s.median_min) * 60)} after joining` : "" }));
+    const cols = [{ h: "Person" }, { h: "Got as far as" }, { h: "Last screen" }, { h: "Last seen" }];
+    const rows = stopped.map((p) => [esc(personLabel(p.pid)), esc(label(n0(p.step))), esc(screenLabel(p.last_screen)), `<span style="white-space:nowrap">${esc(ago(p.last))}</span>`]);
+    view.innerHTML = `<section class="card"><h2>Journey</h2><p class="sub">${esc(plural(d.people, "person", "people"))} joined ${esc(RANGE_WORDS[S.range])}: how many reached each step of /v2, and how long after joining (median).</p>${bars(drows, { base, empty: "Nobody has joined in this range yet." })}</section>
+      <section class="card" style="margin-top:14px"><h2>Where each person is</h2><p class="sub">The furthest step each person reached in order, and the last screen they saw. Tap one for their visits and timeline.</p>
+      ${table(cols, rows, { empty: "Nobody yet.", rowAttr: (i) => ` class="click" tabindex="0" data-pid="${esc(stopped[i].pid)}"` })}</section>`;
+  }
+
+  // clicks: an issue row or link, a person row or link, the status filter, and the issue drawer's buttons
+  function insightClick(e) {
+    if (e.type === "keydown" && e.key !== "Enter" && e.key !== " ") return;
+    const t = e.target;
+    const st = t.closest && t.closest("[data-ist]");
+    if (st && e.type === "click") { ui.issueStatus = st.dataset.ist; return load(true); }
+    const set = t.closest && t.closest("[data-iset]");
+    if (set && e.type === "click") return setIssue(set);
+    const iss = t.closest && t.closest("[data-iss]");
+    if (iss) { if (e.type === "keydown") e.preventDefault(); return openIssue(iss.dataset.iss, iss); }
+    const p = t.closest && t.closest("[data-pid]");
+    if (p) { if (e.type === "keydown") e.preventDefault(); return openPerson(p.dataset.pid, p); }
+  }
+  view.addEventListener("click", insightClick); view.addEventListener("keydown", insightClick);
+  panel.addEventListener("click", insightClick);
+
+  const RENDER = { issues: renderIssues, people: renderPeople, journey: renderJourney, requests: renderRequests, study: renderStudy, pulse: renderPulse, funnel: renderFunnel, screens: renderScreens, tour: renderTour, taps: renderTaps, visitors: renderVisitors, devices: renderDevices, health: renderHealth };
 
   // ------------------------------------------------------------------ Export CSV
   const CSV_HEAD = ["received_at", "ip", "country", "region", "city", "visitor", "session", "name", "device", "os", "browser", "screen", "viewport", "event", "page", "state", "target", "x", "y", "scroll", "dwell", "value", "client_time", "seq", "referrer", "extra"];

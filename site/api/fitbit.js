@@ -3,6 +3,7 @@
 //   GET  ?op=status       { configured, connected }
 //   GET  ?op=nights       { connected, device, lastSync, nights: [{date, sleepMin, bed, wake, rhr, hrv}] } for the last 28 days
 //   POST ?op=disconnect   revokes Halftime's access at Google and clears the cookie
+import { reportServerError } from "./_person.js";
 import { configured, origin, authUrl, cookie, tokenCookie, readToken, access, revoke, seal, STATE_COOKIE, readUser } from "./_oauth.js";
 import { nightsFor } from "./_gh.js";
 import crypto from "node:crypto";
@@ -32,7 +33,8 @@ export default async function handler(req, res) {
       // never log tokens or readings: only the kind of failure
       console.error("fitbit nights failed", String(err && err.message).slice(0, 80));
       const gone = err && (err.code === "invalid_grant" || err.status === 400 || err.status === 401);
-      if (gone) res.setHeader("Set-Cookie", tokenCookie(req, null)); // expired or revoked: ask to connect again
+      if (gone) res.setHeader("Set-Cookie", tokenCookie(req, null));
+      else await reportServerError(req, "fitbit nights", err, { status: err && err.status }); // an expired sign-in is normal; anything else is a problem // expired or revoked: ask to connect again
       return res.status(200).json({ ok: true, connected: false, reason: gone ? "reconnect" : err && err.status === 403 ? "scope_denied" : "unavailable" });
     }
   }

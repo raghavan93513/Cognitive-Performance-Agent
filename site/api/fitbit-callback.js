@@ -3,6 +3,7 @@
 //   otherwise      "Connect Fitbit": swaps the one-time code for tokens, kept only in the person's sealed cookie
 // Both return to /v2. One redirect URI serves both, so the Google client needs no extra addresses.
 // From Halftime for Mac (state.native, see _native.js): no cookies here; back to the app's sign-in sheet with a code.
+import { reportServerError } from "./_person.js";
 import { nativeBack } from "./_native.js";
 import { configured, origin, cookies, cookie, unseal, exchange, tokenCookie, SCOPES, STATE_COOKIE, claims, allowed, userCookie, readUser } from "./_oauth.js";
 
@@ -38,6 +39,7 @@ export default async function handler(req, res) {
     return back("fitbit", "connected", [tokenCookie(req, t)], { fb: t });
   } catch (err) {
     console.error("google callback failed", String(err && err.message).slice(0, 80));
+    await reportServerError(req, "google callback", err);
     return back(param, "error");
   }
 }

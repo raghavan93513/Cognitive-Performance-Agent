@@ -11,7 +11,7 @@
   // ?preview=1 is the admin dashboard showing a screen under its tap heat map: record nothing
   if (/[?&]preview=1(&|$)/.test(location.search)) {
     const no = () => {};
-    window.HT = { screen: no, event: no, identify: no, optOut: no, optIn: no, isRecording: () => false, watch: no, flush: no, forget: no, visitor: () => "" };
+    window.HT = { screen: no, event: no, identify: no, optOut: no, optIn: no, isRecording: () => false, watch: no, flush: no, forget: no, visitor: () => "", report: () => Promise.resolve(false) };
     return;
   }
   const ENDPOINT = "/api/collect";
@@ -51,13 +51,19 @@
   function screen_w() { return (window.screen && window.screen.width) || 0; }
   function screen_h() { return (window.screen && window.screen.height) || 0; }
   const name = () => store.get("ht-name") || "";
+  // which app: Halftime for Mac (its bridge, with the app's version), the Home Screen app, or a browser tab
+  const client = (() => {
+    try { const m = window.halftimeMac; if (m && m.version) return `mac ${String(m.version).slice(0, 12)} (${String(m.build || "").slice(0, 8)})`; } catch {}
+    try { if (matchMedia("(display-mode: standalone)").matches || navigator.standalone) return "pwa"; } catch {}
+    return "web";
+  })();
 
   // ---------- queue and send
   function ev(type, data = {}) {
     if (optedOut()) return;
     seq++; store.sset("ht-seq", String(seq)); lastEv = performance.now();
     queue.push({
-      t: new Date().toISOString(), seq, visitor, session, name: name(), device, os, browser, screen: scr, viewport: vp(),
+      t: new Date().toISOString(), seq, visitor, session, name: name(), device, os, browser, screen: scr, viewport: vp(), client,
       event: type, page, state: screen, target: data.target || "", x: data.x ?? "", y: data.y ?? "",
       scroll: data.scroll ?? "", dwell: data.dwell ?? "", value: data.value ?? "", ref: document.referrer ? new URL(document.referrer).host : "",
       extra: data.extra ? JSON.stringify(data.extra).slice(0, 1500) : "",
@@ -227,6 +233,32 @@
   addEventListener("error", (e) => ev("js_error", { value: String(e.message).slice(0, 200), target: `${(e.filename || "").split("/").pop()}:${e.lineno}` }));
   addEventListener("unhandledrejection", (e) => ev("js_error", { value: String(e.reason).slice(0, 200), target: "promise" }));
 
+  // ---------- requests to Halftime's own server that fail (2026-12-01): the path without its query, the status (or
+  // "network" / "timeout"), and how long it took. Never the body or the answer. /api/collect itself is left out.
+  if (window.fetch && !window.fetch.__ht) {
+    const orig = window.fetch;
+    const wrapped = function (input, init) {
+      let path = "";
+      try { const u = new URL(typeof input === "string" ? input : input && input.url, location.href); if (u.origin === location.origin && u.pathname.startsWith("/api/") && u.pathname !== ENDPOINT) path = u.pathname + (u.searchParams.get("op") ? "?op=" + u.searchParams.get("op") : ""); } catch {}
+      const t0 = performance.now(), p = orig.apply(this, arguments);
+      if (!path) return p;
+      return p.then((r) => { if (r.status >= 400 && r.status !== 401) ev("api_error", { target: path, value: String(r.status), dwell: Math.round(performance.now() - t0) }); return r; },
+        (err) => { if (!(err && err.name === "AbortError")) ev("api_error", { target: path, value: navigator.onLine === false ? "offline" : "network", dwell: Math.round(performance.now() - t0) }); throw err; });
+    };
+    wrapped.__ht = true; window.fetch = wrapped;
+  }
+
+  // ---------- "Report a problem": what the person wrote, sent because they pressed Send (so it goes even before
+  // "Agree and join", and even if they turned recording off), with only the screen they were on and their device
+  function report(text, extra) {
+    const msg = String(text || "").trim().slice(0, 1000); if (!msg) return Promise.resolve(false);
+    seq++; store.sset("ht-seq", String(seq));
+    const e = { t: new Date().toISOString(), seq, visitor, session, name: "", device, os, browser, screen: scr, viewport: vp(), client,
+      event: "feedback", page, state: screen, target: "", x: "", y: "", scroll: "", dwell: "", value: msg.slice(0, 200), ref: "",
+      extra: JSON.stringify({ text: msg, ...(extra && typeof extra === "object" ? extra : {}) }).slice(0, 1500) };
+    return send(JSON.stringify({ events: [e] }), true).then((r) => r.ok).catch(() => false);
+  }
+
   // ---------- public API for the pages
   window.HT = {
     screen: setScreen,
@@ -237,7 +269,7 @@
     isRecording: () => !optedOut(),
     visitor: () => visitor,
     forget() { queue = []; inflight = null; path = []; store.set("ht-optout", "1"); }, // "Delete my data": stop, and send nothing that is still waiting
-    watch, flush,
+    watch, flush, report,
   };
 
   const start = () => {

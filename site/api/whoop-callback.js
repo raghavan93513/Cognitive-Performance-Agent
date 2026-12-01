@@ -1,6 +1,7 @@
 // /api/whoop-callback: where WHOOP sends someone back after "Grant" (or "Deny"). Checks the state, swaps the one-time
 // code for tokens, keeps them only in the person's own sealed cookie (see _whoop.js), and returns to /v2.
 // From Halftime for Mac (state.native, see _native.js): no cookies here; back to the app's sign-in sheet with a code.
+import { reportServerError } from "./_person.js";
 import { origin, cookies, cookie, unseal, readUser } from "./_oauth.js";
 import { nativeBack } from "./_native.js";
 import { configured, exchange, tokenCookie, WHOOP_STATE } from "./_whoop.js";
@@ -29,6 +30,7 @@ export default async function handler(req, res) {
     return back("connected", [tokenCookie(req, t)], { wh: t });
   } catch (err) {
     console.error("whoop callback failed", String(err && err.message).slice(0, 80));
+    await reportServerError(req, "whoop callback", err);
     return back("error");
   }
 }

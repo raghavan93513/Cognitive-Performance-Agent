@@ -4,11 +4,16 @@
 //   POST ?op=logout                        ends the session
 //   POST ?op=password {old, new}           changes the password (12+ characters) and signs out other sessions
 //   POST ?op=data     {view, args}         one dashboard view: halftime_admin_data (and halftime_admin_study) in tools/site/supabase.sql
+//   POST ?op=issue    {id, status, note}   marks an issue open, fixed or ignored (halftime_admin_issue_set)
+//   POST ?op=find     {email}              the coded person id for a login (worked out here, not stored or looked up)
+// Issues, people, person and journey come from halftime_admin_insight.
 // Every request must carry the X-Admin header (a cross-site form can't set it), and the cookie is SameSite=Strict.
 import { rpc, configured, clientIp, readJson } from "./_db.js";
+import { personFor } from "./_person.js";
+const INSIGHT = new Set(["issues", "issue", "people", "person", "journey"]);
 
 const COOKIE = "ht_admin";
-const VIEWS = new Set(["me", "study", "pulse", "funnel", "screens", "tour", "taps", "heat", "visitors", "visitor", "devices", "health", "export"]);
+const VIEWS = new Set(["me", "study", "requests", "pulse", "funnel", "screens", "tour", "taps", "heat", "visitors", "visitor", "devices", "health", "export"]);
 const tokenOf = (req) => { const m = /(?:^|;\s*)ht_admin=([0-9a-f]{64})(?:;|$)/.exec(req.headers.cookie || ""); return m ? m[1] : null; };
 const cookie = (value, maxAge) => {
   const secure = process.env.ADMIN_INSECURE_COOKIE === "1" ? "" : " Secure;"; // local http testing only
@@ -45,12 +50,33 @@ export default async function handler(req, res) {
       const r = await rpc("halftime_admin_password", { p_token: t, p_old: String(body.old || "").slice(0, 200), p_new: String(body.new || "").slice(0, 200) });
       return send(res, r && r.ok ? 200 : r && r.error === "auth" ? 401 : 400, r || { error: "server" });
     }
+    if (op === "issue") {
+      const id = Number(body.id);
+      if (!Number.isSafeInteger(id) || id < 1) return send(res, 400, { error: "id" });
+      const r = await rpc("halftime_admin_issue_set", { p_token: t, p_id: id, p_status: String(body.status || ""), p_note: body.note == null ? null : String(body.note).slice(0, 500) });
+      if (r && r.error === "auth") return send(res, 401, { error: "auth" }, cookie("", 0));
+      return send(res, r && r.ok ? 200 : 400, r || { error: "server" });
+    }
+    if (op === "find") {
+      // check the session first, so the endpoint can't be used to turn emails into codes without signing in
+      const me = await rpc("halftime_admin_data", { p_token: t, p_view: "me", p_args: {} });
+      if (!me || me.error === "auth") return send(res, 401, { error: "auth" }, cookie("", 0));
+      const id = personFor(String(body.email || "").slice(0, 200));
+      return send(res, id ? 200 : 400, id ? { ok: true, id } : { error: "email" });
+    }
     if (op === "data") {
       const view = String(body.view || "");
+      if (INSIGHT.has(view)) {
+        const args = body.args && typeof body.args === "object" && !Array.isArray(body.args) ? body.args : {};
+        const r = await rpc("halftime_admin_insight", { p_token: t, p_view: view, p_args: args }, { timeout: 25000 });
+        if (r && r.error === "auth") return send(res, 401, { error: "auth" }, cookie("", 0));
+        return send(res, 200, r);
+      }
       if (!VIEWS.has(view)) return send(res, 400, { error: "unknown view" });
       const args = body.args && typeof body.args === "object" && !Array.isArray(body.args) ? body.args : {};
       // "study" (real sessions, the two arms) has its own function: halftime_admin_study
       const r = view === "study" ? await rpc("halftime_admin_study", { p_token: t, p_args: args }, { timeout: 25000 })
+        : view === "requests" ? await rpc("halftime_admin_requests", { p_token: t, p_args: args })
         : await rpc("halftime_admin_data", { p_token: t, p_view: view, p_args: args }, { timeout: 25000 });
       if (r && r.error === "auth") return send(res, 401, { error: "auth" }, cookie("", 0));
       return send(res, 200, r);

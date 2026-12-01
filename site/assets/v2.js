@@ -74,7 +74,8 @@
   const visitor = () => { try { return localStorage.getItem("ht-visitor") || ""; } catch { return ""; } };
 
   // ---------- consent (v2 adds out-of-view time and the phone-pull answer) and analytics
-  const CONSENT_V = 3; // v3 (2026-11-30): the optional tiredness rating and the after-break answers
+  const CONSENT_V = 4; // v3 (2026-11-30): the optional tiredness rating and the after-break answers; v4 (2026-12-01): a coded login id links your devices, and problems (errors, failed requests) are recorded
+  let reportSent = false; // the "Report a problem" sheet has sent its message
   const consent = () => store.get("ht2-consent", null); // { choice: "agree" | "decline", at, v }
   const joined = () => (consent() || {}).choice === "agree";
   function sev(type, value, extra) {
@@ -739,7 +740,8 @@
         ${li("Your answers.", "The sleep hours you type when you start a session, which sleep tracker you have (if any), how tired you say you are (if you rate it), two taps after a break Halftime suggested, your check-in after each session, and a 10-question survey after a few sessions.")}
         ${li("How you use the app.", COMPUTER ? "Screens, clicks, scrolling, time on each screen and rough mouse paths." : "Screens, taps, scrolling, time on each screen and rough finger paths.")}
         ${li("Your device, IP address and rough location", "(city and region).")}
-        ${li("Your Google sign-in.", "Only to check you're on the test list. Your name and email stay in your own browser; Halftime's server doesn't keep them.")}
+        ${li("When something goes wrong.", "Error messages, requests to Halftime that fail, and repeated taps on something that didn't respond, so the team can find and fix problems. And anything you send with Report a problem.")}
+        ${li("Your Google sign-in.", "Only to check you're on the test list, and as a coded number that links your own devices (say, the Mac app and a browser) together. Your name and email stay in your own browser; Halftime's server doesn't keep them, and the code can't be turned back into them.")}
         ${li("If you turn on notifications:", `a push address for ${here}, used only to send your break.`)}</ul></section>
       <section class="card"><h2>What isn't</h2><ul class="clist">
         ${li("Which apps you use, your Screen Time, messages, photos, contacts or exact location.", "")}
@@ -779,15 +781,52 @@
       <section class="note"><h2>Just looking?</h2><p>The sample week works here.</p><div class="row"><a class="btn ghost sm" href="/v2?demo=week">See a sample week</a></div></section>
       <p class="foot">A class project (BINF 4070). A wellness tool, not medical advice.</p>`;
   }
+  // "Request access" (2026-12-01): the test is open to anyone interested; the team adds people by hand.
+  // The email they'll sign in with (for a Fitbit, the Google account it's on), their tracker, and a note go to
+  // /api/me?op=request; the team reads them in /admin → Requests.
+  const REQ = { tracker: "none", email: "", temail: "", note: "", busy: false, error: "" };
+  const reqSent = () => store.get("ht2-requested", null);
+  function requestForm(source) {
+    const sent = reqSent();
+    if (sent) return `<p class="lead">Thanks. Your request for <b>${esc(sent.email)}</b> is in. The team will add you and email you when you're in. Then come back and sign in.</p>
+      <p class="fine"><button type="button" class="link sm" data-s="rq-again">Use a different email</button></p>`;
+    const chip = (v, l) => `<button type="button" class="chip" data-s="rq-tracker" data-v="${v}" aria-pressed="${REQ.tracker === v}">${l}</button>`;
+    return `<label class="fl" for="rq-email">Your Google email</label>
+      <input id="rq-email" class="input" type="email" inputmode="email" autocomplete="email" placeholder="you@gmail.com" value="${esc(REQ.email)}">
+      <p class="fine">The one you'll sign in with.${REQ.tracker === "fitbit" ? " Use the Google account your Fitbit is on." : ""}</p>
+      <p class="fl">Your sleep tracker</p>
+      <div class="row" role="group" aria-label="Your sleep tracker">${chip("whoop", "WHOOP")}${chip("fitbit", "Fitbit")}${chip("none", "None")}</div>
+      ${REQ.tracker === "whoop" ? `<label class="fl" for="rq-temail">Email on your WHOOP account <span class="opt-t">if different</span></label>
+        <input id="rq-temail" class="input" type="email" inputmode="email" autocomplete="off" value="${esc(REQ.temail)}">` : ""}
+      <label class="fl" for="rq-note">Anything else? <span class="opt-t">optional</span></label>
+      <input id="rq-note" class="input" maxlength="300" autocomplete="off" placeholder="e.g. I study late, mostly orgo" value="${esc(REQ.note)}">
+      <input id="rq-web" name="website" tabindex="-1" autocomplete="off" aria-hidden="true" aria-label="Leave this empty" style="position:absolute;left:-9999px;width:1px;height:1px">
+      <div class="go" style="margin-top:14px">${btn(REQ.busy ? "Sending…" : "Request access", "rq-send", "big")}</div>
+      ${REQ.error ? `<p class="fine qa" role="alert">${esc(REQ.error)}</p>` : ""}
+      <p class="fine">We use this only to add you to the test and to tell you when you're in. To stop spam, we also keep the IP address it came from.</p>`;
+  }
+  async function sendRequest(source) {
+    if (REQ.busy) return;
+    const email = REQ.email.trim();
+    if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) { REQ.error = "That email doesn't look right. Check it and try again."; return draw(); }
+    REQ.busy = true; REQ.error = ""; draw();
+    try {
+      const r = await fetch("/api/me?op=request", { method: "POST", headers: { "content-type": "application/json", "x-halftime": "1" },
+        body: JSON.stringify({ email, tracker: REQ.tracker, tracker_email: REQ.temail, note: REQ.note, source, website: (document.getElementById("rq-web") || {}).value || "" }) });
+      if (r.ok) { store.set("ht2-requested", { email, at: Date.now() }); sev("access_request", REQ.tracker, { source }); REQ.email = REQ.temail = REQ.note = ""; }
+      else REQ.error = r.status === 429 ? "Too many requests from here. Try again in an hour." : r.status === 400 ? "That email doesn't look right. Check it and try again." : "That didn't go through. Please try again in a minute.";
+    } catch { REQ.error = "You seem to be offline. Try again when you're connected."; }
+    REQ.busy = false; draw();
+  }
   function drawSignin() {
     if (!ME.known) return `<p class="lead center" aria-live="polite">Checking your sign-in…</p>`;
     return `<header class="top"><p class="brand"><span class="dot" aria-hidden="true"></span>Halftime</p></header>
-      <h1 class="title">Halftime is invite-only for now.</h1>
-      <p class="lead">It's in a closed test. Sign in with the Google account the team added you with.</p>
+      <h1 class="title">Halftime tells you when to take a study break, and why.</h1>
+      <p class="lead">It's in a test right now. Already in? Sign in with the Google account you joined with.</p>
       <div class="go">${btn("Sign in with Google", "signin", "big")}
-        <p class="fine">Halftime uses your sign-in only to check you're on the test list. It gets your name and email, nothing else: not your Gmail, contacts or files.</p></div>
-      <section class="note"><h2>Not on the list?</h2><p>Google will say access is blocked. Ask the team to add your Google account, or look around the sample week first.</p>
-        <div class="row"><a class="btn ghost sm" href="/v2?demo=week">See a sample week</a></div></section>
+        <p class="fine">Halftime gets your name and email from Google, only to check you're in the test. Not your Gmail, contacts or files.</p></div>
+      <section class="card" id="request" style="margin-top:22px"><h2>Not in yet? Ask to join.</h2>${requestForm(MAC ? "app" : "signin")}</section>
+      <p class="fine center" style="margin-top:16px"><a class="link sm" href="/v2?demo=week">Or look around a sample week first</a></p>
       <p class="foot">A class project (BINF 4070). A wellness tool, not medical advice.</p>`;
   }
   function drawConsent() {
@@ -1022,7 +1061,7 @@
           : `<div class="row two">${btn("Take a break", "break-ask", "ghost")}${btn("End session", "end-ask", "ghost")}</div>`}
         ${!COMPUTER && "wakeLock" in navigator && Push.state !== "on" ? `<button type="button" class="sw" role="switch" aria-checked="${wakeWanted}" data-s="wake"><span>Keep the screen on<br><small>So you see the suggestion on time without notifications</small></span><i></i></button>` : ""}
       </section>`}
-      <p class="foot">${esc(deliveryLine())}${SPEED !== 1 ? ` Test speed ×${SPEED}.` : ""}</p>`;
+      <p class="foot">${esc(deliveryLine())}${SPEED !== 1 ? ` Test speed ×${SPEED}.` : ""} <button type="button" class="link sm" data-s="report-open">Report a problem</button></p>`;
   }
   function drawBreak() {
     const b = S.brk;
@@ -1098,6 +1137,7 @@
           ${row("Sleep tracker", b ? (b === "none" ? "No tracker" : esc(bandName())) : "Not asked yet", "band-change")}
           ${cloud() ? (cloudOn() ? row(`Disconnect ${cloud().name}`, `Stops Halftime reading it, and cancels the access at ${cloud().via}`, "cloud-disconnect", "") : row(`Connect ${cloud().name}`, cs().reason === "reconnect" ? `The connection expired. Sign in with ${cloud().via} again` : `Sign in with ${cloud().via} to read ${cloud().reads}`, "cloud-connect")) : ""}
           ${ME.signedIn && !DEMO ? row(`Signed in as ${esc(firstName() || ME.email)}`, `${esc(ME.email)} · Sign out of Halftime on ${here}`, "signout", "") : ""}
+          ${row("Report a problem", "Something broke, looked wrong or confused you", "report-open")}
           ${row("Everything that's collected", "The full list from the consent screen", "collected")}
           ${row("Delete my data", `From the server and ${here}. Can't be undone.`, "delete", "")}
         </div>
@@ -1111,6 +1151,14 @@
         ${run ? `<p class="sh-p">${run.short} of your last ${run.of} nights were under 6 hours. If it's more than a busy week, talking to someone can help.</p>` : ""}
         <div class="col">${btn("Close", "sheet-close", "big")}${run ? btn("Talk to someone", "talk", "ghost") : ""}</div>`;
     }
+    if (sheet === "report") return reportSent
+      ? `<h2 class="sh-t" id="sheet-title">Thanks, it's sent</h2>
+        <p class="sh-p">The team reads every report and marks it fixed when it's fixed.</p>
+        <div class="col">${btn("Close", "sheet-close", "big")}</div>`
+      : `<h2 class="sh-t" id="sheet-title">Report a problem</h2>
+        <p class="sh-p">What happened, and what did you expect? The team gets your words, the screen you were on and your device. Nothing else, and not what you're studying.</p>
+        <label class="sr" for="report-text">What happened</label><textarea id="report-text" class="input" rows="5" maxlength="1000" style="min-height:120px;resize:vertical;font:inherit" placeholder="For example: the break came 5 minutes after I started"></textarea>
+        <div class="col">${btn("Send", "report-send", "big")}${btn("Cancel", "sheet-close", "ghost")}</div>`;
     if (sheet === "talk") return `<h2 class="sh-t" id="sheet-title">Talk to someone</h2>
       <p class="sh-p">Halftime is a study timer, not a counselor. If tiredness, stress or low mood keep coming back, talking to a person helps more than any timer.</p>
       <ul class="reads"><li><b>Your campus counseling service</b><span>Columbia students: Counseling and Psychological Services (CPS). The team is confirming the exact contact to put here.</span></li>
@@ -1194,6 +1242,9 @@
     drawnAt = Date.now(); lastKey = k;
     // tabs and sheets
     if (k === "tab") { if (!tabView()) return; howOpen = false; return go(v); }
+    if (k === "rq-tracker") { REQ.tracker = v; return draw(); }
+    if (k === "rq-send") return sendRequest(MAC ? "app" : "signin");
+    if (k === "rq-again") { store.del("ht2-requested"); return draw(); }
     if (k === "signin") { sev("signin", "start"); sflush(); location.href = "/api/me?op=start"; return; }
     if (k === "signout") {
       if (S) { closeSheet(); return toast("Finish this session first."); }
@@ -1204,6 +1255,15 @@
     if (k === "tonight") { sev("stop_tonight", "home", { today_min: Math.round(todayActiveMin()) }); sflush(); return openSheet("tonight"); }
     if (k === "talk") { sev("talk_open", view, S ? { study: S.id, arm: S.arm } : {}); return openSheet("talk"); }
     if (k === "sheet-close") return closeSheet();
+    if (k === "report-open") { reportSent = false; return openSheet("report"); }
+    if (k === "report-send") {
+      const el = document.getElementById("report-text"), text = el ? el.value.trim() : "";
+      if (!text) { if (el) el.focus(); return toast("Write a few words first."); }
+      const ctx = { app: "v2", view, session: S && S.phase === "live" ? { arm: S.arm, min: Math.round(sessMin()) } : null, consent: joined() };
+      if (!window.HT || !HT.report) return toast("Couldn't send it. Try again in a minute.");
+      HT.report(text, ctx).then((ok) => { if (ok) { reportSent = true; paintSheet(); } else toast("Couldn't send it. Check the connection and try again."); });
+      return;
+    }
     if (k === "sleep-open") return openSheet("sleep");
     if (k === "sl-inc" || k === "sl-dec") { sleepDraft = clampN(sleepDraft + (k === "sl-inc" ? 15 : -15), 0, 840); return paintSheet(); }
     if (k === "sl-save") { saveTyped(todayKey(), sleepDraft); closeSheet(); toast("Saved for today."); return draw(); }
@@ -1300,7 +1360,11 @@
     if (k === "del-cancel") { if (delBusy) return; return go(home()); }
     if (k === "del-yes") return forget();
   }
-  function onInput(e) { if (e.target.id === "v-plan" && draft) draft.plan = e.target.value; }
+  function onInput(e) {
+    const id = e.target.id;
+    if (id === "v-plan" && draft) draft.plan = e.target.value;
+    else if (id === "rq-email") REQ.email = e.target.value; else if (id === "rq-temail") REQ.temail = e.target.value; else if (id === "rq-note") REQ.note = e.target.value;
+  }
 
   // ---------- delete my data: the server's rows for this visitor id, then this phone's copy
   async function forget() {
@@ -1372,7 +1436,7 @@
     checkMe().then(() => {
       if (!ME.signedIn) { if (view !== "signin") { clearInterval(tickT); tickT = null; } view = "signin"; draw(); }
       else if (view === "signin") { view = wanted === "signin" ? "today" : wanted; draw(); if (S && (view === "live" || view === "break") && !tickT) { tickT = setInterval(tick, 1000); tick(); } }
-      const msg = { ok: ME.signedIn ? `Signed in${firstName() ? ` as ${firstName()}` : ""}.` : "", denied: "You didn't sign in.", not_invited: "That Google account isn't on Halftime's test list. Ask the team to add it.", needed: "Sign in first, then connect your tracker.", error: "Sign-in didn't work. Please try again.", off: "Sign-in isn't switched on here yet." }[si] || "";
+      const msg = { ok: ME.signedIn ? `Signed in${firstName() ? ` as ${firstName()}` : ""}.` : "", denied: "You didn't sign in.", not_invited: "That Google account isn't in the test yet. Ask to join below, and the team will add you.", needed: "Sign in first, then connect your tracker.", error: "Sign-in didn't work. Please try again.", off: "Sign-in isn't switched on here yet." }[si] || "";
       if (msg) toast(msg);
       if (ME.signedIn) cloudSync(false);
     });

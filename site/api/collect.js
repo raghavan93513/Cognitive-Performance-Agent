@@ -2,7 +2,10 @@
 // approximate place from Vercel's headers), then stores the batch with one database call (halftime_ingest in
 // tools/site/supabase.sql). Many visitors can send at once: each call is one insert. If the database is busy or down,
 // it answers 503 and the visitor's browser keeps the events and retries later.
+// It also adds who: a coded id for the signed-in Google login (_person.js), read from Halftime's own sealed cookie,
+// never the email itself and never anything the browser claims.
 import { rpc, configured, clientIp, header, readJson } from "./_db.js";
+import { personOf } from "./_person.js";
 
 const MAX_EVENTS = 200;
 const dec = (s) => { try { return decodeURIComponent(s); } catch { return s; } };
@@ -28,6 +31,7 @@ export default async function handler(req, res) {
     country: header(req, "x-vercel-ip-country"),
     region: dec(header(req, "x-vercel-ip-country-region")),
     city: dec(header(req, "x-vercel-ip-city")),
+    person: personOf(req),
   };
   if (!configured()) { console.log(JSON.stringify({ analytics: rows.length, sample: rows[0] && rows[0].event })); return res.status(202).json({ ok: true, stored: 0 }); }
   try {

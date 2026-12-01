@@ -14,7 +14,7 @@
 <meta name="apple-mobile-web-app-title" content="Halftime">
 <meta property="og:type" content="website">
 <meta property="og:title" content="Halftime">
-<meta property="og:description" content="When to keep going and when to take a break. Always with the reason. A student project, invite-only for now.">
+<meta property="og:description" content="When to keep going and when to take a break. Always with the reason. A student project, open to anyone who'd like to try it.">
 <meta property="og:url" content="https://halftime-study.vercel.app/">
 <meta property="og:image" content="https://halftime-study.vercel.app/og.jpg">
 <meta property="og:image:width" content="1200"><meta property="og:image:height" content="630">
@@ -175,6 +175,22 @@ h2{font:650 clamp(1.9rem,3.6vw,2.75rem)/1.04 var(--ui);letter-spacing:-.035em;te
 .ask2 li{font:400 1.0625rem/1.45 var(--ui);color:var(--on2);padding-left:18px;position:relative}
 .ask2 li::before{content:"";position:absolute;left:0;top:.62em;width:6px;height:6px;border-radius:50%;background:var(--on3)}
 .ask2 .later{font-size:.9375rem;color:var(--on3);margin-top:16px}
+/* "Request access" (2026-12-01): the form in the join band, posting to /api/me?op=request */
+.reqf{display:grid;gap:8px;align-self:start;background:var(--well);border-radius:24px;padding:22px}
+.reqf h3{font:600 1.25rem/1.2 var(--ui);color:var(--on)}
+.reqf label,.reqf .fl{font:600 .9375rem/1.3 var(--ui);color:var(--on);margin-top:8px}
+.reqf .rq-opt{font-weight:400;color:var(--on3)}
+.reqf input{width:100%;min-height:48px;padding:10px 14px;border-radius:12px;border:1px solid var(--well2);background:#fff;color:#141414;font:400 1rem var(--ui)}
+.reqf input:focus-visible{outline:3px solid var(--mint);outline-offset:2px}
+.reqf .chips{display:flex;gap:8px;flex-wrap:wrap}
+.reqf .chips button{min-height:44px;padding:0 16px;border-radius:22px;border:1px solid var(--well2);background:transparent;color:var(--on);font:500 .9375rem var(--ui);cursor:pointer}
+.reqf .chips button[aria-pressed="true"]{background:var(--mint);color:#0B3D2E;border-color:var(--mint)}
+.reqf .hint,.reqf .small{font:400 .875rem/1.45 var(--ui);color:var(--on3);margin:0;max-width:none}
+.reqf .btn{width:100%;margin-top:10px;border:0;cursor:pointer}
+.reqf .err{color:#FFB4B0;font-size:.9375rem;margin:0}
+.reqf .done{color:var(--on);margin:0}
+.reqf .hp{position:absolute;left:-9999px;width:1px;height:1px}
+.ask2 .signin{font-size:.9375rem;color:var(--on2);margin:0}.ask2 .signin a{color:var(--on)}
 .lede strong{color:var(--ink);font-weight:600}
 .joinlink{display:none}
 footer{padding-block:28px 40px;font:400 .875rem/1.5 var(--ui);color:var(--muted);display:flex;flex-wrap:wrap;justify-content:space-between;gap:12px}
@@ -323,8 +339,8 @@ footer{padding-block:28px 40px;font:400 .875rem/1.5 var(--ui);color:var(--muted)
       <div>
         <h1>Every long study session needs a <em>halftime.</em></h1>
         <p class="lede"><strong>Two hours into studying, it's hard to tell if you need a break or should push on.</strong> Halftime suggests a short break when one fits, and always shows you why.</p>
-        <div class="ctas"><a class="btn dark" href="/v2" data-track="hero sign in">Sign in (invite only)</a><a class="btn soft" href="/v2?demo=week" data-track="hero sample week">See a sample week</a></div>
-        <p class="fineprint">Runs on your laptop. Works with a WHOOP or a Fitbit, or no tracker at all.<span class="joinlink"> <a href="#pilot">It's invite-only for now. What joining involves →</a></span></p>
+        <div class="ctas"><a class="btn dark" href="#join" data-track="hero request access">Request access</a><a class="btn soft" href="/v2" data-track="hero sign in">Sign in</a></div>
+        <p class="fineprint">Runs on your Mac. Works with a WHOOP or a Fitbit, or no tracker at all.<span class="joinlink"> <a href="/v2?demo=week">See a sample week →</a></span></p>
       </div>
 
       <div class="stage" id="try" aria-label="Try Halftime" data-attn="landing-demo">
@@ -423,7 +439,7 @@ footer{padding-block:28px 40px;font:400 .875rem/1.5 var(--ui);color:var(--muted)
         <svg class="cmp-wires" id="cmp-wires" aria-hidden="true"></svg>
       </div>
       <p class="cmp-tag"><i aria-hidden="true"></i>A mix of both, built around you</p>
-      <p class="cmp-note">Describes what each kind of app is typically built for; features vary by app and change over time. Halftime is a class prototype, invite-only for now.</p>
+      <p class="cmp-note">Describes what each kind of app is typically built for; features vary by app and change over time. Halftime is a class prototype in testing.</p>
     </section>
 
     <section class="band" aria-labelledby="trust">
@@ -463,18 +479,33 @@ footer{padding-block:28px 40px;font:400 .875rem/1.5 var(--ui);color:var(--muted)
 
     <section class="band" id="pilot" aria-labelledby="ask" data-attn="landing-join">
       <div class="ask2" id="tr-ask2">
-        <div><h2 id="ask">Invite-only for now.</h2><p>We're a student team running a closed test: only people the team has added can sign in. Course staff still have to OK the study before it opens to anyone else. Everything on this page is sample data.</p>
+        <div><h2 id="ask">Want to try it? Ask to join.</h2><p>We're a student team testing Halftime, and anyone interested can join. Leave your email and we'll add you and tell you when you're in. Everything on this page is sample data.</p>
           <p class="lead">Joining means:</p>
           <ul class="checks" id="tr-checks">
-            <li class="ok">Signing in on your laptop with the Google account the team added you with.</li>
+            <li class="ok">Installing Halftime on your Mac with one line, and signing in with Google.</li>
             <li class="ok">Connecting a WHOOP or Fitbit, or typing your sleep each morning.</li>
             <li class="ok" data-phone hidden>Adding Halftime to your iPhone's Home Screen, if you want your break on a locked phone.</li>
             <li class="ok">A slow start: at first it mostly says "not enough data yet" while it learns what's usual for you.</li>
             <li class="ok">No cost, and you can stop whenever you want.</li>
           </ul>
-          <div class="tbd"><b>Who can join</b><span>People the team invites</span><b>How long it runs</b><span>—</span></div>
+          <div class="tbd"><b>Who can join</b><span>Anyone interested, on a Mac</span><b>How long it runs</b><span>—</span></div>
           <p class="later">We'll add how long it runs before the test starts.</p></div>
-        <div class="ctas"><a class="btn dark" href="/v2" data-track="join sign in">Sign in (invite only)</a><a class="btn dark" href="/v2?demo=week" data-track="join sample week">See a sample week</a></div>
+        <form class="reqf" id="join" novalidate aria-labelledby="join-h">
+          <h3 id="join-h">Request access</h3>
+          <label for="rq-email">Your Google email</label>
+          <input id="rq-email" type="email" inputmode="email" autocomplete="email" placeholder="you@gmail.com" required>
+          <p class="hint" id="rq-hint">The one you'll sign in with.</p>
+          <p class="fl" id="rq-tl">Your sleep tracker</p>
+          <div class="chips" role="group" aria-labelledby="rq-tl"><button type="button" data-t="whoop" aria-pressed="false">WHOOP</button><button type="button" data-t="fitbit" aria-pressed="false">Fitbit</button><button type="button" data-t="none" aria-pressed="true">None</button></div>
+          <div id="rq-whoop" hidden><label for="rq-temail">Email on your WHOOP account <span class="rq-opt">if different</span></label><input id="rq-temail" type="email" inputmode="email" autocomplete="off"></div>
+          <label for="rq-note">Anything else? <span class="rq-opt">optional</span></label>
+          <input id="rq-note" maxlength="300" autocomplete="off" placeholder="e.g. I study late, mostly orgo">
+          <input class="hp" id="rq-web" name="website" tabindex="-1" autocomplete="off" aria-hidden="true" aria-label="Leave this empty">
+          <button class="btn dark" type="submit" id="rq-send" data-track="join request access">Request access</button>
+          <p class="err" id="rq-err" role="alert" hidden></p>
+          <p class="small">We use this only to add you to the test and to tell you when you're in. To stop spam, we also keep the IP address it came from.</p>
+          <p class="signin">Already in? <a href="/v2" data-track="join sign in">Sign in</a></p>
+        </form>
       </div>
     </section>
   </main>
@@ -826,6 +857,35 @@ frame();
     io.observe(box);
   } else draw();
   let t; addEventListener("resize", () => { clearTimeout(t); t = setTimeout(() => { if (drawn) { const ps = lay(); if (ps) ps.forEach((pa) => { pa.style.strokeDasharray = pa.getTotalLength(); pa.style.strokeDashoffset = 0; }); } }, 150); });
+})();
+</script>
+<script>
+/* Request access (2026-12-01): /api/me?op=request; the team reads requests in /admin → Requests. */
+(() => {
+  const f = document.getElementById("join"); if (!f) return;
+  const $ = (id) => document.getElementById(id), err = $("rq-err");
+  let tracker = "none";
+  const show = (m) => { err.textContent = m; err.hidden = !m; };
+  const done = (email) => { f.innerHTML = `<h3>Request sent</h3><p class="done">Thanks. Your request for <b></b> is in. We'll add you and email you when you're in. Then install Halftime and sign in.</p><p class="signin">Already in? <a href="/v2">Sign in</a></p>`; f.querySelector("b").textContent = email; };
+  try { const s = JSON.parse(localStorage.getItem("ht2-requested") || "null"); if (s && s.email) done(s.email); } catch {}
+  f.querySelectorAll("[data-t]").forEach((b) => b.addEventListener("click", () => {
+    tracker = b.dataset.t; f.querySelectorAll("[data-t]").forEach((x) => x.setAttribute("aria-pressed", String(x === b)));
+    $("rq-whoop").hidden = tracker !== "whoop";
+    $("rq-hint").textContent = tracker === "fitbit" ? "The one you'll sign in with. Use the Google account your Fitbit is on." : "The one you'll sign in with.";
+  }));
+  f.addEventListener("submit", async (e) => {
+    e.preventDefault(); show("");
+    const email = $("rq-email").value.trim();
+    if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) { show("That email doesn't look right. Check it and try again."); $("rq-email").focus(); return; }
+    const btn = $("rq-send"); btn.disabled = true; btn.textContent = "Sending…";
+    try {
+      const r = await fetch("/api/me?op=request", { method: "POST", headers: { "content-type": "application/json", "x-halftime": "1" },
+        body: JSON.stringify({ email, tracker, tracker_email: $("rq-temail").value.trim(), note: $("rq-note").value, source: "landing", website: $("rq-web").value }) });
+      if (r.ok) { try { localStorage.setItem("ht2-requested", JSON.stringify({ email, at: Date.now() })); } catch {} return done(email); }
+      show(r.status === 429 ? "Too many requests from here. Try again in an hour." : r.status === 400 ? "That email doesn't look right. Check it and try again." : "That didn't go through. Please try again in a minute.");
+    } catch { show("You seem to be offline. Try again when you're connected."); }
+    btn.disabled = false; btn.textContent = "Request access";
+  });
 })();
 </script>
 <script src="/assets/track.js"></script>

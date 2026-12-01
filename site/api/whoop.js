@@ -3,6 +3,7 @@
 //   GET  ?op=status       { configured, connected }
 //   GET  ?op=nights       { connected, lastSync, nights: [{date, sleepMin, bed, wake, rhr, hrv}] } for the last 28 days
 //   POST ?op=disconnect   revokes Halftime's access at WHOOP and clears the cookie
+import { reportServerError } from "./_person.js";
 import { origin, cookie, seal, readUser } from "./_oauth.js";
 import { configured, authUrl, tokenCookie, readToken, access, revoke, snapshotFor, WHOOP_STATE } from "./_whoop.js";
 import crypto from "node:crypto";
@@ -31,6 +32,7 @@ export default async function handler(req, res) {
       console.error("whoop nights failed", String(err && err.message).slice(0, 80)); // never tokens or readings
       const gone = err && (err.code === "invalid_grant" || err.status === 400 || err.status === 401);
       if (gone) res.setHeader("Set-Cookie", tokenCookie(req, null));
+      else await reportServerError(req, "whoop nights", err, { status: err && err.status }); // an expired sign-in is normal; anything else is a problem
       return res.status(200).json({ ok: true, connected: false, reason: gone ? "reconnect" : err && err.status === 403 ? "scope_denied" : "unavailable" });
     }
   }
