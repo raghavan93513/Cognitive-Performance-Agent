@@ -1,5 +1,7 @@
 # Halftime for Mac
 
+**New here? Read [GUIDE.md](GUIDE.md): install, sign in, connect WHOOP or Fitbit, and use it, in 5 minutes.**
+
 Halftime is the Mac app (team decision, 2026-12-01). It's a native window around halftime-study.vercel.app/v2 that adds
 what a web page can't do: it notices when you step away from the Mac, so the study clock counts **active study
 minutes**, and five minutes away counts as a break. It's built and signed on each Mac, with no App Store and no Apple
