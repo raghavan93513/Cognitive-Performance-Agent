@@ -15,11 +15,14 @@ curl -fsSL "$ZIP" -o "$TMP/Halftime.zip" || { echo "Couldn't download Halftime. 
 ditto -x -k "$TMP/Halftime.zip" "$TMP"
 [ -d "$TMP/Halftime.app" ] || { echo "The download looks broken. Try again in a minute." >&2; exit 1; }
 
+# an older copy that's open: ask it to quit and wait until it has (an update), so the new one can open
 osascript -e 'tell application id "study.halftime.mac" to quit' >/dev/null 2>&1 || true
+for _ in $(seq 1 20); do pgrep -x Halftime >/dev/null || break; sleep 0.25; done
+pkill -x Halftime 2>/dev/null || true
 DEST="/Applications"; [ -w "$DEST" ] || DEST="$HOME/Applications"; mkdir -p "$DEST"
 rm -rf "$DEST/Halftime.app"
 cp -R "$TMP/Halftime.app" "$DEST/"
 xattr -dr com.apple.quarantine "$DEST/Halftime.app" 2>/dev/null || true
 
 echo "Done. Halftime is in $DEST and is opening now."
-open "$DEST/Halftime.app"
+open "$DEST/Halftime.app" 2>/dev/null || { sleep 1; open "$DEST/Halftime.app"; }
