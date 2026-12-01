@@ -21,7 +21,8 @@ async function api(name, req, res) {
   try { req.body = raw ? JSON.parse(raw) : null; } catch { req.body = raw; }
   req.headers['x-forwarded-for'] ||= req.socket.remoteAddress;
   if (process.env.LOG_EVENTS && req.body && Array.isArray(req.body.events)) await appendFile(process.env.LOG_EVENTS, req.body.events.map((e) => JSON.stringify({ ip: req.headers['x-forwarded-for'], ...e })).join('\n') + '\n');
-  const out = { status(c) { res.statusCode = c; return out; }, setHeader: (k, v) => res.setHeader(k, v), json(o) { res.setHeader('Content-Type', 'application/json'); res.end(JSON.stringify(o)); } };
+  const out = { status(c) { res.statusCode = c; return out; }, setHeader: (k, v) => res.setHeader(k, v), json(o) { res.setHeader('Content-Type', 'application/json'); res.end(JSON.stringify(o)); },
+    end: (b) => res.end(b), get statusCode() { return res.statusCode; }, set statusCode(c) { res.statusCode = c; } }; // redirects (/api/fitbit) set statusCode and call end()
   await mod.default(req, out);
 }
 const toRe = (src) => new RegExp('^' + src.replace(/\(\.\*\)/g, '.*').replace(/\./g, '\\.').replace(/\\\.\*/g, '.*') + '$');

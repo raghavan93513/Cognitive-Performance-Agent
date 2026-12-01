@@ -104,6 +104,10 @@ body:not([data-view="today"]):not([data-view="week"]) main{padding-bottom:calc(e
 body.has-stick main{padding-bottom:calc(env(safe-area-inset-bottom,0px) + 190px)}
 .chip{min-height:44px;padding:0 16px;border-radius:22px;background:var(--card);border:1px solid var(--line);font:500 .9375rem/1 var(--ui)}
 .chip[aria-pressed="true"]{background:var(--ink);color:var(--paper);border-color:var(--ink)}
+.row.rate{gap:8px}.row.rate .chip{flex:1;min-width:44px;padding:0;font-size:1.0625rem}
+.scard .chip{background:var(--well);color:var(--on);border-color:transparent}
+.scard .chip[aria-pressed="true"]{background:var(--mint);color:var(--ink);border-color:var(--mint)}
+.scard.fb .row{margin-top:12px}.scard.fb .why{margin-top:16px}
 
 /* cards and notes */
 .card{background:var(--card);border-radius:20px;padding:16px;margin-top:14px}
@@ -274,6 +278,7 @@ try { var c = JSON.parse(localStorage.getItem("ht2-consent") || "null"); window.
 <script src="/assets/night.js"></script>
 <script src="/assets/study.js"></script>
 <script src="/assets/link.js"></script>
+<script src="/assets/break.js"></script>
 <script src="/assets/v2.js"></script>
 </body>
 </html>

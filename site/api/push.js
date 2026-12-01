@@ -15,7 +15,7 @@ import { VAPID_PUBLIC, pushConfigured, validEndpoint, sendPush } from "./_webpus
 const mins = (m) => (m >= 60 ? `${Math.floor(m / 60)} h ${String(m % 60).padStart(2, "0")} min` : `${m} min`);
 export const TEMPLATES = {
   suggest_walk: (m) => ({ title: "Short walk now?", body: `${mins(m)} in. Open Halftime to see why.` }),
-  suggest_break: (m) => ({ title: "Take a longer break?", body: `${mins(m)} in. Open Halftime to see why.` }),
+  suggest_break: (m) => ({ title: "Take a break?", body: `${mins(m)} in. Open Halftime to see why.` }),
   suggest_keep: (m) => ({ title: "Keep going.", body: `${mins(m)} in, and you're close to done. Open Halftime to see why.` }),
   break_over: () => ({ title: "Break's over", body: "Back to it when you're ready." }),
   pomo_break: (m) => ({ title: "25 minutes done", body: `Take 5. Fixed-timer session, ${mins(m)} in.` }),

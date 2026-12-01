@@ -24,8 +24,8 @@ export async function accessToken() {
 }
 
 // One data type, newest first. `pages` caps how far back we go, so one call can never run away.
-export async function list(type, { filter = "", pageSize = 1000, pages = 1 } = {}) {
-  const token = await accessToken(), out = [];
+export async function list(type, { filter = "", pageSize = 1000, pages = 1, token: given = "" } = {}) {
+  const token = given || (await accessToken()), out = [];
   let pageToken = "";
   for (let i = 0; i < pages; i++) {
     const q = new URLSearchParams({ pageSize: String(pageSize) });
@@ -94,6 +94,22 @@ export function stepsDay(points, date) {
   }
   const pick = Object.entries(by).sort((a, b) => b[1] - a[1])[0];
   return pick ? { total: pick[1], source: pick[0], sources: Object.keys(by).length } : null;
+}
+
+// The nights only (sleep, resting HR, HRV for the last 28 days), for one person's own access token: what /v2 needs.
+// Used by /api/fitbit (Halftime's own Google sign-in). No raw DataPoints leave this function.
+export async function nightsFor(token) {
+  const [sleep, rhrP, hrvP] = await Promise.all([
+    list("sleep", { pageSize: 25, pages: 2, token }),
+    list("daily-resting-heart-rate", { pageSize: 60, token }),
+    list("daily-heart-rate-variability", { pageSize: 60, token }),
+  ]);
+  const rhr = dailyRhr(rhrP), hrv = dailyHrv(hrvP), all = nightsFromSleep(sleep), newest = all[all.length - 1];
+  const from = newest ? new Date(Date.parse(newest.date + "T00:00:00Z") - 27 * 864e5).toISOString().slice(0, 10) : "";
+  const nights = all.filter((n) => n.date >= from).map((n) => ({ date: n.date, sleepMin: n.sleepMin, bed: n.bed, wake: n.wake, rhr: rhr[n.date] ?? null, hrv: hrv[n.date] ?? null }));
+  const dev = sleep[0] && sleep[0].dataSource && sleep[0].dataSource.device;
+  const synced = sleep.map((p) => p.sleep && (p.sleep.updateTime || p.sleep.createTime)).filter(Boolean).sort().pop() || null;
+  return { device: (dev && dev.displayName) || "Fitbit", lastSync: synced, nights, counts: { sleep: sleep.length, restingHeartRate: rhrP.length, hrv: hrvP.length } };
 }
 
 // Everything the prototype needs, in one small object. No raw DataPoints leave this function.
