@@ -18,8 +18,8 @@ export const TEMPLATES = {
   suggest_break: (m) => ({ title: "Take a break?", body: `${mins(m)} in. Open Halftime to see why.` }),
   suggest_keep: (m) => ({ title: "Keep going.", body: `${mins(m)} in, and you're close to done. Open Halftime to see why.` }),
   break_over: () => ({ title: "Break's over", body: "Back to it when you're ready." }),
-  pomo_break: (m) => ({ title: "25 minutes done", body: `Take 5. Fixed-timer session, ${mins(m)} in.` }),
-  pomo_work: () => ({ title: "5 minutes are up", body: "Back to it. Next break in 25 minutes." }),
+  pomo_break: (m) => ({ title: "Break time", body: `Fixed timer, ${mins(m)} in. Take your break.` }), // lengths vary since 2026-12-01 (25/5, 50/10, your own)
+  pomo_work: () => ({ title: "Break's over", body: "Back to it. The timer has started again." }),
 };
 // Are the push functions installed in the database (tools/site/supabase.sql)? Asked at most once a minute per server
 // instance; until they are, the app says notifications aren't switched on instead of failing when someone turns them on.

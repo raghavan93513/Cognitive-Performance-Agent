@@ -59,26 +59,40 @@
     const side = (list) => ({ n: list.length, kept: list.length ? Math.round(mean(list.map((p) => p.kept))) : null, planned: list.length ? Math.round(mean(list.map((p) => p.planned))) : null });
     const out = { v: VERSION, nightsN: nights.length, needNights: NEED_NIGHTS, daysN: pairs.length, needDays: NEED_DAYS, sessionsN: real.length,
       pairs, shorter: side(shortP), usualSide: side(usualP), today: dayOf(now) };
-    const enough = nights.length >= NEED_NIGHTS && pairs.length >= NEED_DAYS;
-    if (!enough) {
+    // 2026-12-01 (Heramb, after the first tester day): show the first comparison as soon as there is one study day on
+    // each side, marked early, instead of waiting for NEED_DAYS days with MIN_SIDE on each side. Every day also counts
+    // on its own (pairs), so a tester sees a result from day one.
+    const pl = (n, w) => `${n} ${w}${n === 1 ? "" : "s"}`;
+    if (nights.length < NEED_NIGHTS) {
       out.state = "learning";
-      out.progress = nights.length < NEED_NIGHTS
-        ? { what: "night", have: nights.length, need: NEED_NIGHTS, text: `Learning you: night ${Math.max(nights.length, 0)} of ${NEED_NIGHTS}.` }
-        : { what: "day", have: pairs.length, need: NEED_DAYS, text: `Learning you: study day ${pairs.length} of ${NEED_DAYS} after a logged night.` };
-      out.sentence = out.progress.text + (nights.length < NEED_NIGHTS ? " Log your sleep and study, and this comparison shows up here." : " Study on days you've logged your sleep.");
+      out.progress = { what: "night", have: nights.length, need: NEED_NIGHTS, text: `Learning you: night ${Math.max(nights.length, 0)} of ${NEED_NIGHTS}.` };
+      out.sentence = out.progress.text + " Log your sleep and study, and this comparison shows up here.";
       return out;
     }
-    if (shortP.length < MIN_SIDE || usualP.length < MIN_SIDE) {
+    if (shortP.length >= 1 && usualP.length >= 1) {
+      out.state = "ready";
+      out.early = pairs.length < NEED_DAYS || shortP.length < MIN_SIDE || usualP.length < MIN_SIDE;
+      const s = out.shorter, u = out.usualSide;
+      // plain words (2026-12-01, after five testers asked "kept what?"): minutes studied of the minutes planned, on average
+      out.sentence = `After shorter nights you studied about ${s.kept} of the ${s.planned} min you planned; after usual nights, about ${u.kept} of ${u.planned}. ` +
+        (out.early ? `Only ${pl(pairs.length, "day")} so far (${shortP.length} after a shorter night, ${usualP.length} after a usual one), so this could easily be chance.` : `Only ${pairs.length} nights so far, so this could be chance.`);
+    } else if (pairs.length >= NEED_DAYS) {
       out.state = "one_side";
-      out.sentence = shortP.length < MIN_SIDE
+      out.sentence = shortP.length < 1
         ? `Your ${pairs.length} logged study days followed nights close to your usual, so there's nothing to compare yet. That's good news, not missing data.`
-        : `Most of your ${pairs.length} logged study days followed a shorter night, so there aren't enough usual nights to compare with yet.`;
+        : `All of your ${pairs.length} logged study days followed a shorter night, so there's no usual night to compare with yet.`;
+      return out;
+    } else {
+      out.state = "learning";
+      const missing = !pairs.length ? "any" : shortP.length ? "usual" : "short";
+      out.progress = { what: "day", have: pairs.length, need: NEED_DAYS, missing,
+        text: !pairs.length ? "Learning you: no study day after a logged night yet." : `Learning you: ${pl(pairs.length, "study day")} so far, all after ${missing === "short" ? "usual" : "shorter"} nights.` };
+      out.sentence = out.progress.text + (missing === "any" ? " Study today and your first day shows up here."
+        : missing === "short" ? " The comparison shows after your first study day that follows a shorter night (45+ min under your usual). That's good news, not missing data."
+        : " The comparison shows after your first study day that follows a usual night.");
       return out;
     }
-    out.state = "ready";
     const s = out.shorter, u = out.usualSide;
-    // plain words (2026-12-01, after five testers asked "kept what?"): minutes studied of the minutes planned, on average
-    out.sentence = `After shorter nights you studied about ${s.kept} of the ${s.planned} min you planned; after usual nights, about ${u.kept} of ${u.planned}. Only ${pairs.length} nights so far, so this could be chance.`;
     out.diff = (u.kept / u.planned - s.kept / s.planned);
     return out;
   }

@@ -47,4 +47,13 @@ eq("test-speed sessions are left out", L.compute({ nights: ns, sessions: sess.ma
 eq("a 1 am session counts for the day before", L.compute({ nights: ns, sessions: [{ startAt: at("2026-11-19", 1), planned: 50, minutes: 40 }], now }).pairs.map((p) => p.date), ["2026-11-18"]);
 const even = run(21, "2026-11-01", () => 420);
 eq("no shorter nights → says there's nothing to compare, not a number", L.compute({ nights: even, sessions: even.slice(7).map((n) => ({ startAt: at(n.date, 15), planned: 50, minutes: 45 })), now }).state, "one_side");
+// 2026-12-01: early results (one study day on each side shows, marked early; fewer says what's missing)
+const one = (dates) => dates.map((d) => ({ startAt: at(d, 15), planned: 50, minutes: 40 }));
+const e1 = L.compute({ nights: ns, sessions: one(["2026-11-08"]), now });
+eq("one usual day only → learning, says it waits for a shorter night", [e1.state, e1.progress.missing, e1.pairs.length], ["learning", "short", 1]);
+const e2 = L.compute({ nights: ns, sessions: one(["2026-11-08", "2026-11-10"]), now });
+eq("one day on each side → an early result", [e2.state, e2.early, e2.shorter.n, e2.usualSide.n], ["ready", true, 1, 1]);
+eq("an early result says it could easily be chance", e2.sentence.endsWith("Only 2 days so far (1 after a shorter night, 1 after a usual one), so this could easily be chance."), true);
+eq("no study day yet → asks for one", L.compute({ nights: ns, sessions: [], now }).progress.missing, "any");
+eq("the full result isn't marked early", r.early, false);
 console.log(fails ? `${fails} failed` : "all passed"); process.exit(fails ? 1 : 0);
