@@ -1,6 +1,6 @@
 ---
 title: Hot Cache
-updated: 2026-11-19T13:00:00Z
+updated: 2026-11-30T12:00:00Z
 ---
 
 # Hot Cache
@@ -8,6 +8,26 @@ updated: 2026-11-19T13:00:00Z
 *A ~500-word semantic snapshot of recent activity. Updated after every major write operation.*
 
 ## Recent Activity
+
+- [2026-11-30/12-01] **Halftime's own tracker sign-ins, live.** `/v2` now offers WHOOP, Fitbit or No tracker.
+  - **Fitbit** through Halftime's own Google Cloud project `halftime-study` (Testing mode; test users Heramb and Raghavan; read-only sleep and health-metrics scopes).
+  - **WHOOP** through the developer app "Halftime" (Sandbox, 10 members; sleep, recovery, cycles, workouts; needs an active membership).
+  - Tokens live only in each person's sealed browser cookie; the server stores nothing. Client values sit in private env files outside the repo and in Vercel (Production).
+  - Tested on Heramb's own accounts. WHOOP: 26 nights with HRV and resting HR, and HRV now counts in break-v0. Fitbit: only old nights (Sep 25–Oct 2), since he doesn't wear it.
+  - Deployed to https://halftime-study.vercel.app/v2 together with the break formula. **Not committed.**
+
+- [2026-11-30] **The break formula is in `/v2`** (local only: not deployed, not committed). Halftime-timing sessions use break-v0 (`site/assets/break.js`, 36 unit checks) instead of RULE v0.
+  - New in the app: an optional 1–5 tiredness tap at setup and during the session, a live break score, a "Consider a break?" card whose See why adds up each term, and "Not now", which asks again 15 minutes later.
+  - After a suggested break, two taps (focus vs before, tiredness now) feed the feedback loop. T moves ±0.02 per session.
+  - The Pomodoro arm is unchanged. Consent is now v3.
+  - Not built: the idle-based break reset (needs the laptop extension) and the athlete switch for HRV.
+
+- [2026-11-30] **Break decision formula (POC v0), after Raghavan's 10-point feedback.** It replaces the Nov 23 productivity-metrics page.
+  - The formula now decides **Continue studying / Consider a break** in real time: `B = 0.60·D + 0.15·S + 0.15·F + 0.10·H`, each normalized 0–1. The inputs are duration since the last break (/90 min), 3-night sleep debt (/120 min), an optional 1–5 fatigue tap, and an optional overnight HRV drop vs your usual. A missing input counts as 0.
+  - The break triggers at `B ≥ T`. T starts at 0.40, which means a break at 60 min with no other data. It moves ±0.02 per session within [0.25, 0.60], from "Not now" taps and breaks the student takes on their own.
+  - Idle time only marks a break (≥ 5 min away); it is not a fatigue term. Phone and out-of-view tracking are dropped.
+  - Each metric cites 1–2 papers checked in PubMed, with what they don't support. The feedback loop is kept separate from B.
+  - Not committed; the team still has to review it. See [[12-research/break-decision-formula]].
 
 - [2026-11-19] **Pushed to GitHub.** All 19 local commits (Nov 6 to Nov 19) are on `heramb-setup+context` in the team repo, and GitHub matches this computer. `main` is untouched.
   - Before the push, a scan found no keys, passwords, personal emails or credential files in them.
