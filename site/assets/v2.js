@@ -1465,7 +1465,7 @@
     const row = (title, sub, s, right, v) => `<button type="button" class="srow" data-s="${s}"${v != null ? ` data-v="${esc(v)}"` : ""}><span><b>${title}</b><small>${sub}</small></span><em>${right || "›"}</em></button>`;
     const sw = (title, sub, k, on) => `<button type="button" class="srow" role="switch" aria-checked="${on}" data-s="pref" data-v="${k}"><span><b>${title}</b><small>${sub}</small></span><i class="tg"></i></button>`;
     const tm = (store.get("ht2-last", {}).timer) || "halftime";
-    const appRows = !MAC ? "" : apps == null ? `<p class="fine">Asking the Mac app…</p>` : apps.length ? apps.map((a) => `<button type="button" class="srow" role="switch" aria-checked="${a.picked}" data-s="app-pick" data-v="${esc(a.id)}"><span><b>${esc(a.name)}</b><small>${a.todayMin ? `${a.todayMin} min today during sessions` : "Not used during a session today"}</small></span><i class="tg"></i></button>`).join("") : `<p class="fine">None of the common ones are installed. Add one below.</p>`;
+    const appRows = !MAC ? "" : apps == null ? `<p class="fine">Asking the Mac app… If nothing shows, your Halftime for Mac is older than this feature: install the latest from the team's download link.</p>` : apps.length ? apps.map((a) => `<button type="button" class="srow" role="switch" aria-checked="${a.picked}" data-s="app-pick" data-v="${esc(a.id)}"><span><b>${esc(a.name)}</b><small>${a.todayMin ? `${a.todayMin} min today during sessions` : "Not used during a session today"}</small></span><i class="tg"></i></button>`).join("") : `<p class="fine">None of the common ones are installed. Add one below.</p>`;
     return `<header class="sub"><button type="button" class="back" data-s="settings-back">‹ Back</button><span></span></header>
       <h1 class="title">Settings</h1>
       <p class="sh-l" id="set-account">Account</p>
@@ -1496,7 +1496,7 @@
   }
   // first run on the Mac (C7): which apps pull you away? Skippable, all unticked.
   function drawApps() {
-    const list = apps == null ? `<p class="fine">Looking at this Mac's apps…</p>` : `<div class="rows">${apps.map((a) => `<button type="button" class="srow" role="checkbox" aria-checked="${a.picked}" data-s="app-pick" data-v="${esc(a.id)}"><span><b>${esc(a.name)}</b></span><i class="ck" aria-hidden="true">${a.picked ? "✓" : ""}</i></button>`).join("")}<button type="button" class="srow" data-s="app-add"><span><b>Add another app</b><small>Pick any app in Applications</small></span><em>›</em></button></div>`;
+    const list = apps == null ? `<p class="fine">Looking at this Mac's apps… If nothing shows, your Halftime for Mac is older than this feature: skip for now and install the latest.</p>` : `<div class="rows">${apps.map((a) => `<button type="button" class="srow" role="checkbox" aria-checked="${a.picked}" data-s="app-pick" data-v="${esc(a.id)}"><span><b>${esc(a.name)}</b></span><i class="ck" aria-hidden="true">${a.picked ? "✓" : ""}</i></button>`).join("")}<button type="button" class="srow" data-s="app-add"><span><b>Add another app</b><small>Pick any app in Applications</small></span><em>›</em></button></div>`;
     return `<header class="sub"><button type="button" class="back" data-s="apps-skip">‹ Skip</button><span>Optional</span></header>
       <h1 class="title">Which apps pull you away?</h1>
       <p class="lead">Minutes with these in front won't count as study. Apps, not websites. Their names and your minutes in each stay on this Mac; only a session's total is sent.</p>
