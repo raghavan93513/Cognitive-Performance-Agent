@@ -366,7 +366,7 @@ final class SelfTest {
         if !fadeOK && pageState == "hidden" {
             fadeOK = (await js("(() => { const c = document.querySelector('.scard'); c.getAnimations().forEach((a) => a.finish()); return getComputedStyle(c).opacity === '1'; })()") as? Bool) == true
         }
-        check("the break card is fully shown after its fade-in", fadeOK, "page is \(pageState)")
+        check("the break card is fully shown after its fade-in", fadeOK, fadeOK ? "page is \(pageState)" : String(describing: await js("JSON.stringify([...document.querySelectorAll('.scard')].map((e) => ({ cls: e.className, op: getComputedStyle(e).opacity, anim: e.getAnimations().map((a) => a.animationName + ':' + a.playState) }))) + ' hidden=' + document.hidden") ?? ""))
         await snapshot("10-break-manual")
         _ = await tap("break-end")
         check("End break (page)", await until(4) { self.state == "live" })
@@ -387,10 +387,7 @@ final class SelfTest {
             check("Looks wrong: three choices", await waitFor("document.querySelectorAll('[data-s=\"wrong\"]').length === 3", 2))
             _ = await tap("wrong-back")
             check("Looks wrong ‹ Back", await waitFor("document.querySelector('[data-s=\"take\"]')", 2))
-            check("Talk to someone opens", both(await tap("talk"), (await sheetOn())))
-            check("it names who to talk to", await waitFor("/988|counsel|Counsel/.test(document.getElementById('sheet').textContent)", 2))
-            _ = await tap("sheet-close")
-            check("Cancel closes the sheet", !(await sheetOn()))
+            check("no Talk to someone on the card (removed 2026-12-01)", await waitFor("!document.querySelector('[data-s=\"talk\"]')", 2))
             check("Not now (menu bar)", both(menuItem("Not Now"), (await toast("OK. Halftime will ask again"))))
             check("the card goes until then", await until(3) { self.state == "live" })
             check("it asks again about 15 minutes later", await until(30) { self.state == "card" }, state)
@@ -428,7 +425,8 @@ final class SelfTest {
         _ = await tap("fin", "yes")
         _ = await tap("done")
         check("back on Today after the second session", await viewIs("today") && state == "none")
-        check("Today: two sessions kept", await waitFor("/2 sessions/.test(document.querySelector('main').textContent)", 2))
+        let twoKept = await waitFor("/2 sessions/.test(document.querySelector('main').textContent)", 2)
+        check("Today: two sessions kept", twoKept, twoKept ? "" : String(describing: await js("document.querySelector('main').innerText.replace(/\\n+/g, ' | ').slice(0, 600)") ?? ""))
         check("20-20-20: a quiet eye-rest note came during the session", app.notificationLog.contains { $0.title == "Eye rest" }, app.notificationLog.map { $0.title })
 
         // no page errors anywhere, then sign out and the first-run page

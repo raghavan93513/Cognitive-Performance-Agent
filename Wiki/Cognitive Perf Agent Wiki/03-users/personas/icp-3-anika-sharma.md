@@ -9,7 +9,7 @@ lifecycle: draft
 lifecycle_changed: 2026-11-04
 tier: supporting
 created: 2026-11-04T22:40:00Z
-updated: 2026-12-01T05:30:00Z
+updated: 2026-12-01T22:30:00Z
 ---
 
 # ICP_3 — Anika Sharma (she/her)
@@ -43,8 +43,23 @@ The score line from each `/icp` session, newest last. Scale 1–10: Clarity · T
 | 2026-11-05 | [[25-journal/2026-11-05-icp-hero]] Landing hero only (laptop + iPhone) | MEH | 8 · 5 · n/a · 4 · 4 · 7 · n/a | 5 | 0.05 · 0.20 · 0.40 | Hero line on what the laptop app records, OS, where it goes, whether AI sees it |
 | 2026-11-15 | [[25-journal/2026-11-15-icp-three-problems]] Three-problem reframe: free wearable view + device-use tracking + sleep-to-device link (concept, no screens) | MEH | 7 · 4 · 6 · 4 · 3 · n/a · 3 | 4 (−1) | 0.15 · 0.10 · 0.30 | 'What's recorded and where it goes' screen before any connect or install: fields, storage, retention, AI yes/no, one-button delete |
 | 2026-12-01 | [[25-journal/2026-12-01-icp-home-layouts]] Mac app home: five layouts (Now, A–D), tired + rested (laptop stills) | I'D QUIT (Linux) | 8 · 5 · 5 · 4 · 5 · 7 · 2 | 4 (=) | 0.05 · 0.15 · 0.50 | Show how 'about 25 min' was worked out (rule or my data, with n) and how often it's been right |
+| 2026-12-01 | Mac app, 7-day live week (Fitbit, synthetic nights): [report](https://claude.ai/artifact/1XiD4H9J9ux8chEL53XKCx) | MEH (Mac) · I'D QUIT (Linux) | 8 · 6 · 6 · 5 · 7 · 7 · 5 | 5 (+1) | 0.40 · 0.20 · 0.55 | Every number agrees across card, Today and Week (own break resets 'since last break'; one sleep-debt figure; one planned end) |
 
 ## Open asks
+
+- **New 2026-12-01 (Mac week):** One source of truth for every number: own break resets 'since your last break', one sleep-debt figure on Today and the card, one planned end, Week averages reproducible from its rows
+- **New 2026-12-01 (Mac week):** After 11 pm or at tiredness 5, the card says stop for tonight and Stop for tonight is the primary button
+- **New 2026-12-01 (Mac week):** A Week row putting sessions after 11 pm next to that night's Fitbit sleep, with n
+- **New 2026-12-01 (Mac week):** A hit rate under 'How sure'; say what 'adjusted to you by your last sessions' means, with n
+- **New 2026-12-01 (Mac week):** Cut the 'Keep going.' notification; stop promising 'suggests a break once' while re-asking every 15 min
+- **New 2026-12-01 (Mac week):** A missing (not yet synced) night isn't a rested night: say the Fitbit hasn't synced and keep the earlier nights
+
+Marked at the Mac 7-day week (2026-12-01). ✅ fixed · ◐ partly fixed · ⬜ not fixed · ❔ can't tell · 🆕 new.
+
+- ✅ fixed: one line on what the Mac counts and whether AI sees HRV ('never apps, sites or keys. No AI reads any of it'); 'Done for tonight' next to Start studying (Today only; not on the 1 am card); AI mentioned; Delete/Disconnect say what happens; usual vs still learning; app switching not counted; 'Walk, water, window' cut; who sees pilot data
+- ◐ partly fixed: under the number (rule vs my data yes; no n, no hit rate); Where it goes (mostly: retention 'isn't set yet', server location unnamed); real escalation links (988 yes, campus contact a placeholder); confidence tied to counts (Week yes, card no); 'nothing is shared' ('Off: nothing leaves this Mac' vs the server passing tracker readings through)
+- ⬜ not fixed: Linux (Mac only); behaviour → that night's sleep link; 'early read' break vs no-break comparison
+- ❔ can't tell: Google scope strings; whether the escalation flag is logged
 
 - **New 2026-12-01:** Linux (2026-12-01, worse: Mac only)
 - **New 2026-12-01:** Under the number: rule vs my data, n, and 'about' (2026-12-01)

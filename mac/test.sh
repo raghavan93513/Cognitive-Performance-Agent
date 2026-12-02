@@ -7,6 +7,16 @@ set -euo pipefail
 HERE="$(cd "$(dirname "$0")" && pwd)"; cd "$HERE"
 REPO="$(cd .. && pwd)"
 PORT="${PORT:-3019}"; BASE="http://127.0.0.1:$PORT"
+# one run at a time: two runs share dist/Halftime.app and .build/selftest, and would break each other's app mid-run
+LOCK="$HERE/.build/selftest.lock"; mkdir -p "$HERE/.build"
+for _ in $(seq 1 900); do
+  if mkdir "$LOCK" 2>/dev/null; then echo $$ > "$LOCK/pid"; break; fi
+  OTHER="$(cat "$LOCK/pid" 2>/dev/null || true)"
+  if [ -n "$OTHER" ] && ! kill -0 "$OTHER" 2>/dev/null; then rm -rf "$LOCK"; continue; fi # a run that died
+  [ "${_}" = 1 ] && echo "test: another run is going; waiting for it…" >&2
+  sleep 1
+done
+[ -d "$LOCK" ] && [ "$(cat "$LOCK/pid" 2>/dev/null)" = "$$" ] || { echo "test: still waiting after 15 minutes" >&2; exit 1; }
 OUT="$HERE/.build/selftest"; rm -rf "$OUT"; mkdir -p "$OUT"
 
 # test-only values: nothing real, and the local server never writes to the team's database (serve.mjs)
@@ -15,7 +25,7 @@ unset SUPABASE_URL SUPABASE_KEY ALLOWED_EMAILS OPENAI_API_KEY
 export HALFTIME_NO_DOTENV=1 # no AI calls from tests (tools/site/serve.mjs)
 node "$REPO/tools/site/serve.mjs" "$PORT" > "$OUT/server.log" 2>&1 &
 SERVER=$!
-trap 'kill $SERVER 2>/dev/null || true' EXIT
+trap 'kill $SERVER 2>/dev/null || true; rm -rf "$LOCK"' EXIT
 for _ in $(seq 1 40); do curl -sf -o /dev/null "$BASE/v2" && break; sleep 0.25; done
 curl -sf -o /dev/null "$BASE/v2" || { echo "test: the local site didn't start (see $OUT/server.log)" >&2; exit 1; }
 

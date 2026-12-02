@@ -9,7 +9,7 @@ lifecycle: draft
 lifecycle_changed: 2026-11-05
 tier: core
 created: 2026-11-05T21:00:00Z
-updated: 2026-11-13T14:00:00Z
+updated: 2026-12-01T22:00:00Z
 ---
 
 # Landing page (Halftime)
@@ -35,7 +35,7 @@ updated: 2026-11-13T14:00:00Z
 4. **Clear about what it reads.** A sample laptop with a "What you see / What Halftime sees" switch, beside the "What it reads" and "What it never reads" lists.
 5. **Honesty cards.**
    - A learning bar that fills to 14 of 14 nights (7 until 2026-11-13).
-   - A day strip where the "Talk to someone?" offer skips the late-night study block and lands at 8 am.
+   - A day strip: "Some nights, the answer is to stop." The "Stop for tonight?" pill lands at 11 pm (2026-12-01: Talk to someone was removed from the app, so the card now shows the feature that replaced it).
 6. **Sign-up isn't open yet.** The four "joining means" lines tick in as you scroll. "How long it runs" and "Who can join" show as dashes.
 
 ## Team decisions (who decided)

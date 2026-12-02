@@ -6,6 +6,7 @@ import UniformTypeIdentifiers
 /// running clock from studyMin + at, so the page doesn't have to speak every second.
 struct Session {
     var state = "none"          // none · live · card · break · away
+    var id = ""                 // the session's id (laptop minutes, behind LaptopMinutes)
     var signedIn = false
     var at = Date()
     var speed: Double = 1
@@ -20,6 +21,7 @@ struct Session {
     var cueTitle = ""
     var cueBody = ""
     var cardTitle = ""
+    var cardBody = ""
     var cardBreakMin = 0
     var breakEndAt: Date?
     var todayMin = 0
@@ -29,6 +31,7 @@ struct Session {
         func num(_ k: String) -> Double? { (b[k] as? NSNumber)?.doubleValue }
         func date(_ k: String) -> Date? { num(k).flatMap { $0 > 0 ? Date(timeIntervalSince1970: $0 / 1000) : nil } }
         state = b["state"] as? String ?? "none"
+        id = String((b["id"] as? String ?? "").prefix(64))
         signedIn = b["signedIn"] as? Bool ?? false
         at = date("at") ?? Date()
         speed = max(1, num("speed") ?? 1)
@@ -39,7 +42,7 @@ struct Session {
         B = num("B"); T = num("T")
         cueAt = date("cueAt")
         if let c = b["cue"] as? [String: Any] { cueId = c["id"] as? String ?? ""; cueTitle = c["title"] as? String ?? ""; cueBody = c["body"] as? String ?? "" }
-        if let c = b["card"] as? [String: Any] { cardTitle = c["title"] as? String ?? ""; cardBreakMin = Int((c["breakMin"] as? NSNumber)?.doubleValue ?? 0) }
+        if let c = b["card"] as? [String: Any] { cardTitle = c["title"] as? String ?? ""; cardBody = String((c["body"] as? String ?? "").prefix(300)); cardBreakMin = Int((c["breakMin"] as? NSNumber)?.doubleValue ?? 0) }
         breakEndAt = date("breakEndAt")
         todayMin = Int(num("todayMin") ?? 0)
     }
@@ -65,6 +68,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenu
     /// The page's opt-in settings (Settings → Reminders & AI): "front" brings the window forward for a break, "eye" is
     /// the 20-20-20 reminder (the page asks for each one). Off until the person turns them on.
     private(set) var prefs: [String: Bool] = [:]
+    let laptop = LaptopMeter() // off unless `defaults write study.halftime.mac LaptopMinutes -bool YES` (Laptop.swift)
     private var clockTimer: Timer?
     private var cueTimer: Timer?
     private var breakTimer: Timer?
@@ -89,10 +93,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenu
         distraction = DistractionWatcher(source: testing ? FakeFrontmost() : SystemFrontmost(), defaults: testing ? (UserDefaults(suiteName: "HalftimeSelfTest") ?? .standard) : .standard)
         distraction.onStart = { [weak self] from in self?.main.run("distractStart", ["from": from.timeIntervalSince1970 * 1000]) }
         distraction.onEnd = { [weak self] to in self?.main.run("distractEnd", ["to": to.timeIntervalSince1970 * 1000]) }
+        laptop.report = { [weak self] cmd, arg in self?.main.run(cmd, arg) }
+        if !testing { laptop.setUp() }
         NSApp.mainMenu = buildMainMenu()
         buildStatusItem()
         UNUserNotificationCenter.current().delegate = self
         registerCategories()
+        if !testing { reportPermission(asked: false) } // /v2 says plainly when notifications are off (2026-12-01)
 
         if let i = CommandLine.arguments.firstIndex(of: "--selftest") {
             let out = CommandLine.arguments.indices.contains(i + 1) ? CommandLine.arguments[i + 1] : NSTemporaryDirectory()
@@ -165,6 +172,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenu
         case "notification-settings":
             let id = Bundle.main.bundleIdentifier ?? "study.halftime.mac"
             if let url = URL(string: "x-apple.systempreferences:com.apple.Notifications-Settings.extension?id=\(id)") { NSWorkspace.shared.open(url) }
+        case "laptop": // /v2 discarded the session: its laptop minutes are forgotten
+            if body["op"] as? String == "discard", body["id"] as? String == laptop.sessionId { laptop.finish(false) }
+            else if body["op"] as? String == "status" { laptop.status() }
         default:
             break
         }
@@ -180,11 +190,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenu
         distraction.speed = s.speed
         distraction.active = s.state == "live" || s.state == "card" // not on a break, and not while away
         if !s.running || s.state == "break" { if away.awaySince != nil { away.reset() } }
+        // laptop minutes (off unless turned on): counted from the session's start to its end, never outside one
+        if s.running && !s.id.isEmpty && s.state != "stale" { laptop.start(id: s.id, speed: s.speed); laptop.setState(s.state) }
+        else if before.running && !s.running { laptop.finish(true) }
         // notifications: asked once, when the first session starts (the moment it's obviously useful)
         if s.running && !before.running && !askedNotifications && !rehearsal {
             askedNotifications = true
             UserDefaults.standard.set(true, forKey: "AskedNotifications")
-            UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound]) { _, _ in }
+            UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound]) { [weak self] _, _ in self?.reportPermission(asked: true) }
         }
         // the card came up while you weren't looking at Halftime: tell you, once per suggestion
         if s.state == "card" && before.state != "card" {
@@ -197,7 +210,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenu
                 main.run("notified", ["kind": "cue", "sent": false, "why": "front"])
             } else if notifiedCue != id && !main.isSeen && away.awaySince == nil {
                 notifiedCue = id
-                notify(id: id, title: s.cardTitle.isEmpty ? "Consider a break?" : s.cardTitle, body: before.cueBody.isEmpty ? "Open Halftime to see why." : before.cueBody, category: "cue")
+                // the card's own words, worked out when it came up: a re-ask or a card after your own break never
+                // repeats old minutes (Anika's week, 2026-12-01). The words sent ahead are the fallback.
+                let body = !s.cardBody.isEmpty ? s.cardBody : !before.cueBody.isEmpty ? before.cueBody : "Open Halftime to see why."
+                notify(id: id, title: s.cardTitle.isEmpty ? "Consider a break?" : s.cardTitle, body: body, category: "cue")
             } else if notifiedCue != id && !rehearsal {
                 // no banner for this one: say why, so the team can tell "not sent" from "not seen" (2026-12-01)
                 notifiedCue = id
@@ -269,18 +285,33 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenu
         center.add(UNNotificationRequest(identifier: id, content: c, trigger: nil)) { error in
             // tell /v2 it went out, with the Mac's notification setting (a banner can't show when it's off)
             center.getNotificationSettings { st in
-                let perm: String
-                switch st.authorizationStatus {
-                case .authorized: perm = "on"
-                case .provisional: perm = "quiet"
-                case .denied: perm = "off"
-                case .notDetermined: perm = "not_asked"
-                default: perm = "other"
-                }
+                let perm = Self.permWord(st.authorizationStatus)
                 DispatchQueue.main.async { self.main.run("notified", ["kind": kind, "sent": error == nil, "why": error == nil ? "" : "error", "perm": perm]) }
             }
         }
     }
+
+    static func permWord(_ s: UNAuthorizationStatus) -> String {
+        switch s {
+        case .authorized: return "on"
+        case .provisional: return "quiet"
+        case .denied: return "off"
+        case .notDetermined: return "not_asked"
+        default: return "other"
+        }
+    }
+
+    /// The Mac's notification setting for Halftime, to /v2: at launch, when the app comes to the front (back from
+    /// System Settings), and right after the one-time question (`asked`, so /v2 can record the answer).
+    func reportPermission(asked: Bool) {
+        if rehearsal { return }
+        UNUserNotificationCenter.current().getNotificationSettings { [weak self] st in
+            let perm = Self.permWord(st.authorizationStatus)
+            DispatchQueue.main.async { self?.main.run("notifPerm", ["perm": perm, "asked": asked]) }
+        }
+    }
+
+    func applicationDidBecomeActive(_ notification: Notification) { if main != nil { reportPermission(asked: false) } }
 
     func userNotificationCenter(_ center: UNUserNotificationCenter, didReceive response: UNNotificationResponse, withCompletionHandler done: @escaping () -> Void) {
         let a = response.actionIdentifier
@@ -544,6 +575,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenu
             info("\(Self.clock(s.studyNow())) · \(s.breaks == 0 ? "no break yet" : s.breaks == 1 ? "1 break" : "\(s.breaks) breaks")", big: true)
             if let score { info(score, dim: true) }
             if let at = s.cueAt { info("A break suggestion at about \(Self.time(at))", dim: true) }
+            // laptop minutes on (team test): the apps by name, here only. Only you see this (never sent, never saved)
+            if let a = laptop.appLine() { menu.addItem(.separator()); info("This session on this Mac: \(a.text)", dim: true); info("Only you see this.", dim: true) }
             menu.addItem(.separator())
             let take = NSMenuItem(title: "Take a Break", action: nil, keyEquivalent: "")
             let sub = NSMenu(title: "Take a Break")
@@ -556,6 +589,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenu
             info("Away from the Mac for 5 min counts as a break", dim: true)
         default:
             if s.todayMin > 0 { menu.addItem(header("Today")); info("\(s.todayMin) min studied", dim: true); menu.addItem(.separator()) }
+            if let a = laptop.appLine(), !a.now { info("Last session on this Mac: \(a.text)", dim: true); info("Only you see this.", dim: true); menu.addItem(.separator()) }
             if s.signedIn { act("Start Studying…", #selector(startStudying), "n") }
         }
         menu.addItem(.separator())

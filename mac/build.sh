@@ -29,6 +29,12 @@ APP="$HERE/dist/$NAME.app"
 rm -rf "$APP"; mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
 cp "$BIN" "$APP/Contents/MacOS/$EXE"
 cp "$HERE/.build/AppIcon.icns" "$APP/Contents/Resources/AppIcon.icns"
+# Halftime for Chrome's relay (chrome/PROTOCOL.md), used only when LaptopMinutes is on (team test): built if it's out of date
+CHROME="$HERE/../chrome"
+if [ -f "$CHROME/build.sh" ]; then
+  if [ ! -f "$CHROME/build/halftime-chrome-host" ] || [ "$CHROME/host/main.swift" -nt "$CHROME/build/halftime-chrome-host" ]; then zsh "$CHROME/build.sh" >/dev/null; fi
+  cp "$CHROME/build/halftime-chrome-host" "$APP/Contents/MacOS/halftime-chrome-host"
+fi
 cat > "$APP/Contents/Info.plist" <<PLIST
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">

@@ -52,11 +52,17 @@
     for (const n of nights) {
       const day = byDay.get(n.date); if (!day) continue;
       const u = usual(nights, n.date); if (u.mid == null) continue;
+      // a day's totals as studied (never capped: 119 of 90 is 119 of 90), and how much of the plan got done: a session
+      // marked finished in its check-in counts as all of its plan, otherwise its minutes up to the plan (Anika, 2026-12-01)
+      const planned = day.reduce((a, s) => a + s.planned, 0), credit = day.reduce((a, s) => a + (s.finished === "yes" ? s.planned : Math.min(s.minutes, s.planned)), 0);
       pairs.push({ date: n.date, sleepMin: n.sleepMin, usualMin: u.mid, short: n.sleepMin <= u.mid - SHORT_BY,
-        kept: mean(day.map((s) => Math.min(s.minutes, s.planned))), planned: mean(day.map((s) => s.planned)), sessions: day.length });
+        kept: day.reduce((a, s) => a + s.minutes, 0), planned, done: planned ? Math.round((credit / planned) * 100) : 0,
+        finished: day.filter((s) => s.finished === "yes").length, sessions: day.length });
     }
     const shortP = pairs.filter((p) => p.short), usualP = pairs.filter((p) => !p.short);
-    const side = (list) => ({ n: list.length, kept: list.length ? Math.round(mean(list.map((p) => p.kept))) : null, planned: list.length ? Math.round(mean(list.map((p) => p.planned))) : null });
+    // each side is the plain average of its days' "% of plan done", so it can be checked against the rows
+    const side = (list) => ({ n: list.length, done: list.length ? Math.round(mean(list.map((p) => p.done))) : null,
+      kept: list.length ? Math.round(mean(list.map((p) => p.kept))) : null, planned: list.length ? Math.round(mean(list.map((p) => p.planned))) : null });
     const out = { v: VERSION, nightsN: nights.length, needNights: NEED_NIGHTS, daysN: pairs.length, needDays: NEED_DAYS, sessionsN: real.length,
       pairs, shorter: side(shortP), usualSide: side(usualP), today: dayOf(now) };
     // 2026-12-01 (Heramb, after the first tester day): show the first comparison as soon as there is one study day on
@@ -74,7 +80,7 @@
       out.early = pairs.length < NEED_DAYS || shortP.length < MIN_SIDE || usualP.length < MIN_SIDE;
       const s = out.shorter, u = out.usualSide;
       // plain words (2026-12-01, after five testers asked "kept what?"): minutes studied of the minutes planned, on average
-      out.sentence = `After shorter nights you studied about ${s.kept} of the ${s.planned} min you planned; after usual nights, about ${u.kept} of ${u.planned}. ` +
+      out.sentence = `After shorter nights you got through about ${s.done}% of what you planned; after usual nights, about ${u.done}%. A session you marked finished counts as all of its plan. ` +
         (out.early ? `Only ${pl(pairs.length, "day")} so far (${shortP.length} after a shorter night, ${usualP.length} after a usual one), so this could easily be chance.` : `Only ${pairs.length} nights so far, so this could be chance.`);
     } else if (pairs.length >= NEED_DAYS) {
       out.state = "one_side";
@@ -93,7 +99,7 @@
       return out;
     }
     const s = out.shorter, u = out.usualSide;
-    out.diff = (u.kept / u.planned - s.kept / s.planned);
+    out.diff = (u.done - s.done) / 100;
     return out;
   }
 

@@ -463,15 +463,15 @@ footer{padding-block:28px 40px;font:400 .875rem/1.5 var(--ui);color:var(--muted)
       <div class="hsty" id="tr-hsty" data-attn="landing-honesty"><div class="hpin">
         <div class="honest">
           <div class="hcard"><h3>When it doesn't know, it says so.</h3><p>For the first week or two it's still learning what's normal for you, and it says so instead of guessing.</p><div class="learn" id="tr-learn" aria-hidden="true"><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i></i><i></i><i></i><i></i><i></i><i></i></div><span class="mono" id="tr-lt">Still learning your usual · 8 of 14 nights</span></div>
-          <div class="hcard"><h3>Some things need a person.</h3><p>If several of your recent nights were short, it offers someone to talk to, the next morning, never as a pop-up mid-study. It never contacts anyone for you.</p>
+          <div class="hcard"><h3>Some nights, the answer is to stop.</h3><p>Late at night, or when you say you're very tired, it suggests stopping for tonight before another break. It never decides for you.</p>
             <div class="day" aria-hidden="true"><svg viewBox="0 0 300 86">
               <line x1="8" y1="50" x2="292" y2="50" stroke="#2C2C2E" stroke-width="4" stroke-linecap="round"/>
               <rect id="tr-blk" x="8" y="39" width="110" height="22" rx="11" fill="#46453F"/>
               <text id="tr-blkt" x="63" y="55" font-size="14" fill="rgba(255,255,255,.85)" text-anchor="middle">studying</text>
               <text x="8" y="82" font-size="15" fill="rgba(255,255,255,.6)">10 pm</text>
-              <text x="225" y="82" font-size="15" fill="rgba(255,255,255,.6)" text-anchor="middle">8 am</text>
+              <text x="225" y="82" font-size="15" fill="rgba(255,255,255,.6)" text-anchor="middle">11 pm</text>
               <line x1="225" y1="39" x2="225" y2="61" stroke="rgba(255,255,255,.45)" stroke-width="1.5"/>
-              <g id="tr-offer" transform="translate(225 0)"><rect id="tr-ofr" x="-75" y="3" width="150" height="29" rx="14.5" fill="rgba(142,214,188,.14)" stroke="#8ED6BC" stroke-width="1.5"/><text id="tr-oft" x="0" y="22.5" font-size="15" fill="#8ED6BC" text-anchor="middle">Talk to someone?</text></g>
+              <g id="tr-offer" transform="translate(225 0)"><rect id="tr-ofr" x="-75" y="3" width="150" height="29" rx="14.5" fill="rgba(142,214,188,.14)" stroke="#8ED6BC" stroke-width="1.5"/><text id="tr-oft" x="0" y="22.5" font-size="15" fill="#8ED6BC" text-anchor="middle">Stop for tonight?</text></g>
             </svg></div>
             <p class="med">Halftime is a wellness tool, not medical advice.</p></div>
         </div>
@@ -765,7 +765,7 @@ function seek2(p) {
   A($("tr-offer"), "transform", `translate(${Math.min(80 + 145 * m, 296 - halfW).toFixed(1)} 0)`); // never past the strip's end
   A($("tr-ofr"), "stroke-dasharray", land ? "none" : "3 3");
   A($("tr-ofr"), "fill", land ? "rgba(142,214,188,.14)" : "none");
-  T($("tr-oft"), land ? "Talk to someone?" : p < .45 ? "not mid-study" : "next morning");
+  T($("tr-oft"), land ? "Stop for tonight?" : p < .45 ? "still studying" : "getting late");
 }
 function seek3(p) { checks.forEach((li, i) => li.classList.toggle("ok", p > (i + 1) / (checks.length + 1))); }
 const hsty = $("tr-hsty"), ask = $("tr-ask2");
@@ -811,7 +811,7 @@ function adaptDay(force) {
   const ot = $("tr-oft"), or = $("tr-ofr"), ofs = +ot.getAttribute("font-size");
   // the pill fits the longest of its three labels (it was measured on whichever label showed, so Safari's wider mono overflowed)
   const shown = ot.textContent; let tw = 0;
-  for (const l of ["Talk to someone?", "next morning", "not mid-study"]) { ot.textContent = l; tw = Math.max(tw, ot.getBBox().width); }
+  for (const l of ["Stop for tonight?", "getting late", "still studying"]) { ot.textContent = l; tw = Math.max(tw, ot.getBBox().width); }
   ot.textContent = shown;
   const ow = Math.max(150, tw + 28), oh = Math.max(29, ofs * 1.75);
   halfW = ow / 2;

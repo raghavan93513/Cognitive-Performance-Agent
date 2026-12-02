@@ -5,7 +5,8 @@
  *   D  study minutes since the session started or the last break, / 90, capped at 1
  *   S  sleep debt: usual − mean of the last 3 nights, / 120 min, clipped to 0–1
  *   F  "How tired is your mind right now?" 1–5 → (r − 1) / 4            optional
- *   H  last night's ln(RMSSD) below your own 28-night usual: −z / 2, clipped   optional, a band synced here
+ *   H  last night's ln(RMSSD) below your own 28-night usual: (−z − 1) / 2, clipped   optional, a band synced here
+ *      (2026-12-01: within 1 SD of your usual is your usual: a 1 ms dip is noise, not a reason. Anika's week)
  *   B ≥ T → "Consider a break". T starts at 0.40 and moves ±0.02 per session within [0.25, 0.60].
  * A missing input counts as 0, so less data never brings a break earlier; with nothing at all it is a 60-minute timer.
  * S, F and H don't change while the timer runs, so the minute B reaches T can be worked out in advance (fireMin):
@@ -53,7 +54,7 @@
     const mu = mean(prior), sd = Math.sqrt(prior.reduce((a, x) => a + (x - mu) ** 2, 0) / (prior.length - 1));
     if (!(sd > 0)) return { H: null, why: "flat" };
     const z = (Math.log(night.hrv) - mu) / sd;
-    return { H: clip(-z / 2), z: r2(z), hrv: night.hrv, usualHrv: Math.round(Math.exp(mu)), src: night.src || "" };
+    return { H: clip((-z - 1) / 2), z: r2(z), hrv: night.hrv, usualHrv: Math.round(Math.exp(mu)), src: night.src || "" };
   }
 
   const fatigue = (rating) => (rating >= 1 && rating <= 5 ? { F: (rating - 1) / 4, rating } : { F: null, why: "not_rated" });
