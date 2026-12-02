@@ -4,7 +4,7 @@ import WebKit
 /// `Halftime --tour <dir> --signin <url>` (mac/tour.sh): a brand-new student, start to finish, in the real app on a local
 /// copy of the site at test speed with a fake idle source and synthetic data only. Every feature in order: first run,
 /// sign-in, consent, the tracker question, setup, a session (tiredness, stepping away, the suggestion and all its links,
-/// Not now, a break, the after-break taps), the check-in, a fixed-timer session, the survey, Week, Sources & privacy,
+/// Not now, a break, the after-break taps), the check-in, a fixed-timer session, the survey, Week, Settings,
 /// Delete my data (cancelled), a session left running overnight, Stop for tonight, offline. Each step: what the screen
 /// said, whether the control did what it should, a picture, and the menu bar.
 final class Tour {
@@ -92,6 +92,9 @@ final class Tour {
         let band = await waitFor("window.V2.view() === 'band'", 4)
         await step("tracker-question", ok: band, expect: "WHOOP, Fitbit or no tracker")
         _ = await tap("band", "none")
+        let appsStep = await waitFor("window.V2.view() === 'apps'", 4)
+        await step("distraction-apps", ok: appsStep, expect: "which apps pull you away, all unticked, skippable")
+        _ = await tap("apps-skip")
         let setup = await waitFor("window.V2.view() === 'setup'", 4)
         _ = await tap("len", "120")
         _ = await tap("sleep-dec"); _ = await tap("sleep-dec"); _ = await tap("sleep-dec"); _ = await tap("sleep-dec") // 7 h → 6 h
@@ -163,13 +166,13 @@ final class Tour {
         await step("no-survey-offer", ok: await waitFor("!document.querySelector('[data-s=\"sus-start\"]') && !!document.querySelector('[data-s=\"done\"]')", 4), expect: "Done only, no survey offer")
         _ = await tap("done")
 
-        // 8. Week, Sources & privacy, Delete my data (cancelled)
+        // 8. Week, Settings, Delete my data (cancelled)
         app.goWeek()
         await step("week", ok: await waitFor("window.V2.view() === 'week'", 3), expect: "seven nights beside seven days of study, the comparison, sessions")
         app.goToday(); _ = await tap("privacy")
-        await step("sources-and-privacy", ok: await waitFor("document.getElementById('sheet').classList.contains('on')", 2), expect: "what it reads, can't see, your choices")
-        _ = await js("document.getElementById('sheet').scrollTop = 99999; true")
-        await step("sources-and-privacy-bottom", expect: "sharing, notifications, tracker, sign out, delete")
+        await step("settings", ok: await waitFor("window.V2.view() === 'settings'", 2), expect: "account, where data lives (server vs this Mac), permissions")
+        _ = await js("window.scrollTo(0, 99999); true")
+        await step("settings-bottom", expect: "distraction apps, reminders and AI (all off), study, help")
         _ = await tap("delete")
         await step("delete-my-data", ok: await waitFor("window.V2.view() === 'delete'", 3), expect: "says what goes, asks first")
         _ = await tap("del-cancel")

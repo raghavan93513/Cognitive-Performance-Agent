@@ -10,6 +10,14 @@ import { readFile, stat } from 'node:fs/promises';
 import { join, normalize, extname, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 process.env.HALFTIME_LOCAL = '1'; // site/api/_db.js: no fallback to the live database from this machine
+// The AI session summary (/api/insight) reads OPENAI_API_KEY and OPENAI_MODEL from a git-ignored .env at the repo
+// root, if there is one. Only those two names are read; HALFTIME_NO_DOTENV=1 (mac/test.sh) keeps tests offline.
+if (process.env.HALFTIME_NO_DOTENV !== '1') {
+  try {
+    const env = await readFile(join(fileURLToPath(import.meta.url), '../../../.env'), 'utf8');
+    for (const line of env.split(/\r?\n/)) { const m = /^\s*(OPENAI_API_KEY|OPENAI_MODEL)\s*=\s*"?([^"\r\n]*)"?\s*$/.exec(line); if (m && !process.env[m[1]]) process.env[m[1]] = m[2]; }
+  } catch {}
+}
 const ROOT = normalize(join(fileURLToPath(import.meta.url), '../../../site'));
 const PORT = +(process.argv[2] || 3007);
 const cfg = JSON.parse(await readFile(join(ROOT, 'vercel.json'), 'utf8'));

@@ -228,6 +228,28 @@ body.has-stick main{padding-bottom:calc(env(safe-area-inset-bottom,0px) + 190px)
 .pn b,.pk b{font:500 .8125rem/1 var(--mono);white-space:nowrap}
 .pk small{font-size:.75rem;color:var(--muted)}
 .pn sup{font-size:.625rem;margin-left:1px;color:var(--ink2)}
+/* 2026-12-01: a thin line between Night and Studied, header to last row (each cell stretches to the row's height) */
+.phead>span:nth-child(3),.pair>.pk{align-self:stretch;display:flex;align-items:center;border-left:1px solid var(--line);padding-left:10px}
+.phead>span:nth-child(2){padding-left:2px}
+.pn.ned{width:100%;min-height:44px;text-align:left;color:inherit;border-radius:8px;cursor:pointer}
+.pn.ned:hover .bar{opacity:.85}
+.pn b small.edt{display:block;margin-top:3px;font:500 .625rem/1 var(--ui);letter-spacing:.02em;color:var(--muted)}
+.pn b.add{font:500 .75rem/1 var(--ui);color:var(--mint-ink)}
+/* settings, consent, insights (2026-12-01) */
+.where2{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-top:14px}
+.where2>.card,.where2>div{margin-top:0}
+.where2.small>div{background:var(--card);border-radius:16px;padding:12px 14px}
+.where2.small .clist{font-size:.8125rem;gap:6px;margin-top:6px}
+@media (max-width:520px){.where2{grid-template-columns:1fr}}
+.il{font:600 .8125rem/1.2 var(--ui);color:var(--muted);margin-top:12px;letter-spacing:.02em}
+.ilist{list-style:disc;padding-left:1.2em;display:grid;gap:6px;margin-top:6px;font:400 .9375rem/1.45 var(--ui);color:var(--ink2)}
+.insights .fine{margin-top:12px}
+.srow.static{cursor:default}
+.srow .ck{flex:none;width:26px;height:26px;border-radius:8px;border:1.5px solid var(--line);display:grid;place-items:center;font:600 .875rem/1 var(--ui);font-style:normal;color:var(--ink)}
+.srow[aria-checked="true"] .ck{background:var(--mint);border-color:var(--mint)}
+.card.flat{margin-top:10px}
+.card.flat .fl:first-child{margin-top:0}
+.row.lens{gap:6px;margin-top:12px}.row.lens .chip{min-height:36px;padding:0 12px;font-size:.875rem}
 .bar{position:relative;flex:1;min-width:24px;height:10px;border-radius:5px;background:var(--track)}
 .bar i{position:absolute;left:0;top:0;bottom:0;border-radius:5px;background:var(--ink)}
 .bar.day i{background:var(--mint-ink)}
@@ -320,6 +342,7 @@ try { var c = JSON.parse(localStorage.getItem("ht2-consent") || "null"); window.
 <script src="/assets/study.js"></script>
 <script src="/assets/link.js"></script>
 <script src="/assets/break.js"></script>
+<script src="/assets/insight.js"></script>
 <script src="/assets/v2.js"></script>
 </body>
 </html>

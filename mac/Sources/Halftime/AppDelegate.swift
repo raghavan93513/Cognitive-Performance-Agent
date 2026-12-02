@@ -1,5 +1,6 @@
 import AppKit
 import UserNotifications
+import UniformTypeIdentifiers
 
 /// What /v2 last said about the session ("session" message, site/assets/v2.js Mac.report). The menu bar works out the
 /// running clock from studyMin + at, so the page doesn't have to speak every second.
@@ -63,6 +64,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenu
     let statusMenu = NSMenu()
     private(set) var session = Session()
     private(set) var away: AwayWatcher!
+    private(set) var distraction: DistractionWatcher!
+    /// The page's opt-in settings (Settings → Reminders & AI): "front" brings the window forward for a break, "eye" is
+    /// the 20-20-20 reminder (the page asks for each one). Off until the person turns them on.
+    private(set) var prefs: [String: Bool] = [:]
     let laptop = LaptopMeter() // off unless `defaults write study.halftime.mac LaptopMinutes -bool YES` (Laptop.swift)
     private var clockTimer: Timer?
     private var cueTimer: Timer?
@@ -84,6 +89,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenu
         away = AwayWatcher(idle: testing ? FakeIdle() : SystemIdle())
         away.onStart = { [weak self] from, why in self?.main.run("awayStart", ["from": from.timeIntervalSince1970 * 1000, "why": why]) }
         away.onEnd = { [weak self] to in self?.main.run("awayEnd", ["to": to.timeIntervalSince1970 * 1000]) }
+        // distraction apps (C7): the self-test uses its own fake front app and its own defaults, so a real setup is untouched
+        distraction = DistractionWatcher(source: testing ? FakeFrontmost() : SystemFrontmost(), defaults: testing ? (UserDefaults(suiteName: "HalftimeSelfTest") ?? .standard) : .standard)
+        distraction.onStart = { [weak self] from in self?.main.run("distractStart", ["from": from.timeIntervalSince1970 * 1000]) }
+        distraction.onEnd = { [weak self] to in self?.main.run("distractEnd", ["to": to.timeIntervalSince1970 * 1000]) }
         laptop.report = { [weak self] cmd, arg in self?.main.run(cmd, arg) }
         if !testing { laptop.setUp() }
         NSApp.mainMenu = buildMainMenu()
@@ -142,6 +151,24 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenu
             let before = session
             session = Session(body)
             sessionChanged(from: before)
+        case "prefs":
+            prefs = ["front": body["front"] as? Bool ?? false, "eye": body["eye"] as? Bool ?? false]
+        case "eye":
+            // 20-20-20 (C8): a quiet note, never a break; only when the person turned it on and isn't away
+            if prefs["eye"] == true && session.state == "live" && away.awaySince == nil {
+                notify(id: "eye-\(Int(Date().timeIntervalSince1970))", title: body["title"] as? String ?? "Eye rest", body: body["body"] as? String ?? "", category: "", kind: "eye", sound: false)
+            }
+        case "apps-list":
+            sendApps()
+        case "apps-pick":
+            if let id = body["id"] as? String, !id.isEmpty {
+                var p = distraction.picked
+                if p[id] != nil { p[id] = nil } else { p[id] = distraction.checklist().first { $0.id == id }?.name ?? id }
+                distraction.picked = p
+            }
+            sendApps()
+        case "apps-add":
+            addApp()
         case "notification-settings":
             let id = Bundle.main.bundleIdentifier ?? "study.halftime.mac"
             if let url = URL(string: "x-apple.systempreferences:com.apple.Notifications-Settings.extension?id=\(id)") { NSWorkspace.shared.open(url) }
@@ -160,6 +187,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenu
         // away detection: only while studying (not on a break, not after the session)
         away.speed = s.speed
         away.active = s.state == "live" || s.state == "card" || s.state == "away"
+        distraction.speed = s.speed
+        distraction.active = s.state == "live" || s.state == "card" // not on a break, and not while away
         if !s.running || s.state == "break" { if away.awaySince != nil { away.reset() } }
         // laptop minutes (off unless turned on): counted from the session's start to its end, never outside one
         if s.running && !s.id.isEmpty && s.state != "stale" { laptop.start(id: s.id, speed: s.speed); laptop.setState(s.state) }
@@ -173,7 +202,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenu
         // the card came up while you weren't looking at Halftime: tell you, once per suggestion
         if s.state == "card" && before.state != "card" {
             let id = before.cueId.isEmpty ? "card-\(Int(Date().timeIntervalSince1970))" : before.cueId
-            if notifiedCue != id && !main.isSeen && away.awaySince == nil {
+            if notifiedCue != id && !main.isSeen && away.awaySince == nil && prefs["front"] == true && !rehearsal {
+                // "Bring Halftime to the front for a break" (C8, opt-in): the window comes forward without taking the
+                // keyboard from what you're typing, instead of the banner
+                notifiedCue = id
+                main.showQuietly()
+                main.run("notified", ["kind": "cue", "sent": false, "why": "front"])
+            } else if notifiedCue != id && !main.isSeen && away.awaySince == nil {
                 notifiedCue = id
                 // the card's own words, worked out when it came up: a re-ask or a card after your own break never
                 // repeats old minutes (Anika's week, 2026-12-01). The words sent ahead are the fallback.
@@ -206,6 +241,31 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenu
         timer = t
     }
 
+    // MARK: Distraction apps (C7): the checklist goes to /v2 (names stay on this Mac; the page never sends them on)
+
+    private func sendApps() {
+        let picked = distraction.picked, mins = distraction.todayMinutes()
+        let list: [[String: Any]] = distraction.checklist().map { ["id": $0.id, "name": $0.name, "picked": picked[$0.id] != nil, "todayMin": Int((mins[$0.id] ?? 0).rounded())] }
+        main.run("apps", ["apps": list])
+    }
+
+    private func addApp() {
+        let panel = NSOpenPanel()
+        panel.allowedContentTypes = [.application]
+        panel.directoryURL = URL(fileURLWithPath: "/Applications")
+        panel.allowsMultipleSelection = false
+        panel.prompt = "Add"
+        panel.message = "Pick an app that pulls you away. Halftime only checks whether it's in front during a session."
+        guard let window = main.window else { return }
+        panel.beginSheetModal(for: window) { [weak self] r in
+            guard let self, r == .OK, let url = panel.url, let id = Bundle(url: url)?.bundleIdentifier else { return }
+            var p = self.distraction.picked
+            p[id] = FileManager.default.displayName(atPath: url.path).replacingOccurrences(of: ".app", with: "")
+            self.distraction.picked = p
+            self.sendApps()
+        }
+    }
+
     // MARK: Notifications (UserNotifications), with Start break / Not now on the suggestion
 
     private func registerCategories() {
@@ -214,14 +274,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenu
         UNUserNotificationCenter.current().setNotificationCategories([UNNotificationCategory(identifier: "cue", actions: [take, keep], intentIdentifiers: [], options: [])])
     }
 
-    func notify(id: String, title: String, body: String, category: String) {
+    func notify(id: String, title: String, body: String, category: String, kind kindIn: String? = nil, sound: Bool = true) {
         if rehearsal { notificationLog.append((id, title, body)); return }
         let c = UNMutableNotificationContent()
         c.title = title
         c.body = body
-        c.sound = .default
+        if sound { c.sound = .default }
         c.categoryIdentifier = category
-        let center = UNUserNotificationCenter.current(), kind = category == "cue" ? "cue" : "break_over"
+        let center = UNUserNotificationCenter.current(), kind = kindIn ?? (category == "cue" ? "cue" : "break_over")
         center.add(UNNotificationRequest(identifier: id, content: c, trigger: nil)) { error in
             // tell /v2 it went out, with the Mac's notification setting (a banner can't show when it's off)
             center.getNotificationSettings { st in
@@ -287,7 +347,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenu
         let appMenu = NSMenu(title: "Halftime")
         appMenu.addItem(item("About Halftime", #selector(about)))
         appMenu.addItem(.separator())
-        appMenu.addItem(item("Sources & Privacy…", #selector(openSettings), ","))
+        appMenu.addItem(item("Settings…", #selector(openSettings), ","))
         appMenu.addItem(.separator())
         let services = NSMenuItem(title: "Services", action: nil, keyEquivalent: "")
         services.submenu = NSMenu(title: "Services")

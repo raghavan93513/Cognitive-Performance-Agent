@@ -17,3 +17,6 @@
 # ICP testing screenshots (screens/, sheets/) stay local, like .icp-tests/
 ICP testing/**/*.jpg
 ICP testing/**/*.png
+
+# Personal Apple Health export (local only, never committed)
+apple_health_export/

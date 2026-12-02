@@ -25,9 +25,13 @@ app by itself; only Mac-side changes need a new download.
 
 ## What it reads from the Mac
 
-Only two things, and only while a session is running:
-- how many seconds since the last keyboard, mouse or trackpad input (one number: never which key or which app);
-- when the screen locks or the Mac sleeps.
+Only these, and only while a session is running:
+- how many seconds since the last keyboard, mouse or trackpad input (one number: never which key);
+- when the screen locks or the Mac sleeps;
+- if you pick distraction apps (Settings, or the first-run step; all off by default): whether one of them is the app in
+  front (`NSWorkspace.frontmostApplication`, `Distraction.swift`). App names and per-app minutes stay on this Mac; /v2
+  sends only a session's total minutes. Apps, not websites.
+- Laptop minutes (`Laptop.swift`) is a separate team test, off unless turned on.
 
 It asks for no Accessibility, Input Monitoring or Screen Recording permission, only for notifications (at the first
 session).

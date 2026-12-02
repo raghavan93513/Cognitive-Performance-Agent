@@ -60,7 +60,7 @@ final class Scenario {
             const typed = []; for (let i = 9; i >= 0; i--) typed.push({ date: key(i), sleepMin: i === 0 ? 360 : 420 + Math.round(rnd() * 30) });
             const past = []; for (let i = 6; i >= 1; i--) { const d = new Date(); d.setDate(d.getDate() - i); d.setHours(15, 0, 0, 0); past.push({ id: "sampleC" + i, n: 0, arm: "halftime", startAt: d.getTime(), minutes: 50, planned: 60, plan: "", breaks: 1, awayN: 0, awayMin: 0, cue: null, cues: 1, taken: 1, finished: "yes", pull: null, qa: false }); }
             localStorage.removeItem("ht2-whoopcloud"); localStorage.setItem("ht2-band", JSON.stringify("none")); localStorage.setItem("ht2-nights", JSON.stringify(typed));
-            localStorage.setItem("ht2-log", JSON.stringify(past.reverse())); localStorage.setItem("ht2-n", JSON.stringify(6)); localStorage.setItem("ht2-consent", JSON.stringify({ choice: "decline", at: Date.now(), v: 3 }));
+            localStorage.setItem("ht2-log", JSON.stringify(past.reverse())); localStorage.setItem("ht2-n", JSON.stringify(6)); localStorage.setItem("ht2-consent", JSON.stringify({ choice: "decline", at: Date.now(), v: 5 }));
             localStorage.setItem("ht2-arms", JSON.stringify(Array(40).fill("halftime"))); localStorage.removeItem("ht2-session"); localStorage.removeItem("ht2-T");
             return "10 typed nights, 6 sessions, no watch";
           }
@@ -85,7 +85,7 @@ final class Scenario {
           localStorage.setItem("ht2-band", JSON.stringify("whoop"));
           localStorage.setItem("ht2-log", JSON.stringify(log));
           localStorage.setItem("ht2-n", JSON.stringify(log.length));
-          localStorage.setItem("ht2-consent", JSON.stringify({ choice: "decline", at: Date.now(), v: 3 }));
+          localStorage.setItem("ht2-consent", JSON.stringify({ choice: "decline", at: Date.now(), v: 5 }));
           localStorage.setItem("ht2-arms", JSON.stringify(Array(40).fill("halftime")));
           localStorage.removeItem("ht2-session"); localStorage.removeItem("ht2-T");
           return nights.length + " nights, " + log.length + " sessions";

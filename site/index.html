@@ -370,10 +370,10 @@ footer{padding-block:28px 40px;font:400 .875rem/1.5 var(--ui);color:var(--muted)
       <div class="hw-scrolly">
         <div class="hw-pin">
           <ol class="hw-caps">
-      <li><span class="n">1</span><h3>It times your session.</h3><p>Start the timer when you sit down. Halftime counts how long you've studied since your last break. It doesn't read your laptop or your other apps.</p></li>
-      <li><span class="n">2</span><h3>It reads last night, carefully.</h3><p>From your WHOOP or Fitbit, or the sleep you type: your recent sleep and overnight HRV, each against your own usual, never anyone else’s. Plain code does the math, not an AI.</p></li>
+      <li><span class="n">1</span><h3>It times your session.</h3><p>Start the timer when you sit down. Halftime counts how long you've studied since your last break. On a Mac it notices when you step away, and, if you pick them, minutes in apps that distract you. Never what you type or see.</p></li>
+      <li><span class="n">2</span><h3>It reads last night, carefully.</h3><p>From your WHOOP or Fitbit, or the sleep you type: your recent sleep and overnight HRV, each against your own usual, never anyone else’s. Plain code computes your break. An optional AI summary only describes a session's numbers, never your name or notes.</p></li>
       <li><span class="n">3</span><h3>It adds it up, and shows why.</h3><p>Time, sleep, HRV and an optional tiredness tap make one break score. When it reaches your threshold, a card asks: Consider a break? Every number shows its source.</p></li>
-      <li><span class="n">4</span><h3>You decide, and it learns.</h3><p>Start a break, or tap Not now and it asks again in 15 minutes. Your threshold shifts with your choices, so it fits you over time.</p></li>
+      <li><span class="n">4</span><h3>You decide, and it learns.</h3><p>Start a break, or tap Not now: busy, and it asks again in 10 minutes; not tired yet, and it waits a little longer next time. Your threshold shifts with your choices, so it fits you over time.</p></li>
     </ol>
           <div class="hw-stage" aria-hidden="true">
 <svg viewBox="14 0 372 520" preserveAspectRatio="xMidYMid meet">
@@ -451,10 +451,11 @@ footer{padding-block:28px 40px;font:400 .875rem/1.5 var(--ui);color:var(--muted)
             <li>How long you've studied and your breaks, on Halftime's own timer</li>
             <li>Sleep, resting heart rate and HRV, if you connect a WHOOP or Fitbit, or the sleep you type</li>
             <li>How tired you say you are, if you tap it</li>
+            <li>On a Mac: when you step away during a session, and total minutes in apps you mark as distracting (which apps stays on your Mac)</li>
             <li data-phone hidden>How often Halftime was out of view during a session, never which app</li></ul></div>
           <div class="list no"><h3><i aria-hidden="true"></i>What it never reads</h3><ul>
             <li>What you type, read or browse</li>
-            <li>Your messages, your screen or your other apps</li>
+            <li>Your messages, your screen, or what you do in other apps</li>
             <li>Your location</li>
             <li>Your tracker's own scores, like Recovery or Readiness: Halftime uses the raw numbers</li></ul></div>
         </div>
@@ -510,7 +511,7 @@ footer{padding-block:28px 40px;font:400 .875rem/1.5 var(--ui);color:var(--muted)
     </section>
   </main>
 
-  <footer><span>Halftime is a BINF 4070 student project at Columbia University. It's a wellness tool, not medical advice.</span><span>Everything on this page is sample data. This prototype records how it's used (screens, taps, device, IP address and rough location) to improve it. Sessions and answers are saved only if you join the class test in the app.</span></footer>
+  <footer><span>Halftime is a BINF 4070 student project at Columbia University. It's a wellness tool, not medical advice.</span><span>Everything on this page is sample data. This prototype records how it's used (screens, taps, device, and an IP address kept only to limit spam) to improve it. No location. Sessions and answers are saved only if you join the class test in the app.</span></footer>
 </div>
 
 <script src="/assets/break.js"></script>
@@ -536,7 +537,7 @@ function answer() {
   if (inp.F > 0) bits.push(`you rated your tiredness <span class="nw"><b>${w} of 5</b>${src(3, "tiredness tap")}</span>`);
   const lead = `You've been going <b class="nw">${dur(t)}</b> since your last break${src(1, "timer")}`;
   const miss = [s < 0 ? "sleep (not tracked)" : "", w ? "" : "tiredness (not rated)", "HRV (needs 14 nights)"].filter(Boolean);
-  const sure = ["How sure", `Break score ${B.toFixed(2)}, threshold ${TH.toFixed(2)}. A starting formula the team is testing. Not used: ${miss.join(", ")}.`];
+  const sure = ["How sure", `Break score ${B.toFixed(2)}, threshold ${TH.toFixed(2)}. Not used: ${miss.join(", ")}.`];
   if (B >= TH) return { kind: "break", len: BRK, q: "Consider a break?", sub: `${BRK} minutes, away from the screen if you can. Back by ${clock(t + BRK)}.`,
     why: `${lead}${bits.length ? `, and ${bits.join(", and ")}. Together that reaches your break threshold.` : ". On its own, that reaches your break threshold."}`, sure,
     btns: ["Start break", "Not now"], yes: { q: "Enjoy the break.", sub: `Your study clock is paused. Back by ${clock(t + BRK)}.` }, no: { q: "OK, not now.", sub: `I'll ask again at ${clock(t + BF.NOT_NOW)}.` } };

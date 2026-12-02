@@ -917,7 +917,7 @@ function renderSources(view = "") {
     + card("pin", "Location", "never used", "Halftime has no location permission and never asks for one.", "")
     + `<section class="card"><b style="font:600 1rem/1.25 var(--ui)">Where your data goes</b><dl class="dl">
         <div><dt>Stored</dt><dd>In this prototype: a private database (Supabase), reached through the site's host (Vercel). The real app's server isn't chosen yet.</dd></div>
-        <div><dt>The AI writer sees</dt><dd>Nothing yet: this prototype has no AI writer, and its suggestions come from fixed rules. The plan is short summaries only, never raw data or app names.</dd></div>
+        <div><dt>The AI writer sees</dt><dd>Nothing in this older prototype: its suggestions come from fixed rules. The newer Halftime (/v2) has an optional AI session summary, off unless you turn it on, which gets a session's numbers only, never raw data, your name or app names.</dd></div>
         <div><dt>Kept for</dt><dd>Not decided yet. You can remove yours any time with Delete my data.</dd></div>
         <div><dt>Who else sees it</dt><dd>Never your coach or your team. The four students on the project team see what this prototype saves.</dd></div>
       </dl><button class="danger" data-act="delete">Delete my data…</button></section>`;
