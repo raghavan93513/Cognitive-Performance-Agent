@@ -44,12 +44,12 @@
   }
 
   /* H. Only last night against the same tracker's own nights, in ln(RMSSD), once there are 14 in the 28 days before. */
-  function hrv(nights, key) {
+  function hrv(nights, key, need = HRV_NEED) {
     const night = nights.find((n) => n.date === key && n.hrv > 0);
     if (!night) return { H: null, why: "no_hrv" };
     const from = addDays(key, -HRV_LOOKBACK);
     const prior = nights.filter((n) => n.hrv > 0 && n.date < key && n.date >= from && (n.src || "") === (night.src || "")).map((n) => Math.log(n.hrv));
-    if (prior.length < HRV_NEED) return { H: null, why: "learning", have: prior.length, need: HRV_NEED };
+    if (prior.length < need) return { H: null, why: "learning", have: prior.length, need };
     const mu = mean(prior), sd = Math.sqrt(prior.reduce((a, x) => a + (x - mu) ** 2, 0) / (prior.length - 1));
     if (!(sd > 0)) return { H: null, why: "flat" };
     const z = (Math.log(night.hrv) - mu) / sd;
@@ -123,6 +123,64 @@
   }
   const v1 = { version: V1, W: W1, PK, AWAKE0, AWAKE_SPAN, DAY0, DAY_SPAN, RECOVER, hoursAwake, inputs: inputsV1, at, load: (t, inp) => at(t, inp).D, score: scoreV1, fireMin: fireMinV1, afterBreak, parts: partsV1 };
 
+
+  /* ---------- break-v2 (2026-12-01, Raghavan's feedback). Evidence: 12-research/break-v2-evidence.md (E1–E21);
+   * card and simulation: 04-agent-engine/alg-01-break-v2.md. v1 above is unchanged, so old sessions still explain.
+   *   S   sleep shortfall = the larger of last night's and the 3-night mean's, ÷ 300 min (E3–E5: one short night
+   *       counts in full, 2 h and 5 h of sleep stay apart; v1 used the 3-night mean ÷ 120)
+   *   W   hours awake, as v1.   P = max(S, W)
+   *   D*  = clip(t ÷ (90 × (1 − 0.40·P)))     sleep pressure steepens time on task (E6), a bit more than v1's 0.33
+   *   L   studied today, as v1, with minutes typed as "studied already today" added (C4)
+   *   H   overnight HRV drop, as v1, after 7 baseline nights instead of 14 (E14)
+   *   B   = 0.60·D* + 0.15·P + 0.10·F + 0.10·L + 0.05·H
+   *       sleep first (E1, E2), time on task (E7), tiredness (E10, E11), the day's load (E8), HRV last (E12–E16)
+   * t never includes minutes in apps the person marked as distracting (the Mac app leaves them out; E18, E19).
+   * Break length: 10 / 15 / 20 min as the larger of P, F and L passes 1/3 and 2/3 (E8, E17). */
+  const V2 = "break-v2";
+  const W2 = { D: 0.60, P: 0.15, F: 0.10, L: 0.10, H: 0.05 };
+  const PK2 = 0.40, DEBT_CAP2 = 300, HRV_NEED2 = 7, LEN_BANDS = [[2 / 3, 20], [1 / 3, 15], [0, 10]], BUSY_MIN = 10;
+  function sleepV2(nights, key) {
+    const base = sleep(nights, key);
+    if (base.S == null) return base;
+    const last = nights.find((n) => n.date === key && n.sleepMin != null);
+    const lastShort = last ? Math.max(0, base.usual - last.sleepMin) : 0, meanShort = Math.max(0, base.debt);
+    const debt = Math.max(lastShort, meanShort);
+    return { ...base, S: clip(debt / DEBT_CAP2), debt: Math.round(debt), lastShort: Math.round(lastShort), meanShort: Math.round(meanShort), last: last ? last.sleepMin : null, from: lastShort > meanShort ? "last" : "mean" };
+  }
+  function inputsV2({ nights = [], key, rating = null, nowMs = Date.now(), todayActiveMin = 0, priorMin = 0 }) {
+    const s = sleepV2(nights, key), h = hrv(nights, key, HRV_NEED2), f = fatigue(rating);
+    const night = nights.find((n) => n.date === key && n.wakeMin != null);
+    return { v: V2, S: s.S, F: f.F, H: h.H, sleep: s, hrv: h, fatigue: f, wakeMin: night ? night.wakeMin : null, nowMs, A0: Math.max(0, todayActiveMin) + Math.max(0, priorMin), prior: Math.max(0, priorMin) };
+  }
+  function atV2(t, inp) {
+    const ms = inp.nowMs + t * 60000, h = hoursAwake(inp.wakeMin, ms);
+    const Wv = h == null ? null : clip((h - AWAKE0) / AWAKE_SPAN);
+    const P = Math.max(inp.S || 0, Wv || 0), k = TREF * (1 - PK2 * P);
+    return { W: Wv, hoursAwake: h, P, k, D: clip(t / k), L: clip((inp.A0 + t - DAY0) / DAY_SPAN) };
+  }
+  const scoreV2 = (t, inp) => { const a = atV2(t, inp); return W2.D * a.D + W2.P * a.P + W2.F * (inp.F || 0) + W2.L * a.L + W2.H * (inp.H || 0); };
+  function fireMinV2(inp, T = T0) {
+    if (scoreV2(FLOOR, inp) >= T) return FLOOR;
+    let lo = FLOOR, hi = 720; if (scoreV2(hi, inp) < T) return Infinity;
+    for (let i = 0; i < 40; i++) { const mid = (lo + hi) / 2; if (scoreV2(mid, inp) >= T) hi = mid; else lo = mid; }
+    return hi;
+  }
+  // how long a break to suggest at active minute t, and which input set it ("time" when none is raised)
+  function breakLen(t, inp) {
+    const a = atV2(t, inp), fromSleep = (inp.S || 0) >= (a.W || 0);
+    const raised = [[fromSleep ? "sleep" : "awake", a.P], ["tired", inp.F || 0], ["day", a.L]].reduce((m, x) => (x[1] > m[1] ? x : m), ["time", 0]);
+    const q = raised[1], band = LEN_BANDS.find(([lo]) => q >= lo);
+    return { min: band[1], by: band[1] > 10 ? raised[0] : "time", q: r3(q) };
+  }
+  function partsV2(t, inp) {
+    const a = atV2(t, inp), row = (k, value) => ({ k, w: W2[k], value: value == null ? null : r3(value), adds: value == null ? 0 : r3(W2[k] * value) });
+    return { rows: [row("D", a.D), row("P", inp.S == null && a.W == null ? null : a.P), row("F", inp.F), row("L", a.L), row("H", inp.H)], P: r3(a.P), S: inp.S == null ? null : r3(inp.S), W: a.W == null ? null : r3(a.W), hoursAwake: a.hoursAwake == null ? null : r2(a.hoursAwake), k: r2(a.k) };
+  }
+  /* "Not now" follow-up: "busy" asks again in 10 min and leaves T alone; "not_tired" (and no answer, as before) is
+   * "too early" and moves T up after the session. */
+  const countsAsTooEarly = (answer) => answer !== "busy";
+  const v2 = { version: V2, W: W2, PK: PK2, DEBT_CAP: DEBT_CAP2, HRV_NEED: HRV_NEED2, BUSY_MIN, AWAKE0, AWAKE_SPAN, DAY0, DAY_SPAN, RECOVER, hoursAwake, sleep: sleepV2, inputs: inputsV2, at: atV2, load: (t, inp) => atV2(t, inp).D, score: scoreV2, fireMin: fireMinV2, afterBreak, parts: partsV2, breakLen, countsAsTooEarly };
+
   root.HalftimeBreak = { version: VERSION, W, TREF, T0, TMIN, TMAX, STEP, FLOOR, NOT_NOW, BREAK_MIN, DEBT_CAP,
-    sleep, hrv, fatigue, inputs, fixed, D, score, fireMin, parts, adapt, addDays, v1 };
+    sleep, hrv, fatigue, inputs, fixed, D, score, fireMin, parts, adapt, addDays, v1, v2 };
 })(typeof window !== "undefined" ? window : globalThis);
