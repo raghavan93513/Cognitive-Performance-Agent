@@ -11,7 +11,8 @@ OUT="$HERE/.build/selftest"; rm -rf "$OUT"; mkdir -p "$OUT"
 
 # test-only values: nothing real, and the local server never writes to the team's database (serve.mjs)
 export GOOGLE_OAUTH_CLIENT_ID=test-client GOOGLE_OAUTH_CLIENT_SECRET=test-secret FITBIT_COOKIE_KEY="selftest-$RANDOM-$RANDOM" WHOOP_CLIENT_ID=test-whoop WHOOP_CLIENT_SECRET=test-whoop-secret
-unset SUPABASE_URL SUPABASE_KEY ALLOWED_EMAILS
+unset SUPABASE_URL SUPABASE_KEY ALLOWED_EMAILS OPENAI_API_KEY
+export HALFTIME_NO_DOTENV=1 # no AI calls from tests (tools/site/serve.mjs)
 node "$REPO/tools/site/serve.mjs" "$PORT" > "$OUT/server.log" 2>&1 &
 SERVER=$!
 trap 'kill $SERVER 2>/dev/null || true' EXIT
