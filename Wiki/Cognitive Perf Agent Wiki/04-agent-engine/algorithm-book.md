@@ -9,7 +9,7 @@ lifecycle: draft
 lifecycle_changed: 2026-11-04
 tier: supporting
 created: 2026-11-04T22:40:00Z
-updated: 2026-11-04T22:40:00Z
+updated: 2026-12-01T22:00:00Z
 ---
 
 # Algorithm Book
@@ -20,7 +20,9 @@ Every algorithm that decides something a student sees gets an **Algorithm Card**
 
 | Card | Decides | Status | Owner |
 |---|---|---|---|
-| *none yet* | | | |
+| ALG-01 break-v2 (see below) | Consider a break now, and for how long | adopted 2026-12-01 | Raghavan |
+
+ALG-01: [[04-agent-engine/alg-01-break-v2|break-v2]], evidence in [[12-research/break-v2-evidence]].
 
 ## Candidates
 
