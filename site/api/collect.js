@@ -1,14 +1,13 @@
-// POST /api/collect: analytics batches from /assets/track.js. Adds what only the server knows (the IP address and the
-// approximate place from Vercel's headers), then stores the batch with one database call (halftime_ingest in
+// POST /api/collect: analytics batches from /assets/track.js. Adds what only the server knows (the IP address, kept
+// only for spam and abuse limits), then stores the batch with one database call (halftime_ingest in
 // tools/site/supabase.sql). Many visitors can send at once: each call is one insert. If the database is busy or down,
 // it answers 503 and the visitor's browser keeps the events and retries later.
 // It also adds who: a coded id for the signed-in Google login (_person.js), read from Halftime's own sealed cookie,
 // never the email itself and never anything the browser claims.
-import { rpc, configured, clientIp, header, readJson } from "./_db.js";
+import { rpc, configured, clientIp, readJson } from "./_db.js";
 import { personOf } from "./_person.js";
 
 const MAX_EVENTS = 200;
-const dec = (s) => { try { return decodeURIComponent(s); } catch { return s; } };
 const parseExtra = (x) => {
   if (x && typeof x === "object") return x;
   if (typeof x === "string" && x) { try { const o = JSON.parse(x); return o && typeof o === "object" ? o : { text: x.slice(0, 500) }; } catch { return { text: x.slice(0, 500) }; } }
@@ -28,9 +27,7 @@ export default async function handler(req, res) {
     rows, ip,
     // load tests, and anything from this machine (local QA runs), are kept apart from real visitors
     test: body.test === true || /^(127\.|::1$|::ffff:127\.)/.test(ip),
-    country: header(req, "x-vercel-ip-country"),
-    region: dec(header(req, "x-vercel-ip-country-region")),
-    city: dec(header(req, "x-vercel-ip-city")),
+    // no location (2026-12-01, Raghavan): Vercel's country, region and city headers are not read or stored
     person: personOf(req),
   };
   if (!configured()) { console.log(JSON.stringify({ analytics: rows.length, sample: rows[0] && rows[0].event })); return res.status(202).json({ ok: true, stored: 0 }); }

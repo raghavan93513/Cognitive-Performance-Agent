@@ -297,8 +297,8 @@
   function renderPulse(d) {
     const active = arr(d.active), feed = arr(d.feed);
     const activeT = table(
-      [{ h: "Who" }, { h: "Where" }, { h: "Device" }, { h: "City" }, { h: "Last seen", n: true }],
-      active.map((a) => [esc(who(a.name, a.visitor)), trunc(where(a.page, a.state), 220), esc([a.device, a.os].filter(Boolean).join(" · ") || "—"), esc(a.city || "—"), esc(ago(a.last))]),
+      [{ h: "Who" }, { h: "Where" }, { h: "Device" }, { h: "Last seen", n: true }],
+      active.map((a) => [esc(who(a.name, a.visitor)), trunc(where(a.page, a.state), 220), esc([a.device, a.os].filter(Boolean).join(" · ") || "—"), esc(ago(a.last))]),
       { empty: "Nobody is on the site right now.", rowAttr: (i) => ` class="click" tabindex="0" data-k="a:${esc(active[i].visitor)}" data-vis="${esc(active[i].visitor)}"` });
     const feedH = feed.length
       ? `<div class="feed">${feed.map((f) => { const t = parseT(f.at); return `<div><time>${t && !sameDay(t) ? esc(tDay(t)) + "<br>" : ""}${esc(tShort(f.at))}</time><span>${esc(feedLine(f))}</span></div>`; }).join("")}</div>`
@@ -566,14 +566,13 @@
   const STAGE_TAG = { "saw suggestion": "m", "finished tour": "m" };
   function visitorRows(list) {
     const q = ui.q.trim().toLowerCase();
-    const shown = q ? list.filter((v) => [v.name, v.city, v.region, v.country, v.ip, v.device, v.os, v.browser, v.visitor].some((x) => x && String(x).toLowerCase().includes(q))) : list;
-    const cols = [{ h: "Name" }, { h: "Stage" }, { h: "Role" }, { h: "Wearable" }, { h: "Place" }, { h: "Device" }, { h: "Sessions", n: true }, { h: "Events", n: true },
+    const shown = q ? list.filter((v) => [v.name, v.ip, v.device, v.os, v.browser, v.visitor].some((x) => x && String(x).toLowerCase().includes(q))) : list;
+    const cols = [{ h: "Name" }, { h: "Stage" }, { h: "Role" }, { h: "Wearable" }, { h: "Device" }, { h: "Sessions", n: true }, { h: "Events", n: true },
       { h: "Minutes", n: true }, { h: "First seen" }, { h: "Last seen" }, { h: "QR" }, { h: "Errors", n: true }];
     const rows = shown.map((v) => [
       v.name ? esc(v.name) : `<span class="muted">—</span> <span class="tiny muted mono">${esc(shortId(v.visitor))}</span>`,
       tag(v.stage || "landing only", STAGE_TAG[v.stage] || ""),
       esc(v.role ? roleLabel(v.role) : "—"), esc(v.wearable ? wearLabel(v.wearable) : "—"),
-      esc([v.city, v.region].filter(Boolean).join(", ") || "—"),
       esc([v.device, v.os, v.browser].filter(Boolean).join(" · ") || "—"),
       esc(fmt(v.sessions)), esc(fmt(v.events)), esc(v.minutes == null ? "—" : fmt(v.minutes, 1)),
       `<span style="white-space:nowrap">${esc(when(v.first))}</span>`, `<span style="white-space:nowrap">${esc(ago(v.last))}</span>`,
@@ -648,7 +647,7 @@
     const sum = (latest) => {
       const s = Object.assign({}, latest || {}, Object.fromEntries(Object.entries(v).filter(([, x]) => x != null && x !== "")));
       const rows = [
-        ["IP", s.ip], ["Place", [s.city, s.region, s.country].filter(Boolean).join(", ")], ["Device", [s.device, s.os, s.browser].filter(Boolean).join(" · ")],
+        ["IP (spam and abuse limits only)", s.ip], ["Device", [s.device, s.os, s.browser].filter(Boolean).join(" · ")],
         ["Viewport", s.viewport], ["Stage", s.stage], ["Role", s.role ? roleLabel(s.role) : ""], ["Wearable", s.wearable ? wearLabel(s.wearable) : ""],
         ["First seen", s.first ? when(s.first) : ""], ["Last seen", s.last ? `${when(s.last)} (${ago(s.last)})` : ""],
         ["Visits", s.sessions != null ? `${plural(s.sessions, "session")} · ${plural(s.events, "event")}` : ""], ["Visitor id", id],
@@ -711,21 +710,18 @@
     }
   });
 
-  // ------------------------------------------------------------------ Devices and places
+  // ------------------------------------------------------------------ Devices (no location since 2026-12-01)
   function renderDevices(d) {
-    const dev = arr(d.devices), vps = arr(d.viewports), places = arr(d.places), src = arr(d.sources), prefs = obj(d.prefs);
+    const dev = arr(d.devices), vps = arr(d.viewports), src = arr(d.sources), prefs = obj(d.prefs);
     const devT = table([{ h: "Device" }, { h: "OS" }, { h: "Browser" }, { h: "People", n: true }],
       dev.map((r) => [esc(r[0] || "—"), esc(r[1] || "—"), esc(r[2] || "—"), esc(fmt(r[3]))]), { empty: `No visitors ${RANGE_WORDS[S.range]} yet.` });
     const vpB = bars(vps.map((r) => ({ label: r[0] ? String(r[0]).replace("x", " × ") : "Unknown", n: n0(r[1]), val: plural(r[1], "person", "people") })), { empty: `No visitors ${RANGE_WORDS[S.range]} yet.` });
-    const placeT = table([{ h: "City" }, { h: "Region" }, { h: "Country" }, { h: "People", n: true }],
-      places.map((r) => [esc(r[2] || "—"), esc(r[1] || "—"), esc(r[0] || "—"), esc(fmt(r[3]))]), { empty: `No visitors ${RANGE_WORDS[S.range]} yet.` });
     const srcB = bars(src.map((r) => ({ label: String(r[0] || "Unknown"), n: n0(r[1]), val: plural(r[1], "person", "people") })), { mint: true, empty: `No page views ${RANGE_WORDS[S.range]} yet.` });
     view.innerHTML = `<div class="stack">
       <div class="kpis">${kpi("Use dark mode", fmt(prefs.dark), false, "people")}${kpi("Reduce motion", fmt(prefs.reduce_motion), false, "people")}${kpi("Came back", fmt(prefs.returning), false, "people seen before on this browser")}</div>
       <div class="grid g2">
         ${card("Devices", "People by device, system and browser", devT)}
         ${card("How they arrived", "QR code, typed or bookmarked, or a link from another site", srcB)}
-        ${card("Places", "From the IP address, so it's approximate", placeT)}
         ${card("Screen sizes", "Browser window sizes in CSS pixels", vpB)}
       </div>
     </div>`;
@@ -821,10 +817,10 @@
     const STEP = { macos: "macOS too old", download: "download", unzip: "unzip", copy: "copying to Applications", start: "start" };
     const rows = arr(i.recent).map(obj).map((r) => [`<span style="white-space:nowrap">${esc(when(r.at))}</span>`,
       r.result === "ok" ? tag(r.update ? "updated" : "installed", "m") : r.result === "failed" ? tag(`failed: ${STEP[r.step] || r.step || "?"}`, "w") : tag("stopped"),
-      esc(r.macos ? `macOS ${r.macos}` : "—"), esc(r.arch === "arm64" ? "Apple chip" : r.arch === "x86_64" ? "Intel" : r.arch || "—"), esc(r.place || "—")]);
+      esc(r.macos ? `macOS ${r.macos}` : "—"), esc(r.arch === "arm64" ? "Apple chip" : r.arch === "x86_64" ? "Intel" : r.arch || "—")]);
     return `<div class="kpis">${kpi("Installed", fmt(n0(i.new)), false, "new Macs")}${kpi("Updated", fmt(n0(i.updates)))}${kpi("Failed", fmt(n0(i.failed)), n0(i.failed) > 0)}${kpi("Stopped", fmt(n0(i.stopped)), false, "started, never finished")}</div>
       ${card("Mac installs", "Every run of the one-line installer, all time. A run that started but never reported back was stopped (Ctrl-C, the Mac slept or lost the internet). Updates are runs on a Mac that already had Halftime.",
-        table([{ h: "When" }, { h: "Result" }, { h: "macOS" }, { h: "Chip" }, { h: "Place" }], rows, { empty: "No installs yet. They appear here when someone runs the install line." }))}`;
+        table([{ h: "When" }, { h: "Result" }, { h: "macOS" }, { h: "Chip" }], rows, { empty: "No installs yet. They appear here when someone runs the install line." }))}`;
   }
 
   function renderRequests(d) {
@@ -859,7 +855,17 @@
   const KIND = { error: ["Error", "w"], failure: ["Failed", "w"], friction: ["Friction", ""], report: ["Report", "m"] };
   const kindTag = (k) => tag((KIND[k] || [k || "—"])[0], (KIND[k] || [])[1] || "");
   const STATUS_TAG = { open: "w", fixed: "m", ignored: "" };
-  const personLabel = (pid) => !pid ? "—" : pid.startsWith("v:") ? `Browser ${String(pid).slice(2, 8)}` : `Person ${String(pid).slice(2, 8)}`;
+  // signed-in people's names and emails, from their profile rows (C6, 2026-12-01; admins only)
+  const PROFILES = new Map();
+  async function loadProfiles() {
+    try { const r = await call("data", { view: "profiles", args: {} }); if (r.status === 200) for (const p of arr(r.data.rows)) PROFILES.set(p.person, p); } catch {}
+  }
+  const personLabel = (pid) => {
+    if (!pid) return "—";
+    if (pid.startsWith("v:")) return `Browser ${String(pid).slice(2, 8)}`;
+    const p = PROFILES.get(pid), code = `Person ${String(pid).slice(2, 8)}`;
+    return p && (p.name || p.email) ? `${p.name || p.email}${p.email && p.name ? ` (${p.email})` : ""} · ${code}` : code;
+  };
   const clientLabel = (c) => !c ? "—" : c === "web" ? "Browser" : c === "pwa" ? "Home Screen app" : c === "server" ? "Server" : c.startsWith("mac ") ? `Mac app ${c.slice(4)}` : c;
   const screenLabel = (s) => String(s || "").replace(/^v2_/, "").replace(/^sheet_/, "sheet: ").replace(/_/g, " ") || "—";
   const mmss = (ms) => { const s = Math.round(n0(ms) / 1000); return s < 60 ? `${s}s` : s < 3600 ? `${Math.floor(s / 60)}m ${String(s % 60).padStart(2, "0")}s` : `${fmt(s / 3600, 1)} h`; };
@@ -901,7 +907,7 @@
         <button class="btn ghost" type="button" data-iset="${esc(i.status)}">Save note</button></div>
       <h3 class="small" style="margin:18px 0 4px">Latest ${esc(plural(occ.length, "time"))} it happened</h3>
       ${occ.length ? occ.map((o) => `<div class="card" style="padding:12px;margin:8px 0">
-        <p class="small" style="margin:0"><b>${esc(when(o.at))}</b> · <button type="button" class="linkish" data-pid="${esc(o.who)}">${esc(personLabel(o.who))}</button> · ${esc(clientLabel(o.client))} · ${esc(o.device || "—")}${o.viewport ? ` · ${esc(o.viewport)}` : ""}${o.place ? ` · ${esc(o.place)}` : ""}</p>
+        <p class="small" style="margin:0"><b>${esc(when(o.at))}</b> · <button type="button" class="linkish" data-pid="${esc(o.who)}">${esc(personLabel(o.who))}</button> · ${esc(clientLabel(o.client))} · ${esc(o.device || "—")}${o.viewport ? ` · ${esc(o.viewport)}` : ""}</p>
         <p class="small" style="margin:6px 0">${esc(screenLabel(String(o.where || "").split(" · ").pop()))}${o.target ? ` · <span class="mono tiny">${esc(o.target)}</span>` : ""}${o.value ? ` · <span class="mono tiny">${esc(o.value)}</span>` : ""}</p>
         ${obj(o.extra).text ? `<blockquote class="small" style="margin:6px 0;padding:8px 10px;border-left:3px solid var(--line);white-space:pre-wrap">${esc(obj(o.extra).text)}</blockquote>` : ""}
         ${arr(o.trail).length ? `<details><summary class="small">What they did just before (${esc(fmt(arr(o.trail).length))})</summary><div class="tl">${trail(o.trail)}</div></details>` : ""}</div>`).join("")
@@ -936,14 +942,14 @@
       });
     }
     const cols = [{ h: "Person" }, { h: "App" }, { h: "Device" }, { h: "Last seen" }, { h: "First seen" }, { h: "Visits", n: true }, { h: "Active min", n: true },
-      { h: "Sessions", n: true }, { h: "Breaks taken", n: true }, { h: "Not now", n: true }, { h: "Problems", n: true }, { h: "Reports", n: true }, { h: "Tracker" }, { h: "Last screen" }, { h: "Place" }];
+      { h: "Sessions", n: true }, { h: "Breaks taken", n: true }, { h: "Not now", n: true }, { h: "Problems", n: true }, { h: "Reports", n: true }, { h: "Tracker" }, { h: "Last screen" }];
     const rows = list.map((p) => [
       `${esc(personLabel(p.pid))}${String(p.pid).startsWith("v:") ? ` <span class="tiny muted">not signed in</span>` : ""}`,
       esc(arr(p.clients).map(clientLabel).join(", ") || "—"), trunc(arr(p.devices).join(" | "), 200),
       `<span style="white-space:nowrap">${esc(ago(p.last))}</span>`, `<span style="white-space:nowrap">${esc(when(p.first))}</span>`,
       esc(fmt(p.visits)), esc(fmt(p.active_min)), esc(fmt(p.studies)), esc(fmt(p.taken)), esc(fmt(p.not_now)),
       n0(p.errors) + n0(p.friction) ? tag(fmt(n0(p.errors) + n0(p.friction)), "w") : "0", n0(p.reports) ? tag(fmt(p.reports), "m") : "0",
-      esc(p.tracker ? wearLabel(p.tracker) : "—"), esc(screenLabel(p.last_screen)), esc(p.place || "—")]);
+      esc(p.tracker ? wearLabel(p.tracker) : "—"), esc(screenLabel(p.last_screen))]);
     $("psub").textContent = `${plural(list.length, "person", "people")} ${RANGE_WORDS[S.range]}${list.length >= 500 ? " (the latest 500)" : ""}. "Active min" counts the minutes with any input. Tap a row for their visits, screens and full timeline.`;
     $("pt").innerHTML = table(cols, rows, { empty: `Nobody ${RANGE_WORDS[S.range]} yet.`, rowAttr: (i) => ` class="click" tabindex="0" data-k="p:${esc(list[i].pid)}" data-pid="${esc(list[i].pid)}"` });
   }
@@ -960,7 +966,7 @@
     const s = obj(d.summary), visits = arr(d.visits).map(obj), iss = arr(d.issues).map(obj), events = arr(d.events).map(obj);
     if (!n0(s.events)) { $("dTl").innerHTML = empty("Nothing recorded for this person (or they deleted their data)."); return; }
     const rows = [["Code", pid], ["App", arr(s.clients).map(clientLabel).join(", ")], ["Devices", arr(s.devices).join(" | ")], ["Window sizes", arr(s.viewports).join(", ")],
-      ["Places", arr(s.places).join(" | ")], ["First seen", when(s.first)], ["Last seen", `${when(s.last)} (${ago(s.last)})`],
+      ["First seen", when(s.first)], ["Last seen", `${when(s.last)} (${ago(s.last)})`],
       ["Use", `${plural(s.visits, "visit")} · ${fmt(s.active_min)} active min · ${plural(s.events, "event")}`],
       ["Study", `${plural(s.studies, "session")} · ${fmt(s.taken)} breaks taken · ${fmt(s.not_now)} "Not now"`], ["Tracker", s.tracker ? wearLabel(s.tracker) : "—"]].filter((r) => r[1]);
     $("dSum").innerHTML = rows.map((r) => `<dt>${esc(r[0])}</dt><dd${r[0] === "Code" ? ' class="mono tiny"' : ""}>${esc(r[1])}</dd>`).join("");
@@ -1134,7 +1140,7 @@
   (async () => {
     try {
       const r = await call("data", { view: "me", args: {} });
-      if (r.status === 200 && !r.data.error) showApp(r.data.user);
+      if (r.status === 200 && !r.data.error) { await loadProfiles(); showApp(r.data.user); }
       else showLogin(r.status === 503 ? r.data.message || "The analytics database isn't connected yet." : "");
     } catch {
       showLogin("Couldn't reach the server. Check your connection and reload.");

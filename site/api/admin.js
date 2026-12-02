@@ -6,14 +6,14 @@
 //   POST ?op=data     {view, args}         one dashboard view: halftime_admin_data (and halftime_admin_study) in tools/site/supabase.sql
 //   POST ?op=issue    {id, status, note}   marks an issue open, fixed or ignored (halftime_admin_issue_set)
 //   POST ?op=find     {email}              the coded person id for a login (worked out here, not stored or looked up)
-// Issues, people, person and journey come from halftime_admin_insight.
+// Issues, people, person and journey come from halftime_admin_insight; names and emails from halftime_admin_profiles.
 // Every request must carry the X-Admin header (a cross-site form can't set it), and the cookie is SameSite=Strict.
 import { rpc, configured, clientIp, readJson } from "./_db.js";
 import { personFor } from "./_person.js";
 const INSIGHT = new Set(["issues", "issue", "people", "person", "journey"]);
 
 const COOKIE = "ht_admin";
-const VIEWS = new Set(["me", "study", "requests", "pulse", "funnel", "screens", "tour", "taps", "heat", "visitors", "visitor", "devices", "health", "export"]);
+const VIEWS = new Set(["me", "profiles", "study", "requests", "pulse", "funnel", "screens", "tour", "taps", "heat", "visitors", "visitor", "devices", "health", "export"]);
 const tokenOf = (req) => { const m = /(?:^|;\s*)ht_admin=([0-9a-f]{64})(?:;|$)/.exec(req.headers.cookie || ""); return m ? m[1] : null; };
 const cookie = (value, maxAge) => {
   const secure = process.env.ADMIN_INSECURE_COOKIE === "1" ? "" : " Secure;"; // local http testing only
@@ -77,6 +77,7 @@ export default async function handler(req, res) {
       // "study" (real sessions, the two arms) has its own function: halftime_admin_study
       const r = view === "study" ? await rpc("halftime_admin_study", { p_token: t, p_args: args }, { timeout: 25000 })
         : view === "requests" ? await rpc("halftime_admin_requests", { p_token: t, p_args: args })
+        : view === "profiles" ? await rpc("halftime_admin_profiles", { p_token: t }) // names and emails (C6)
         : await rpc("halftime_admin_data", { p_token: t, p_view: view, p_args: args }, { timeout: 25000 });
       if (r && r.error === "auth") return send(res, 401, { error: "auth" }, cookie("", 0));
       return send(res, 200, r);

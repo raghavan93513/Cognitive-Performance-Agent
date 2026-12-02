@@ -841,3 +841,113 @@ end $$;
 
 revoke all on function public.halftime_request(jsonb), public.halftime_admin_requests(text, jsonb) from public, anon, authenticated;
 grant execute on function public.halftime_request(jsonb), public.halftime_admin_requests(text, jsonb) to anon;
+
+
+-- ================================================================ 2026-12-01 · raghavan-feedback (run this section once)
+-- Decided by Raghavan with the team (20-decisions/adr-002…005). Safe to run again.
+
+-- ---------------------------------------------------------------- C1: no location
+-- /api/collect no longer reads Vercel's place headers. This empties what was stored before, and a trigger keeps the
+-- columns empty even if an old copy of the site sends them. The IP address stays, for spam and abuse limits only.
+update halftime.events set country = null, region = null, city = null where country is not null or region is not null or city is not null;
+create or replace function halftime._no_place() returns trigger language plpgsql as $$
+begin new.country := null; new.region := null; new.city := null; return new; end $$;
+drop trigger if exists events_no_place on halftime.events;
+create trigger events_no_place before insert or update on halftime.events for each row execute function halftime._no_place();
+
+-- ---------------------------------------------------------------- C6: accounts (profiles)
+-- One row per signed-in person who agreed to share (consent v5): the coded id (_person.js), display name, email, consent and settings. Only Halftime's
+-- server functions can read or write it: the table is in the locked halftime schema, and the two writer functions
+-- below check a server key that lives only in Vercel (HALFTIME_DB_KEY) and, hashed, in halftime.server_keys.
+create table if not exists halftime.profiles (
+  person      text primary key check (person ~ '^p_[0-9a-f]{20}$'),
+  name        text,
+  email       text,
+  created_at  timestamptz not null default now(),
+  updated_at  timestamptz not null default now(),
+  consent_v   int,
+  consent     text check (consent in ('agree', 'decline')),
+  consent_at  timestamptz,
+  settings    jsonb not null default '{}'
+);
+alter table halftime.profiles enable row level security; -- no policies: nothing outside these functions can touch it
+create table if not exists halftime.server_keys (id int primary key default 1 check (id = 1), key_hash text not null, set_at timestamptz not null default now());
+alter table halftime.server_keys enable row level security;
+
+-- Run once in the SQL editor with a long random value, and put the same value in Vercel as HALFTIME_DB_KEY.
+-- Not callable from the website (revoked below).
+create or replace function public.halftime_server_key_set(p_key text) returns void
+language plpgsql security definer set search_path = halftime, public, extensions as $$
+begin
+  if length(coalesce(p_key, '')) < 32 then raise exception 'use at least 32 characters'; end if;
+  insert into halftime.server_keys (id, key_hash) values (1, crypt(p_key, gen_salt('bf'))) on conflict (id) do update set key_hash = excluded.key_hash, set_at = now();
+end $$;
+create or replace function halftime._server_ok(p_key text) returns boolean
+language sql stable security definer set search_path = halftime, public, extensions as $$
+  select exists (select 1 from halftime.server_keys where key_hash = crypt(coalesce(p_key, ''), key_hash)) $$;
+
+-- /api/me on sign-in and when settings change. p = { person, name, email, consent_v, consent, consent_at, settings }
+create or replace function public.halftime_profile_save(p_key text, p jsonb) returns jsonb
+language plpgsql security definer set search_path = halftime, public, extensions as $$
+declare pid text := halftime._s(p->'person', 40);
+begin
+  if not halftime._server_ok(p_key) then return jsonb_build_object('ok', false, 'error', 'key'); end if;
+  if pid is null or pid !~ '^p_[0-9a-f]{20}$' then return jsonb_build_object('ok', false, 'error', 'person'); end if;
+  insert into halftime.profiles (person, name, email, consent_v, consent, consent_at, settings)
+  values (pid, halftime._s(p->'name', 120), lower(halftime._s(p->'email', 200)), (p->>'consent_v')::int,
+          nullif(halftime._s(p->'consent', 10), ''), halftime._ts(halftime._s(p->'consent_at', 40)),
+          case when jsonb_typeof(p->'settings') = 'object' and length((p->'settings')::text) < 4000 then p->'settings' else '{}' end)
+  on conflict (person) do update set
+    name = coalesce(excluded.name, profiles.name), email = coalesce(excluded.email, profiles.email), updated_at = now(),
+    consent_v = coalesce(excluded.consent_v, profiles.consent_v), consent = coalesce(excluded.consent, profiles.consent),
+    consent_at = coalesce(excluded.consent_at, profiles.consent_at),
+    settings = case when p ? 'settings' then excluded.settings else profiles.settings end;
+  return jsonb_build_object('ok', true);
+end $$;
+create or replace function public.halftime_profile_get(p_key text, p_person text) returns jsonb
+language sql stable security definer set search_path = halftime, public, extensions as $$
+  select case when not halftime._server_ok(p_key) then jsonb_build_object('ok', false, 'error', 'key')
+    else coalesce((select jsonb_build_object('ok', true, 'consent_v', consent_v, 'consent', consent, 'consent_at', consent_at, 'settings', settings, 'created', created_at)
+      from halftime.profiles where person = p_person), jsonb_build_object('ok', true, 'missing', true)) end $$;
+
+-- /api/me?op=unshare: sharing turned off, so the profile goes (settings stay on the person's device)
+create or replace function public.halftime_profile_delete(p_key text, p_person text) returns jsonb
+language plpgsql security definer set search_path = halftime, public, extensions as $$
+begin
+  if not halftime._server_ok(p_key) then return jsonb_build_object('ok', false, 'error', 'key'); end if;
+  delete from halftime.profiles where person = p_person;
+  return jsonb_build_object('ok', true);
+end $$;
+
+-- /admin: names and emails next to the coded ids, for signed-in admins only
+create or replace function public.halftime_admin_profiles(p_token text) returns jsonb
+language plpgsql stable security definer set search_path = halftime, public, extensions as $$
+begin
+  if halftime._who(p_token) is null then return jsonb_build_object('error', 'auth'); end if;
+  return jsonb_build_object('rows', coalesce((select jsonb_agg(jsonb_build_object('person', person, 'name', name, 'email', email, 'created', created_at, 'consent_v', consent_v, 'consent', consent) order by created_at desc) from halftime.profiles), '[]'));
+end $$;
+
+-- "Delete my data" also deletes the profile row (same signature as before, so /api/forget is unchanged)
+create or replace function public.halftime_forget(p_visitor text, p_person text default null) returns jsonb
+language plpgsql security definer set search_path = halftime, public, extensions as $$
+declare n int; np int := 0;
+begin
+  if p_visitor is null or length(p_visitor) < 16 then return jsonb_build_object('ok', false, 'error', 'bad'); end if;
+  if p_person is not null and p_person !~ '^p_[0-9a-f]{20}$' then p_person := null; end if;
+  delete from halftime.push_jobs where visitor = p_visitor;
+  delete from halftime.push_subs where visitor = p_visitor;
+  delete from halftime.events where visitor = p_visitor or (p_person is not null and person = p_person);
+  get diagnostics n = row_count;
+  if p_person is not null then delete from halftime.profiles where person = p_person; get diagnostics np = row_count; end if;
+  delete from halftime.issues where kind = 'report' and people <@ array_remove(array[p_visitor, p_person], null);
+  update halftime.issues set people = array_remove(array_remove(people, p_visitor), p_person)
+    where people && array_remove(array[p_visitor, p_person], null);
+  if n + np > 0 then insert into halftime.events (visitor, event, value) values ('deleted', 'data_deleted', (n + np)::text); end if;
+  return jsonb_build_object('ok', true, 'deleted', n, 'profile', np > 0);
+end $$;
+
+revoke all on function public.halftime_server_key_set(text), public.halftime_profile_save(text, jsonb), public.halftime_profile_get(text, text),
+  public.halftime_profile_delete(text, text), public.halftime_admin_profiles(text), public.halftime_forget(text, text) from public, anon, authenticated;
+grant execute on function public.halftime_profile_save(text, jsonb), public.halftime_profile_get(text, text), public.halftime_profile_delete(text, text),
+  public.halftime_admin_profiles(text), public.halftime_forget(text, text) to anon;
+-- (halftime_server_key_set stays callable only from the SQL editor)

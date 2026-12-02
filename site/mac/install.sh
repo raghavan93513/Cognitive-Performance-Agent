@@ -5,7 +5,7 @@
 # Applications folder (replacing an older copy), and opens it. Nothing else on your Mac is touched.
 # It also counts the install, so the team knows how many people installed and whether it worked: a random id for this
 # run, your macOS version, Apple or Intel chip, new or update, and which step failed if one did (plus, as for any
-# visit to the site, the approximate place from your internet address). No name, email or anything else.
+# visit to the site, your internet address, kept only for spam and abuse limits). No name, email or location.
 # To skip the count: curl -fsSL https://halftime-study.vercel.app/mac/install.sh | HALFTIME_NO_COUNT=1 bash
 set -euo pipefail
 ZIP="${HALFTIME_ZIP:-https://halftime-study.vercel.app/mac/Halftime.zip}"
