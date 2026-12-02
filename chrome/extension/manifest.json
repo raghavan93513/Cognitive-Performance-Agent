@@ -1,0 +1,44 @@
+{
+  "manifest_version": 3,
+  "name": "Halftime for Chrome",
+  "version": "0.3.0",
+  "description": "Counts how a Halftime study session splits between your picked Social, Video and Chat sites, other tabs, other apps and away. Halftime gets category minutes, never sites or web addresses.",
+  "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAsyYPGJlKKyMyq35iEj7mfl84Fcz6fI3H7JKevs4TnOxjiZEwixw+pVKAIFYVszqb5V9ygQ7ZMD8r3aC7dX+ZllkQI9iK2oowkCR6q4yXAnogiHqSeFp9QQ9K0UPFVqw4GhozVUq1vYu7gVxOMgW5cXa/oqk4WDdpkpbZGZ5fCuURL7q2J4C90Oxxh1T6ZR1NeD/EP0vGInIwMqjCJ+5ETxMDQHxutA7OZzWxqmaPbD5TLP/LlZ3RkDgbYYDc4ee9l6CJtrlthHVSES/TMOseMg1l8Fole5Y8c2zGgutofBGefkh0Miw55Pi3Yc6PpZ3DOXM6HPGQOFtccm8dkgMriQIDAQAB",
+  "minimum_chrome_version": "116",
+  "incognito": "not_allowed",
+  "background": {
+    "service_worker": "background.js",
+    "type": "module"
+  },
+  "permissions": [
+    "storage",
+    "idle",
+    "alarms",
+    "nativeMessaging"
+  ],
+  "optional_host_permissions": [
+    "*://*.instagram.com/*",
+    "*://*.tiktok.com/*",
+    "*://*.x.com/*",
+    "*://*.twitter.com/*",
+    "*://*.reddit.com/*",
+    "*://*.facebook.com/*",
+    "*://*.snapchat.com/*",
+    "*://*.pinterest.com/*",
+    "*://*.youtube.com/*",
+    "*://*.netflix.com/*",
+    "*://*.twitch.tv/*",
+    "*://*.discord.com/*",
+    "*://*.web.whatsapp.com/*",
+    "*://*.messenger.com/*",
+    "*://*/*"
+  ],
+  "action": {
+    "default_popup": "popup.html",
+    "default_title": "Halftime for Chrome"
+  },
+  "options_ui": {
+    "page": "options.html",
+    "open_in_tab": true
+  }
+}

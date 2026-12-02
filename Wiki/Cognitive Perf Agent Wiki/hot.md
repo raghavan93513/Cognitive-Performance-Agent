@@ -1,6 +1,6 @@
 ---
 title: Hot Cache
-updated: 2026-11-30T12:00:00Z
+updated: 2026-12-01T22:00:00Z
 ---
 
 # Hot Cache
@@ -8,6 +8,12 @@ updated: 2026-11-30T12:00:00Z
 *A ~500-word semantic snapshot of recent activity. Updated after every major write operation.*
 
 ## Recent Activity
+
+- [2026-12-01] **Halftime for Mac, after a 7-day persona week.** Anika (ICP_3, Fitbit) used the real Mac app for 7 simulated days: "meh" on a Mac, 5/10, 19 findings (5 major). See [[03-users/personas/icp-3-anika-sharma]].
+  - **All fixed** (commit 9bce97f): fixed-timer breaks reach a hidden window; before a tracker syncs, earlier nights count; "Keep going." adds up and stays quiet; late at night the card is "Time to stop for tonight?"; "since your last break" is real minutes everywhere. Week shows real totals and "% of plan done" (a finished session counts fully); HRV counts only below 1 SD; Not now asks again once.
+  - **Removed by Heramb:** Talk to someone (and its 988 line) and the survey offer. The landing card is now about Stop for tonight.
+  - **Laptop minutes (team test, OFF by default)** (commits 9bce97f, f3998b3): the Mac app sorts the front app into social / video / chat / other by bundle id, and splits browser tabs through the Halftime for Chrome extension (`chrome/`, protocol v5) in whichever Chromium browser it runs in. Only study time counts; app names show only in the menu bar, never sent. Stored as test data until the team's ADR and consent v5.
+  - **Also live today:** Request access (landing + sign-in), install counting (`mac_install`), and the Mac app reporting when notifications are off.
 
 - [2026-11-30/12-01] **Halftime's own tracker sign-ins, live.** `/v2` now offers WHOOP, Fitbit or No tracker.
   - **Fitbit** through Halftime's own Google Cloud project `halftime-study` (Testing mode; test users Heramb and Raghavan; read-only sleep and health-metrics scopes).
@@ -160,6 +166,8 @@ updated: 2026-11-30T12:00:00Z
 
 ## Active Threads
 
+- **Laptop minutes needs a team decision (ADR) and consent v5** before anyone outside the team turns it on; also an `/admin` column and "Delete my data" coverage. Protocol and status: `chrome/PROTOCOL.md`.
+- **Talk to someone was removed (Heramb, 2026-12-01)**, so the app no longer points anyone to a person or 988. The course grades escalation to a human: the team (CSO) should decide what replaces it.
 - **`/v2` to the team:** confirm the four screens, the new data and consent v2, and the link thresholds; then point `/app` at `/v2`, try it on a real iPhone, and build its laptop layout. See [[25-journal/2026-11-16-v2-phone-app]].
 - **Fix the landing page's false or unconfirmed claims before sharing the link:**
   - "never tells your … school";

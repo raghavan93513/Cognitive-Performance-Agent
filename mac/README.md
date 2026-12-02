@@ -44,6 +44,16 @@ session).
 | Menus | ⌘N start studying · ⌘B 5-minute break · ⇧⌘B 15-minute break · ⌘E end session · ⌘1 ⌘2 Today, Week · ⌘, Sources & privacy · ⌘R reload · ⌘+ ⌘− ⌘0 text size |
 | Offline | "Can't reach Halftime", and it reopens by itself when the connection is back |
 
+## Laptop minutes (team test, off by default)
+
+With `defaults write study.halftime.mac LaptopMinutes -bool YES`, the app also notes, during a session only, which
+kind of app is in front: social, video, chat, other, or a browser it can't look inside, by exact bundle id, decided on
+the Mac. With Halftime for Chrome (`../chrome/`, protocol in `../chrome/PROTOCOL.md`) it splits browser tabs too, in
+whichever Chromium browser the extension runs in. Breaks and time away never count. /v2 gets only counts per kind
+(drift reason, end-of-session line, Week comparison) and stores them as test data. App names appear only in the menu
+bar menu and are never sent or saved. The team still has to decide on it (ADR, consent v5) before anyone else uses it.
+`./laptop-test.sh` checks the app's side against the real relay.
+
 ## Test
 
 ```bash
@@ -51,7 +61,7 @@ session).
 node ../tools/qa/native-auth-test.mjs       # the sign-in server side
 ```
 
-`test.sh` starts `tools/site/serve.mjs` with test-only keys (no real accounts, and never the team's database), signs
+`test.sh` runs one at a time (a second run waits for the first). It starts `tools/site/serve.mjs` with test-only keys (no real accounts, and never the team's database), signs
 in a test person, and runs the real app with `--selftest` at test speed (a study minute per second) with a fake idle
 source. It checks the bridge, the window, the menus, a session in the menu bar, stepping away (idle, and a short and a
 long lock), the suggestion as a notification with the window hidden, Start break from it, ending the session, and
