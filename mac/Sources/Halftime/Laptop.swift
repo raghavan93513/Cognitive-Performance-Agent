@@ -56,6 +56,7 @@ final class ChromeLink {
     private var waiting: [String: ([String: Any]?) -> Void] = [:]
     private var counter = 0
     private(set) var ready = false
+    private(set) var browser: String?                   // the relay's browser (v5 hello), nil until it says
     var connected: Bool { clientFD >= 0 }
     var onChange: (() -> Void)?
 
@@ -111,7 +112,7 @@ final class ChromeLink {
     private func dropClient() {
         readSource?.cancel(); readSource = nil
         if clientFD >= 0 { close(clientFD); clientFD = -1 }
-        buffer.removeAll(); ready = false
+        buffer.removeAll(); ready = false; browser = nil
         let w = waiting; waiting = [:]; w.values.forEach { $0(nil) }
         onChange?()
     }
@@ -125,6 +126,7 @@ final class ChromeLink {
             let line = buffer[buffer.startIndex..<nl]; buffer.removeSubrange(buffer.startIndex...nl)
             guard line.count <= 4096, let o = (try? JSONSerialization.jsonObject(with: line)) as? [String: Any], let clean = Self.fromExtension(o) else { continue }
             if let r = clean["ready"] as? Bool { ready = r }
+            if clean["type"] as? String == "hello", let b = clean["browser"] as? String { browser = b }
             if clean["type"] as? String == "hello" { onChange?(); continue }
             if let rid = clean["rid"] as? String, let done = waiting.removeValue(forKey: rid) { done(clean) }
         }
@@ -150,10 +152,12 @@ final class ChromeLink {
         func isBool(_ v: Any?) -> Bool { (v as? NSNumber).map { CFGetTypeID($0) == CFBooleanGetTypeID() } ?? false }
         func isCount(_ v: Any?) -> Bool { guard let n = v as? NSNumber, !isBool(n) else { return false }; let d = n.doubleValue; return d >= 0 && d <= 1e7 && d == d.rounded() }
         func isTotals(_ v: Any?) -> Bool { guard let d = v as? [String: Any], Set(d.keys) == buckets else { return false }; return d.values.allSatisfy(isCount) }
+        func isBundleId(_ v: Any?) -> Bool { (v as? String).map { !$0.isEmpty && $0.count <= 128 && $0.allSatisfy { $0.isASCII && ($0.isLetter || $0.isNumber || $0 == "." || $0 == "-" || $0 == "_") } } ?? false }
         func isRid(_ v: Any?) -> Bool { (v as? String).map { !$0.isEmpty && $0.count <= 64 && $0.allSatisfy { $0.isASCII && ($0.isLetter || $0.isNumber || $0 == "-") } } ?? false }
         switch o["type"] as? String {
-        case "hello":
-            guard Set(o.keys).isSubset(of: ["type", "v", "ready"]), isCount(o["v"]), isBool(o["ready"]) else { return nil }
+        case "hello": // v5: the relay adds `browser`, the bundle id of the browser that launched it (absent if it can't tell)
+            guard Set(o.keys).isSubset(of: ["type", "v", "ready", "browser"]), isCount(o["v"]), isBool(o["ready"]) else { return nil }
+            if o["browser"] != nil && !isBundleId(o["browser"]) { return nil }
             return o
         case "reply":
             guard Set(o.keys).isSubset(of: ["type", "rid", "ok", "v", "ready", "running", "sec", "min", "switches"]), isBool(o["ok"]), isRid(o["rid"]) else { return nil }
@@ -197,10 +201,11 @@ final class LaptopMeter {
     var running: Bool { !sessionId.isEmpty }
 
     func setUp() {
-        guard Self.enabled else { removeManifest(); return }
+        let testing = ProcessInfo.processInfo.environment["HALFTIME_CHROME_SOCK"] != nil // laptop-test.sh: never touch the browsers' files
+        guard Self.enabled else { if !testing { removeManifest() }; return }
         link.listen()
-        writeManifest()
-        link.onChange = { [weak self] in self?.status() }
+        if !testing { writeManifest() }
+        link.onChange = { [weak self] in self?.status(); self?.attachChrome() } // a relay that connects mid-session joins it
         observer = NSWorkspace.shared.notificationCenter.addObserver(forName: NSWorkspace.didActivateApplicationNotification, object: nil, queue: .main) { [weak self] _ in self?.switched() }
         status()
     }
@@ -213,22 +218,39 @@ final class LaptopMeter {
         guard Self.enabled, !id.isEmpty, id != sessionId else { return }
         if running { finish(nil) }
         sessionId = id; self.speed = max(1, speed); startedAt = Date(); since = Date()
-        tally = [:]; appNames = [:]; chromeTotals = [:]; lastPeek = nil; minutes = []; minuteStart = [:]; chromeMeasured = false; pause = ""
+        tally = [:]; appNames = [:]; chromeTotals = [:]; lastPeek = nil; minutes = []; minuteStart = [:]; chromeMeasured = false; attaching = false; pause = ""
         current = bucketNow(); currentName = frontName()
-        if link.connected {
-            link.send(["type": "start", "id": id, "maxMin": 360]) { [weak self] r in
-                guard let self, self.sessionId == id else { return }
-                self.chromeMeasured = (r?["ok"] as? Bool) == true && (r?["ready"] as? Bool) == true
-                self.lastPeek = Dictionary(uniqueKeysWithValues: ChromeLink.buckets.map { ($0, 0) })
-            }
-        }
+        attachChrome()
         minuteTimer?.invalidate()
         let t = Timer(timeInterval: 60 / self.speed, repeats: true) { [weak self] _ in self?.minute() }
         t.tolerance = 2 / self.speed; RunLoop.main.add(t, forMode: .common); minuteTimer = t
     }
 
+    /// Ask the extension to count this session: at the start, or when its relay connects mid-session. Until it answers,
+    /// the browser is counted on the app side as "browser"; once it does, the browser's time is the extension's from
+    /// that moment, so nothing is counted twice (the live check, 2026-12-01: the first Chrome stretch went to "other").
+    private var attaching = false
+    private func attachChrome() {
+        guard running, link.connected, !chromeMeasured, !attaching else { return }
+        attaching = true
+        let id = sessionId
+        link.send(["type": "start", "id": id, "maxMin": 360]) { [weak self] r in
+            guard let self else { return }
+            self.attaching = false
+            guard self.sessionId == id, (r?["ok"] as? Bool) == true, (r?["ready"] as? Bool) == true else { return }
+            self.flush()               // the app side keeps what it counted up to now
+            self.chromeMeasured = true // from here on, the relay's browser in front is the extension's to split
+            self.lastPeek = Dictionary(uniqueKeysWithValues: ChromeLink.buckets.map { ($0, 0) })
+            self.current = self.bucketNow(); self.currentName = self.frontName()
+        }
+    }
+
     /// The session's state from /v2: away is its own bucket (never social or video); a break isn't counted at all.
-    func setState(_ state: String) { let p = state == "away" ? "away" : state == "break" ? "break" : ""; guard running, p != pause else { return }; flush(); pause = p; current = bucketNow(); currentName = frontName() }
+    func setState(_ state: String) {
+        let p = state == "away" ? "away" : state == "break" ? "break" : ""; guard running, p != pause else { return }
+        peekChrome(counted: pause.isEmpty) {} // the Chrome minutes up to this boundary belong to the state that's ending
+        flush(); pause = p; current = bucketNow(); currentName = frontName()
+    }
 
     /// The session ended (`ended` true) or was discarded: send the totals, or forget them.
     func finish(_ ended: Bool?) {
@@ -240,18 +262,29 @@ final class LaptopMeter {
             if link.connected { link.send(["type": "discard", "id": id]) { _ in } }
             sessionId = ""; return
         }
+        // Chrome's minutes are the pause-aware peeks (a last one now), never the extension's whole-session totals, which
+        // include breaks; `end` is asked only for the switches and to close the extension's count
+        // everything this session counted is copied now, so a new session starting before the last answer is untouched
+        let measured = chromeMeasured, wasStudying = pause.isEmpty, before = lastPeek, speed = self.speed
+        let snapshot = Snapshot(tally: tally, minutes: minutes, measured: chromeMeasured)
+        var chrome = chromeTotals
         let sendTotals: ([String: Any]?) -> Void = { [weak self] r in
             guard let self else { return }
-            var chrome = self.chromeTotals, switches: [String: Int] = [:]
-            if self.chromeMeasured, let m = r?["min"] as? [String: Any] {
-                chrome = [:]; for k in ["social", "video", "chat", "other", "paused"] { chrome[k] = ((m[k] as? NSNumber)?.doubleValue ?? 0) * 60 * self.speed }
-                if let sw = r?["switches"] as? [String: Any] { for k in ChromeLink.cats { switches[k] = (sw[k] as? NSNumber)?.intValue ?? 0 } }
-            }
-            var out = self.totals(id: id, chrome: chrome)
+            var switches: [String: Int] = [:]
+            if measured, let sw = r?["switches"] as? [String: Any] { for k in ChromeLink.cats { switches[k] = (sw[k] as? NSNumber)?.intValue ?? 0 } }
+            var out = self.totals(id: id, chrome: chrome, from: snapshot)
             if !switches.isEmpty { out["switches"] = switches } // Chrome only: how often the session moved into each
             self.report?("laptop", out)
         }
-        if chromeMeasured && link.connected { link.send(["type": "end", "id": id]) { sendTotals($0) } } else { sendTotals(nil) }
+        if measured && link.connected {
+            link.send(["type": "peek", "id": id]) { [weak self] r in
+                if wasStudying, let sec = r?["sec"] as? [String: Any] { // the last stretch, if it was study time
+                    let b = before ?? [:]
+                    for k in ["social", "video", "chat", "other", "paused"] { chrome[k, default: 0] += max(0, ((sec[k] as? NSNumber)?.doubleValue ?? 0) - (b[k] ?? 0)) * speed }
+                }
+                self?.link.send(["type": "end", "id": id]) { sendTotals($0) }
+            }
+        } else { sendTotals(nil) }
         sessionId = ""
     }
 
@@ -260,7 +293,10 @@ final class LaptopMeter {
     private func bucketNow() -> String {
         if !pause.isEmpty { return pause }
         let b = NSWorkspace.shared.frontmostApplication?.bundleIdentifier
-        if b == AppCategories.chrome && chromeMeasured { return "chrome" }
+        // the extension's split counts only for the browser its relay runs in (v5; Chrome when the relay can't say).
+        // Any other browser in front is "browser", unsplit: Arc in front while the extension lives in Chrome isn't Chrome.
+        let relayBrowser = (link.browser ?? AppCategories.chrome).lowercased()
+        if chromeMeasured, let b, b.lowercased() == relayBrowser { return "chrome" }
         return AppCategories.kind(b).rawValue
     }
 
@@ -302,22 +338,31 @@ final class LaptopMeter {
             self.report?("laptop", ["op": "minute", "id": id, "of": last.count, "drift": (d / 6).rounded() / 10, "top": (top?.value ?? 0) > 0 ? top!.key : "",
                                     "topMin": ((top?.value ?? 0) / 6).rounded() / 10, "source": self.chromeMeasured ? "chrome+apps" : "apps"])
         }
-        // the extension's Chrome tabs since the last peek (only while Chrome is measured)
-        if chromeMeasured && link.connected {
-            link.send(["type": "peek", "id": id]) { [weak self] r in
-                guard let self, self.sessionId == id else { return }
-                if let sec = r?["sec"] as? [String: Any] {
-                    let now = Dictionary(uniqueKeysWithValues: ChromeLink.buckets.map { ($0, (sec[$0] as? NSNumber)?.doubleValue ?? 0) })
-                    let before = self.lastPeek ?? Dictionary(uniqueKeysWithValues: ChromeLink.buckets.map { ($0, 0) })
-                    for k in ["social", "video", "chat", "other", "paused"] { self.chromeTotals[k, default: 0] += max(0, (now[k] ?? 0) - (before[k] ?? 0)) * self.speed }
-                    self.lastPeek = now
-                }
-                finishMinute()
-            }
-        } else { finishMinute() }
+        peekChrome(counted: pause.isEmpty, then: finishMinute)
     }
 
-    private func totals(id: String, chrome: [String: Double]) -> [String: Any] {
+    /// The extension's Chrome tabs since the last peek, added only for time spent studying. The extension doesn't know
+    /// about Halftime's breaks and away time (and keeps counting idle Video by design), so what it counted while the
+    /// session was on a break or away is skipped: the app's break and away win (live check, 2026-12-01).
+    /// `closing`: the session's last peek, answered after `finish` has already cleared the session
+    private func peekChrome(counted: Bool, closing: Bool = false, then: @escaping () -> Void) {
+        guard chromeMeasured && link.connected else { then(); return }
+        let id = sessionId
+        link.send(["type": "peek", "id": id]) { [weak self] r in
+            guard let self, closing || self.sessionId == id else { return }
+            if let sec = r?["sec"] as? [String: Any] {
+                let now = Dictionary(uniqueKeysWithValues: ChromeLink.buckets.map { ($0, (sec[$0] as? NSNumber)?.doubleValue ?? 0) })
+                let before = self.lastPeek ?? Dictionary(uniqueKeysWithValues: ChromeLink.buckets.map { ($0, 0) })
+                if counted { for k in ["social", "video", "chat", "other", "paused"] { self.chromeTotals[k, default: 0] += max(0, (now[k] ?? 0) - (before[k] ?? 0)) * self.speed } }
+                self.lastPeek = now
+            }
+            then()
+        }
+    }
+
+    private struct Snapshot { let tally: [String: Double]; let minutes: [[String: Double]]; let measured: Bool }
+    private func totals(id: String, chrome: [String: Double], from snap: Snapshot) -> [String: Any] {
+        let tally = snap.tally, minutes = snap.minutes, chromeMeasured = snap.measured
         var all = tally
         for (k, v) in chrome { all[k, default: 0] += v }
         func min(_ k: String) -> Int { Int(((all[k] ?? 0) / 60).rounded()) }
@@ -330,23 +375,41 @@ final class LaptopMeter {
                 "min": ["social": min("social"), "video": min("video"), "chat": min("chat"), "other": min("other"), "browser": min("browser"), "away": min("away"), "paused": min("paused")]]
     }
 
-    // MARK: Chrome's native-messaging manifest (written while the feature is on, removed when it's off)
-
-    private var manifestURL: URL {
-        FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent("Library/Application Support/Google/Chrome/NativeMessagingHosts/study.halftime.chrome.json")
+    // MARK: the relay's registration (native-messaging manifest) in each Chromium browser that's installed
+    // Same folders as chrome/dev/install-host.sh. A working registration (e.g. install-host.sh's copy in
+    // ~/Library/Application Support/Halftime) is left alone; the app writes its own only where there's none, where the
+    // registered relay is gone, or where it points into an app bundle and this copy runs from an Applications folder.
+    // Turned off, the app removes only registrations that point into an app bundle: never the installer's.
+    static let browserFolders = ["Google/Chrome", "Microsoft Edge", "BraveSoftware/Brave-Browser", "Arc/User Data", "Vivaldi", "Chromium"]
+    private static let bundled = "/Contents/MacOS/halftime-chrome-host"
+    private func manifestURLs() -> [URL] {
+        let support = FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent("Library/Application Support")
+        return Self.browserFolders.map { support.appendingPathComponent($0) }
+            .filter { FileManager.default.fileExists(atPath: $0.path) } // only browsers this person has
+            .map { $0.appendingPathComponent("NativeMessagingHosts/study.halftime.chrome.json") }
+    }
+    private func registeredPath(_ url: URL) -> String? {
+        guard let d = try? Data(contentsOf: url), let o = (try? JSONSerialization.jsonObject(with: d)) as? [String: Any] else { return nil }
+        return o["path"] as? String
     }
     private func writeManifest() {
         let host = Bundle.main.bundleURL.appendingPathComponent("Contents/MacOS/halftime-chrome-host")
         guard FileManager.default.isExecutableFile(atPath: host.path) else { return } // a build without the relay
+        let installed = ["/Applications/", FileManager.default.homeDirectoryForCurrentUser.path + "/Applications/"].contains { Bundle.main.bundleURL.path.hasPrefix($0) }
         let m: [String: Any] = ["name": "study.halftime.chrome", "description": "Halftime for Mac: minutes on social, video and chat sites during a study session",
                                 "path": host.path, "type": "stdio", "allowed_origins": ["chrome-extension://hgenhjkhjkkoenmjmggocollkdbdlond/"]]
         guard let data = try? JSONSerialization.data(withJSONObject: m, options: [.prettyPrinted, .withoutEscapingSlashes]) else { return }
-        try? FileManager.default.createDirectory(at: manifestURL.deletingLastPathComponent(), withIntermediateDirectories: true)
-        if (try? Data(contentsOf: manifestURL)) != data { try? data.write(to: manifestURL, options: .atomic) }
+        for url in manifestURLs() {
+            if let p = registeredPath(url) {
+                if p == host.path { continue }
+                let gone = !FileManager.default.isExecutableFile(atPath: p)
+                if !(gone || (installed && p.hasSuffix(Self.bundled))) { continue } // someone else's working relay
+            }
+            try? FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
+            try? data.write(to: url, options: .atomic)
+        }
     }
     private func removeManifest() {
-        guard let d = try? Data(contentsOf: manifestURL), let o = (try? JSONSerialization.jsonObject(with: d)) as? [String: Any],
-              let p = o["path"] as? String, p.hasSuffix("/Contents/MacOS/halftime-chrome-host") else { return } // only ours
-        try? FileManager.default.removeItem(at: manifestURL)
+        for url in manifestURLs() where registeredPath(url)?.hasSuffix(Self.bundled) == true { try? FileManager.default.removeItem(at: url) }
     }
 }
