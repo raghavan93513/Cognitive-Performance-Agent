@@ -325,7 +325,17 @@ final class SelfTest {
         check("menu bar ▸ Add 5 Minutes", both(menuItem("Add 5 Minutes"), ((await ses("S.brk.endAt") as? NSNumber)?.doubleValue ?? 0) > endBefore))
         check("the page's +5 min is then used up", await waitFor("!document.querySelector('[data-s=\"plus5\"]')", 2))
         await sleep(0.6)
-        check("the break card is fully shown after its fade-in", await waitFor("getComputedStyle(document.querySelector('.scard')).opacity === '1'", 2))
+        // WebKit pauses CSS animations while the page is hidden, and the page is hidden whenever the test window isn't
+        // on the Space you're looking at (a full-screen app, another desktop). Root cause of this check failing at
+        // random (2026-12-01): the card's fade-in sat at its first frame (opacity 0) because nobody could see it.
+        // So: watch the real fade when the page is visible; when it's hidden, finish the animation and check where it
+        // ends, which is what this check is about (the card ends fully shown, not stuck see-through).
+        var fadeOK = await waitFor("getComputedStyle(document.querySelector('.scard')).opacity === '1'", 2)
+        let pageState = (await js("document.visibilityState") as? String) ?? "?"
+        if !fadeOK && pageState == "hidden" {
+            fadeOK = (await js("(() => { const c = document.querySelector('.scard'); c.getAnimations().forEach((a) => a.finish()); return getComputedStyle(c).opacity === '1'; })()") as? Bool) == true
+        }
+        check("the break card is fully shown after its fade-in", fadeOK, "page is \(pageState)")
         await snapshot("10-break-manual")
         _ = await tap("break-end")
         check("End break (page)", await until(4) { self.state == "live" })
