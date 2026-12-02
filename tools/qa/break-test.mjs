@@ -38,7 +38,8 @@ eq("no nights in the window: S is missing", B.sleep(usual450, B.addDays(today, 5
 // HRV: z of ln(RMSSD) against the same tracker's 28 nights, once there are 14
 const base = run(20, B.addDays(today, -1), (i) => ({ hrv: i % 2 ? Math.round(Math.exp(4.1)) : Math.round(Math.exp(3.7)), src: "whoop4" }));
 const hz = B.hrv([...base, { date: today, hrv: Math.round(Math.exp(3.7)), src: "whoop4" }], today);
-near("HRV 1 SD-ish below usual gives H ≈ 0.49", hz.H, 0.49, 0.03);
+eq("HRV within 1 SD of usual is your usual: H = 0 (a small dip is noise, not a reason)", hz.H, 0);
+near("HRV about 2 SD below usual gives H ≈ 0.45", B.hrv([...base, { date: today, hrv: 33, src: "whoop4" }], today).H, 0.45, 0.03);
 eq("HRV above usual counts as 0", B.hrv([...base, { date: today, hrv: Math.round(Math.exp(4.3)), src: "whoop4" }], today).H, 0);
 eq("13 nights is still learning", B.hrv([...base.slice(-13), { date: today, hrv: 40, src: "whoop4" }], today).why, "learning");
 eq("another tracker's nights don't count", B.hrv([...base, { date: today, hrv: 40, src: "typed" }], today).why, "learning");

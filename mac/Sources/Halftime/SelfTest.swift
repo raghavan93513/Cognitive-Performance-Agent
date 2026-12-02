@@ -325,7 +325,10 @@ final class SelfTest {
         check("menu bar ▸ Add 5 Minutes", both(menuItem("Add 5 Minutes"), ((await ses("S.brk.endAt") as? NSNumber)?.doubleValue ?? 0) > endBefore))
         check("the page's +5 min is then used up", await waitFor("!document.querySelector('[data-s=\"plus5\"]')", 2))
         await sleep(0.6)
-        check("the break card is fully shown after its fade-in", await waitFor("getComputedStyle(document.querySelector('.scard')).opacity === '1'", 2))
+        // a window covered by other windows is "hidden" to WebKit, which pauses animations: then the card must be there with
+        // its fade-in waiting (it finishes when the window shows); visible, it must be fully shown
+        let faded = await waitFor("document.hidden ? !!document.querySelector('.scard.brk') && document.querySelector('.scard.brk').getAnimations().some((a) => a.animationName === 'rise') : getComputedStyle(document.querySelector('.scard')).opacity === '1'", 2)
+        check("the break card is fully shown after its fade-in", faded, faded ? "" : String(describing: await js("JSON.stringify([...document.querySelectorAll('.scard')].map((e) => ({ cls: e.className, op: getComputedStyle(e).opacity, anim: e.getAnimations().map((a) => a.animationName + ':' + a.playState + ':' + Math.round(a.currentTime || 0)) }))) + ' hidden=' + document.hidden + ' view=' + window.V2.view()") ?? ""))
         await snapshot("10-break-manual")
         _ = await tap("break-end")
         check("End break (page)", await until(4) { self.state == "live" })
@@ -345,10 +348,7 @@ final class SelfTest {
             check("Looks wrong: three choices", await waitFor("document.querySelectorAll('[data-s=\"wrong\"]').length === 3", 2))
             _ = await tap("wrong-back")
             check("Looks wrong ‹ Back", await waitFor("document.querySelector('[data-s=\"take\"]')", 2))
-            check("Talk to someone opens", both(await tap("talk"), (await sheetOn())))
-            check("it names who to talk to", await waitFor("/988|counsel|Counsel/.test(document.getElementById('sheet').textContent)", 2))
-            _ = await tap("sheet-close")
-            check("Cancel closes the sheet", !(await sheetOn()))
+            check("no Talk to someone on the card (removed 2026-12-01)", await waitFor("!document.querySelector('[data-s=\"talk\"]')", 2))
             check("Not now (menu bar)", both(menuItem("Not Now"), (await toast("OK. Halftime will ask again"))))
             check("the card goes until then", await until(3) { self.state == "live" })
             check("it asks again about 15 minutes later", await until(30) { self.state == "card" }, state)
@@ -379,7 +379,8 @@ final class SelfTest {
         _ = await tap("fin", "yes")
         _ = await tap("done")
         check("back on Today after the second session", await viewIs("today") && state == "none")
-        check("Today: two sessions kept", await waitFor("/2 sessions/.test(document.querySelector('main').textContent)", 2))
+        let twoKept = await waitFor("/2 sessions/.test(document.querySelector('main').textContent)", 2)
+        check("Today: two sessions kept", twoKept, twoKept ? "" : String(describing: await js("document.querySelector('main').innerText.replace(/\\n+/g, ' | ').slice(0, 600)") ?? ""))
 
         // no page errors anywhere, then sign out and the first-run page
         let errs = await js("JSON.stringify(window.__errs || [])") as? String ?? "?"

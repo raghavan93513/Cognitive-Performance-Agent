@@ -123,9 +123,7 @@ final class Tour {
         await step("see-why", ok: await waitFor("document.querySelector('.evs')", 2), expect: "each input, its weight and the sum")
         _ = await tap("why"); _ = await tap("wrong-open")
         await step("looks-wrong", ok: await waitFor("document.querySelectorAll('[data-s=\"wrong\"]').length === 3", 2), expect: "three ways it can be wrong")
-        _ = await tap("wrong-back"); _ = await tap("talk")
-        await step("talk-to-someone", ok: await waitFor("document.getElementById('sheet').classList.contains('on')", 2), expect: "who to talk to, 988")
-        _ = await tap("sheet-close"); _ = await tap("keep")
+        _ = await tap("wrong-back"); _ = await tap("keep")
         await step("not-now", ok: await waitFor("/ask again/.test(document.getElementById('toast').textContent)", 3), expect: "asks again in about 15 min")
         let again = await until(40) { self.state == "card" }
         _ = await tap("take")
@@ -157,16 +155,12 @@ final class Tour {
         _ = await tap("keep"); app.endSession(); _ = await tap("end-yes"); _ = await tap("fin", "yes")
         _ = await waitFor("window.V2.view() === 'done'", 3); _ = await tap("done")
 
-        // 7. a third session, so the survey comes up
+        // 7. a third session (the survey offer used to come up here)
         app.startStudying(); _ = await waitFor("window.V2.view() === 'setup'", 4)
         _ = await tap("len", "30"); _ = await tap("begin"); await sleep(4)
         app.endSession(); _ = await tap("end-yes"); _ = await tap("fin", "yes")
-        let sus = await waitFor("document.querySelector('[data-s=\"sus-start\"]')", 4)
-        await step("survey-offer", ok: sus, expect: "after 3 sessions: 10 quick questions, optional")
-        _ = await tap("sus-start")
-        await step("survey-question", ok: await waitFor("window.V2.view() === 'sus'", 3), expect: "one question at a time, 1 to 5")
-        for _ in 0..<10 { _ = await tap("sus", "4") }
-        await step("survey-done", ok: await waitFor("/Thank you/.test(document.querySelector('main').textContent)", 3), expect: "thanks, done")
+        // the survey offer was removed (Heramb, 2026-12-01): a third session's Done screen has only Done
+        await step("no-survey-offer", ok: await waitFor("!document.querySelector('[data-s=\"sus-start\"]') && !!document.querySelector('[data-s=\"done\"]')", 4), expect: "Done only, no survey offer")
         _ = await tap("done")
 
         // 8. Week, Sources & privacy, Delete my data (cancelled)
