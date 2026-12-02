@@ -1,0 +1,34 @@
+/* Halftime: the end-of-session insights built in plain code (C3, 2026-12-01). Shown after "Session N saved": what
+ * went well first, then one or two things to try next time. This is what everyone sees unless they turn on "AI session
+ * summary"; it's also the fallback when the AI answer fails its check, or there's no network. Same inputs as
+ * /api/insight (site/api/_insight.js), which are only derived numbers.
+ *   HalftimeInsight.template(inputs) → { went_well: [..], try_next: [..] }
+ */
+(function (root) {
+  "use strict";
+  const plural = (n, w) => `${n} ${w}${n === 1 ? "" : "s"}`;
+  const hm = (min) => { min = Math.round(min); const h = Math.floor(min / 60), m = min % 60; return h ? `${h} h${m ? " " + m + " min" : ""}` : `${m} min`; };
+
+  function template(i) {
+    const good = [], next = [], planned = i.planned_min || 0, studied = i.studied_min || 0;
+    // what went well
+    if (planned && studied >= planned * 0.9) good.push(`You studied ${studied} of the ${planned} minutes you planned.`);
+    else if (studied >= 20) good.push(`You put in ${studied} minutes of study.`);
+    if (i.taken > 0 && i.suggested > 0) good.push(i.taken === 1 ? "You took the break Halftime suggested." : `You took ${i.taken} of the breaks Halftime suggested.`);
+    else if (i.breaks > 0) good.push(`You took ${plural(i.breaks, "break")} when you needed ${i.breaks === 1 ? "it" : "them"}.`);
+    if (i.distraction_min === 0 && studied >= 15) good.push("No time in your distraction apps this session.");
+    if (i.busy > 0 && good.length < 2) good.push("You told Halftime when you were busy, so it asked again later instead.");
+    if (i.focus_better > 0 && good.length < 2) good.push("Your focus felt better after the break.");
+    if (!good.length) good.push(studied > 0 ? `You started, and studied ${studied} minutes. Starting is the hard part.` : "You started a session. Starting is the hard part.");
+
+    // one or two things to try
+    if (i.distraction_min >= 5) next.push(`${i.distraction_min} minutes went to your distraction apps. Try closing them before you start.`);
+    if (i.sleep_min != null && i.usual_sleep_min != null && i.sleep_min <= i.usual_sleep_min - 45) next.push(`You slept ${hm(i.sleep_min)}, less than your usual ${hm(i.usual_sleep_min)}. A shorter session and an earlier night may help tomorrow.`);
+    if ((i.skipped > 0 || i.not_tired > 0) && !(i.taken > 0) && next.length < 2) next.push("When the break comes up, try taking a short one even if it feels early. A few minutes away still counts.");
+    if (planned && studied < planned * 0.6 && next.length < 2) next.push(studied > 0 ? `Try planning closer to the ${studied} minutes you managed. A plan you finish feels better.` : "Try a shorter plan next time. A plan you finish feels better.");
+    if (i.tired_start >= 4 && next.length < 2) next.push("You started tired. Next time, take the first break a little sooner.");
+    if (!next.length) next.push("Keep the same plan next time, and notice whether the break timing feels right.");
+    return { went_well: good.slice(0, 2), try_next: next.slice(0, 2) };
+  }
+  root.HalftimeInsight = { template };
+})(typeof window !== "undefined" ? window : globalThis);

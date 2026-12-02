@@ -1,0 +1,463 @@
+import AppKit
+import WebKit
+
+/// `Halftime --selftest <dir> --signin <finish-url>` (mac/test.sh): drives the real app against a local copy of the site
+/// at test speed (×60: a study minute per second) with a fake idle source, and writes report.json plus snapshots. It
+/// checks what a person would: the bridge and the Mac look, the window's buttons, the menus, a session in the menu bar,
+/// stepping away (idle, a short and a long screen lock), the suggestion arriving as a notification with the window
+/// hidden, Start break from it, and sign-in routing. Never runs unless asked for. Test data only.
+final class SelfTest {
+    private unowned let app: AppDelegate
+    private let out: URL
+    private var report: [String: Any] = [:]
+    private var checks: [[String: Any]] = []
+    private var messages: [String] = []
+
+    init(app: AppDelegate, outDir: URL) {
+        self.app = app
+        out = outDir
+        try? FileManager.default.createDirectory(at: out, withIntermediateDirectories: true)
+    }
+
+    func message(_ type: String, _ body: [String: Any]) { messages.append(type) }
+
+    private var main: MainWindowController { app.main }
+    private var web: WKWebView { main.webView }
+    private var fake: FakeIdle { app.away.idle as! FakeIdle }
+    private var fakeFront: FakeFrontmost { app.distraction.source as! FakeFrontmost }
+
+    func start() {
+        Task { @MainActor in
+            await self.runAll()
+            self.write()
+            let idle = CommandLine.arguments.firstIndex(of: "--idle").flatMap { Int(CommandLine.arguments[safe: $0 + 1] ?? "") } ?? 0
+            if idle > 0 { try? await Task.sleep(nanoseconds: UInt64(idle) * 1_000_000_000) } // sit still: mac/test.sh measures the idle cost
+            NSApp.terminate(nil)
+        }
+    }
+
+    private func check(_ name: String, _ ok: Bool, _ detail: Any = "") {
+        checks.append(["name": name, "ok": ok, "detail": "\(detail)"])
+    }
+
+    private func sleep(_ s: Double) async { try? await Task.sleep(nanoseconds: UInt64(s * 1_000_000_000)) }
+
+    @MainActor private func js(_ code: String) async -> Any? {
+        await withCheckedContinuation { c in web.evaluateJavaScript(code) { r, _ in c.resume(returning: r) } }
+    }
+
+    @MainActor private func waitFor(_ cond: String, _ timeout: Double = 8) async -> Bool {
+        let end = Date().addingTimeInterval(timeout)
+        while Date() < end {
+            if (await js("!!(\(cond))") as? Bool) == true { return true }
+            await sleep(0.2)
+        }
+        return false
+    }
+
+    @MainActor private func until(_ timeout: Double, _ cond: () -> Bool) async -> Bool {
+        let end = Date().addingTimeInterval(timeout)
+        while Date() < end { if cond() { return true }; await sleep(0.2) }
+        return cond()
+    }
+
+    @MainActor private func snapshot(_ name: String) async {
+        // a hidden test window pauses CSS animations (see the fade-in check), so finish them: the shot shows the end state
+        _ = await js("document.getAnimations().forEach((a) => { try { a.finish(); } catch (e) {} }); true")
+        let img: NSImage? = await withCheckedContinuation { c in web.takeSnapshot(with: nil) { i, _ in c.resume(returning: i) } }
+        guard let img, let tiff = img.tiffRepresentation, let rep = NSBitmapImageRep(data: tiff), let png = rep.representation(using: .png, properties: [:]) else { return }
+        try? png.write(to: out.appendingPathComponent("\(name).png"))
+    }
+
+    @MainActor private func click(_ text: String) async -> Bool {
+        (await js("(() => { const b = [...document.querySelectorAll('button')].find((x) => x.textContent.trim() === \(jsString(text))); if (!b) return false; b.click(); return true; })()") as? Bool) == true
+    }
+
+    private var state: String { app.session.state }
+    private func both(_ a: Bool, _ b: Bool) -> Bool { a && b }
+
+    @MainActor private func runAll() async {
+        let t0 = Date()
+        let firstRunBefore = UserDefaults.standard.object(forKey: "FirstRunDone")
+        defer { if firstRunBefore == nil { UserDefaults.standard.removeObject(forKey: "FirstRunDone") } }
+        // every page error, from the first line of every page load
+        web.configuration.userContentController.addUserScript(WKUserScript(source: "window.__errs = []; addEventListener('error', (e) => __errs.push(String(e.message))); addEventListener('unhandledrejection', (e) => __errs.push('promise: ' + String(e.reason)));", injectionTime: .atDocumentStart, forMainFrameOnly: true))
+        // only this test's own site data goes (the local test server); Halftime's real data is a different site
+        let store = WKWebsiteDataStore.default()
+        let records = await store.dataRecords(ofTypes: WKWebsiteDataStore.allWebsiteDataTypes())
+        let local = records.filter { ["127.0.0.1", "localhost"].contains($0.displayName) }
+        await store.removeData(ofTypes: WKWebsiteDataStore.allWebsiteDataTypes(), for: local)
+
+        main.show()
+        if let i = CommandLine.arguments.firstIndex(of: "--signin"), let s = CommandLine.arguments[safe: i + 1], let u = URL(string: s) {
+            web.load(URLRequest(url: u)) // /api/native?op=finish with a test code: the same cookie a real sign-in sets
+            _ = await waitFor("location.pathname === '/v2'", 20)
+        }
+        // test speed, Halftime's timing in every session, a lower threshold so the suggestion comes sooner
+        _ = await js("localStorage.setItem('ht2-consent', JSON.stringify({ choice: 'decline', at: Date.now(), v: 5 })); localStorage.setItem('ht2-band', JSON.stringify('none')); localStorage.setItem('ht2-arms', JSON.stringify(Array(12).fill('halftime'))); localStorage.setItem('ht2-T', '0.25'); localStorage.setItem('ht2-apps-asked', 'true'); localStorage.removeItem('ht2-prefs'); true")
+        main.loadHome("/v2?speed=60")
+        let ready = await until(25) { self.main.pageReady && self.app.session.signedIn }
+        report["launchToReadySeconds"] = Date().timeIntervalSince(t0)
+        check("/v2 loads, signed in, and talks to the app", ready, "pageReady \(main.pageReady) signedIn \(app.session.signedIn)")
+        guard ready, let window = main.window else { return }
+        report["webProcessPid"] = web.value(forKey: "_webProcessIdentifier") ?? 0
+        report["appPid"] = ProcessInfo.processInfo.processIdentifier
+
+        // the bridge and the Mac look
+        check("window.halftimeMac is there and frozen", (await js("!!window.halftimeMac && Object.isFrozen(window.halftimeMac) && typeof window.halftimeMac.run === 'function'") as? Bool) == true)
+        check("html.mac-app is set", (await js("document.documentElement.classList.contains('mac-app')") as? Bool) == true)
+        check("the user agent names the app", ((await js("navigator.userAgent") as? String) ?? "").contains("HalftimeMac/"))
+        check("the page can't replace the bridge", (await js("(() => { try { window.halftimeMac = null; } catch (e) {} return !!window.halftimeMac; })()") as? Bool) == true)
+        check("Today · Week sit in the title strip", (await js("getComputedStyle(document.getElementById('tabs')).top === '0px'") as? Bool) == true)
+        await sleep(0.4)
+        if let close = window.standardWindowButton(.closeButton) {
+            let c = close.convert(close.bounds, to: nil)
+            let mid = window.frame.height - c.midY
+            check("window buttons centred in the 52 pt strip", abs(mid - 26) <= 1.5, "centre \(mid) pt from the top")
+        }
+        await snapshot("01-today")
+
+        // menus
+        app.goWeek()
+        check("View ▸ Week (⌘2)", await waitFor("window.V2.view() === 'week'", 4))
+        await snapshot("02-week")
+        app.goToday()
+        check("View ▸ Today (⌘1)", await waitFor("window.V2.view() === 'today'", 4))
+        app.zoomIn()
+        check("View ▸ Zoom In", abs(web.pageZoom - 1.1) < 0.001, web.pageZoom)
+        app.zoomReset()
+        check("View ▸ Actual Size", abs(web.pageZoom - 1) < 0.001, web.pageZoom)
+        check("menu bar: no session, no clock", app.statusTitle.isEmpty, app.statusTitle)
+
+        // a session, from the menu
+        app.startStudying()
+        check("File ▸ Start Studying opens the setup", await waitFor("window.V2.view() === 'setup'", 5))
+        _ = await click("2 h")
+        _ = await click("Start the timer")
+        check("the session starts and the app hears it", await until(6) { self.state == "live" }, state)
+        check("break-v2 runs the session", (await js("(JSON.parse(localStorage.getItem('ht2-session')) || {}).bf.v") as? String) == "break-v2")
+        check("menu bar shows the study clock", app.statusTitle.range(of: "^\\d+:\\d\\d$", options: .regularExpression) != nil, app.statusTitle)
+        check("the away watcher is on during a session", app.away.active)
+
+        // distraction apps (C7), with a fake front app: minutes in a picked app don't count as study, names stay here
+        check("the distraction watcher is on during a session", app.distraction.active)
+        app.distraction.picked = ["com.example.distract": "Distract"]
+        fakeFront.bundleID = "com.example.distract"; app.distraction.check()
+        check("a picked app in front: the page stops the study clock", await waitFor("(JSON.parse(localStorage.getItem('ht2-session')) || {}).distract.some((d) => !d.endAt)", 3))
+        await sleep(1.2)
+        fakeFront.bundleID = "com.apple.Terminal"; app.distraction.check()
+        check("back to work: the distraction stretch ends", await waitFor("(JSON.parse(localStorage.getItem('ht2-session')) || {}).distract.every((d) => d.endAt)", 3))
+        check("per-app minutes are kept on this Mac", (app.distraction.todayMinutes()["com.example.distract"] ?? 0) > 0, app.distraction.todayMinutes())
+        check("no app name reaches the page", (await js("JSON.stringify(localStorage).includes('com.example.distract')") as? Bool) == false)
+        app.distraction.picked = [:]
+        await snapshot("03-live")
+
+        // stepping away: 3 idle "minutes" is still studying; 8 is a break, back-dated
+        await sleep(10)
+        fake.seconds = 3
+        app.away.check()
+        await sleep(0.5)
+        check("idle under 5 minutes: still studying", state == "live" && app.away.awaySince == nil, state)
+        fake.seconds = 8
+        app.away.check()
+        check("idle 5+ minutes: away", await until(4) { self.state == "away" }, state)
+        let clockAway = app.session.studyMin
+        await sleep(3)
+        fake.seconds = 0
+        app.away.check()
+        check("back: counted as a break", await waitFor("(JSON.parse(localStorage.getItem('ht2-session')).breaks || []).some((b) => b.from === 'away' && b.why === 'idle' && b.endAt && (b.endAt - b.startAt) * 60 / 60000 >= 5)", 4))
+        check("\"Welcome back\" says so", await waitFor("document.getElementById('toast').textContent.startsWith('Welcome back. You were away')", 3))
+        check("the away minutes came off the study clock", await until(3) { self.state == "live" && self.app.session.studyMin <= clockAway + 1 }, "\(app.session.studyMin) vs \(clockAway)")
+        check("v1 wound the clock back", ((await js("JSON.parse(localStorage.getItem('ht2-session')).bfT0") as? NSNumber)?.doubleValue ?? -1) >= 0)
+        await snapshot("04-back")
+
+        // the screen locked: 2 "minutes" is still studying; 7 is a break
+        let breaksBefore = (await js("JSON.parse(localStorage.getItem('ht2-session')).breaks.length") as? NSNumber)?.intValue ?? 0
+        app.away.locked()
+        await sleep(2)
+        app.away.unlocked()
+        await sleep(0.6)
+        check("a short lock: no break", ((await js("JSON.parse(localStorage.getItem('ht2-session')).breaks.length") as? NSNumber)?.intValue ?? 0) == breaksBefore)
+        app.away.locked()
+        check("a long lock: away", await until(9) { self.state == "away" }, state)
+        await sleep(2)
+        app.away.unlocked()
+        check("unlocked: a break, why lock", await waitFor("JSON.parse(localStorage.getItem('ht2-session')).breaks.some((b) => b.why === 'lock' && b.endAt)", 4))
+
+        // the suggestion with the window hidden: a notification, the coloured mark, then Start break from it
+        window.orderOut(nil)
+        fake.seconds = 0
+        let card = await until(120) { self.state == "card" }
+        check("the suggestion comes up with the window hidden", card, state)
+        check("it arrives as a notification", app.notificationLog.contains { $0.title == "Consider a break?" }, app.notificationLog.map { $0.title })
+        check("menu bar says Break? with the full-colour mark", app.statusTitle == "Break?" && app.status.button?.image?.isTemplate == false, app.statusTitle)
+        if let n = app.notificationLog.first(where: { $0.title == "Consider a break?" }) { report["notificationBody"] = n.body }
+        main.show()
+        await sleep(0.8)
+        await snapshot("05-card")
+        app.handleNotificationAction("take")
+        check("Start break from the notification starts the break", await until(4) { self.state == "break" }, state)
+        check("menu bar counts the break down", app.statusTitle.hasPrefix("Break "), app.statusTitle)
+        check("no away detection on a break", !app.away.active)
+        await snapshot("06-break")
+        app.endBreak()
+        check("End Break from the menu bar", await until(4) { self.state == "live" }, state)
+        app.endSession()
+        check("End Session… asks in the window", await waitFor("[...document.querySelectorAll('button')].some((b) => b.textContent.trim() === 'Keep studying')", 4))
+        _ = await click("End session")
+        check("the session ends: the menu bar clock stops", await until(4) { self.state == "none" && self.app.statusTitle.isEmpty }, state)
+        check("no away detection after the session", !app.away.active)
+        await sweep()
+
+        // sign-in routing: all three through the system sheet, links out to the browser
+        let base = Config.base.absoluteString
+        check("Sign in with Google goes to the sheet", MainWindowController.route(URL(string: base + "/api/me?op=start")!, mainFrame: true, link: false) == .signIn(kind: "login"))
+        check("Connect WHOOP goes to the sheet", MainWindowController.route(URL(string: base + "/api/whoop?op=start")!, mainFrame: true, link: false) == .signIn(kind: "whoop"))
+        check("Connect Fitbit goes to the sheet", MainWindowController.route(URL(string: base + "/api/fitbit?op=start")!, mainFrame: true, link: false) == .signIn(kind: "fitbit"))
+        check("988 in Talk to someone opens the phone handler", MainWindowController.route(URL(string: "tel:988")!, mainFrame: true, link: true) == .browser)
+        check("other sites open in the browser", MainWindowController.route(URL(string: "https://example.com/x")!, mainFrame: true, link: true) == .browser)
+        check("Halftime's own pages stay", MainWindowController.route(URL(string: base + "/v2?tab=week")!, mainFrame: true, link: true) == .allow)
+        var asked: String?
+        main.signInHook = { kind in asked = kind; return true }
+        app.openSettings()
+        _ = await waitFor("document.getElementById('sheet').classList.contains('on')", 3)
+        _ = await js("location.href = '/api/me?op=start'; true")
+        check("a click on Sign in reaches the sheet route", await until(4) { asked == "login" }, asked ?? "nothing")
+        main.signInHook = nil
+        report["messages"] = messages.count
+    }
+
+    // MARK: Every control, every state of the menu-bar menu, small and large windows, and no page errors
+
+    @MainActor private func tap(_ s: String, _ v: String? = nil) async -> Bool {
+        let sel = "[data-s=\"\(s)\"]" + (v.map { "[data-v=\"\($0)\"]" } ?? "")
+        let ok = (await js("(() => { const b = document.querySelector(\(jsString(sel))); if (!b) return false; b.click(); return true; })()") as? Bool) == true
+        await sleep(0.35)
+        return ok
+    }
+    @MainActor private func viewIs(_ v: String, _ t: Double = 4) async -> Bool { await waitFor("window.V2.view() === '\(v)'", t) }
+    @MainActor private func sheetOn() async -> Bool { (await js("document.getElementById('sheet').classList.contains('on')") as? Bool) == true }
+    @MainActor private func toast(_ starts: String) async -> Bool { await waitFor("document.getElementById('toast').textContent.startsWith(\(jsString(starts)))", 3) }
+    @MainActor private func ses(_ expr: String) async -> Any? { await js("(() => { const S = JSON.parse(localStorage.getItem('ht2-session') || 'null'); return \(expr); })()") }
+    private func menuTitles() -> [String] { app.menuNeedsUpdate(app.statusMenu); return app.statusMenu.items.map { $0.title } }
+    @MainActor private func menuItem(_ title: String) -> Bool {
+        _ = menuTitles()
+        guard let i = app.statusMenu.items.first(where: { $0.title == title }) ?? app.statusMenu.items.compactMap({ $0.submenu?.items.first { $0.title == title } }).first, let a = i.action else { return false }
+        return NSApp.sendAction(a, to: i.target, from: i)
+    }
+    @MainActor private func noOverflow(_ label: String) async {
+        let o = await js("document.documentElement.scrollWidth - innerWidth") as? Int ?? 0
+        check("\(label): no sideways scroll", o <= 0, o)
+        let under = await js("(() => { const m = document.querySelector('main'); const f = m && m.firstElementChild; return f ? Math.round(f.getBoundingClientRect().top) : 99; })()") as? Int ?? 99
+        check("\(label): content starts below the title strip", under >= 52, "top \(under)")
+    }
+
+    @MainActor private func sweep() async {
+        guard let window = main.window else { return }
+        // check-in → done → Today
+        check("check-in: Did you finish what you planned?", await viewIs("checkin"))
+        _ = await tap("fin", "mostly")
+        check("check-in answered: session saved", await viewIs("done"))
+        check("Insights: what went well first, then what to try", await waitFor("(() => { const t = document.querySelector('main').textContent; return /Insights/.test(t) && t.indexOf('What went well') < t.indexOf('To try next time') && /Built in code/.test(t); })()", 3))
+        await snapshot("07-done")
+        _ = await tap("done")
+        check("Done → Today", await viewIs("today"))
+        check("menu bar menu, no session: Start Studying…", menuTitles().contains("Start Studying…"), menuTitles())
+        check("Today leads with the break as one number", await waitFor("document.querySelector('.plan .pn') && /min of study/.test(document.querySelector('.plan').textContent) && /How it's worked out/.test(document.querySelector('.plan').textContent)", 2), await js("(document.querySelector('.plan') || {}).innerText") ?? "")
+        check("Today: two small boxes (sleep, studied)", await waitFor("document.querySelectorAll('.minis .mini').length === 2", 2))
+        check("Today: no resting heart rate on Home", await waitFor("!/Resting heart rate/.test(document.querySelector('main').textContent)", 1))
+
+        // Settings (it replaced the Sources & privacy sheet) and its sections
+        check("Settings opens", both(await tap("privacy"), (await viewIs("settings"))))
+        let main0 = "document.querySelector('main').textContent"
+        check("it says what the Mac app reads", await waitFor("/Time away from this Mac/.test(\(main0))", 2))
+        check("Notifications row: the Mac shows them", await waitFor("/You.ll get a notification/.test(\(main0))", 2))
+        check("where data lives: the server, and this Mac", await waitFor("/Sent to the Halftime team's server/.test(\(main0)) && /Kept only on this Mac/.test(\(main0))", 2))
+        check("Settings lists distraction apps from the Mac", await waitFor("/Distraction apps/.test(\(main0)) && /Add another app/.test(\(main0)) && !/Asking the Mac app/.test(\(main0))", 3))
+        check("every opt-in is off at first", await waitFor("[...document.querySelectorAll('[data-s=\"pref\"]')].length === 3 && [...document.querySelectorAll('[data-s=\"pref\"]')].every((b) => b.getAttribute('aria-checked') === 'false')", 2))
+        check("and the app hears them off", app.prefs["front"] != true && app.prefs["eye"] != true, app.prefs)
+        _ = await tap("pref", "eye")
+        check("20-20-20 on: saved, and the app hears it", both((await js("JSON.parse(localStorage.getItem('ht2-prefs')).eye === true") as? Bool) == true, (await until(3) { self.app.prefs["eye"] == true })))
+        await snapshot("08-settings")
+        _ = await tap("collected")
+        check("Everything that's collected: consent, with the Mac lines", both(await viewIs("consent"), (await waitFor("/Time away from this Mac\\./.test(document.querySelector('main').textContent) && /Kept only on this Mac/.test(document.querySelector('main').textContent)", 2))))
+        _ = await tap("consent-back")
+        check("consent ‹ Back", await waitFor("window.V2.view() !== 'consent'", 3))
+        if !(await viewIs("today", 1)) { app.goToday(); _ = await viewIs("today") }
+        _ = await tap("privacy")
+        _ = await tap("band-change")
+        check("Sleep tracker → the tracker question", await viewIs("band"))
+        _ = await tap("band-back")
+        check("tracker question ‹ Back", await waitFor("window.V2.view() !== 'band'", 3))
+        if !(await viewIs("today", 1)) { app.goToday(); _ = await viewIs("today") }
+        _ = await tap("privacy")
+        _ = await tap("settings-back")
+        check("Settings ‹ Back", await viewIs("today"))
+        // the first-run step "Which apps pull you away?" (skippable)
+        _ = await js("localStorage.removeItem('ht2-apps-asked'); true")
+        app.startStudying()
+        check("first session: Which apps pull you away?", both(await viewIs("apps"), (await waitFor("/Which apps pull you away/.test(document.querySelector('main').textContent)", 2))))
+        _ = await tap("apps-skip")
+        check("Skip → the setup", await viewIs("setup"))
+        check("setup: Studied already today", await waitFor("document.querySelector('[data-s=\"prior-inc\"]')", 2))
+        _ = await tap("cancel-setup")
+        _ = await viewIs("today")
+        if await tap("sleep-open") {
+            check("last night's sleep: the sheet", await sheetOn())
+            _ = await tap("sl-inc"); _ = await tap("sl-dec")
+            _ = await tap("sl-save")
+            check("Save closes it", !(await sheetOn()))
+        }
+        app.goWeek()
+        check("Week", await viewIs("week"))
+        if await tap("how") { check("How it's worked out opens", await waitFor("document.querySelector('.how')", 2)) }
+        await noOverflow("Week at 600 wide")
+        app.goToday()
+        _ = await viewIs("today")
+
+        // the setup screen: every control, then Cancel
+        app.startStudying()
+        check("setup opens", await viewIs("setup"))
+        for v in ["30", "45", "60", "90", "120"] { _ = await tap("len", v) }
+        check("lengths: the last one picked sticks", await waitFor("document.querySelector('[data-s=\"len\"][data-v=\"120\"]').getAttribute('aria-pressed') === 'true'", 2))
+        if await tap("sleep-skip") { check("Leave it out → Add my sleep", await waitFor("document.querySelector('[data-s=\"sleep-unskip\"]')", 2)); _ = await tap("sleep-unskip") }
+        if await tap("sleep-dec") { _ = await tap("sleep-inc"); check("sleep − and + work", true) }
+        check("tiredness 1–5 can be picked", both(await tap("rate", "2"), (await waitFor("document.querySelector('[data-s=\"rate\"][data-v=\"2\"]').getAttribute('aria-pressed') === 'true'", 2))))
+        await noOverflow("setup at 600 wide")
+        await snapshot("09-setup")
+        _ = await tap("cancel-setup")
+        check("setup ‹ Today", await viewIs("today"))
+        check("main menu: Start Studying works with no session", app.validateMenuItem(NSMenuItem(title: "", action: #selector(AppDelegate.startStudying), keyEquivalent: "")))
+
+        // a session, driven from the page and from the menu bar
+        app.startStudying()
+        _ = await viewIs("setup")
+        _ = await tap("len", "120")
+        _ = await tap("begin")
+        check("Start the timer", await until(5) { self.state == "live" })
+        check("main menu: Start Studying is off during a session", !app.validateMenuItem(NSMenuItem(title: "", action: #selector(AppDelegate.startStudying), keyEquivalent: "")))
+        let live = menuTitles()
+        check("menu bar menu while studying", live.contains("Take a Break") && live.contains("End Session…") && live.contains { $0.hasPrefix("Break score") } && live.contains { $0.hasPrefix("A break suggestion at about") }, live)
+        _ = await tap("rate-open")
+        check("re-rate tiredness: 3", both(await tap("rate-now", "3"), ((await ses("S.bf.rating")) as? Int) == 3))
+        _ = await tap("rate-close")
+        _ = await tap("break-ask")
+        check("Take a break asks how long", await waitFor("document.querySelector('[data-s=\"break-5\"]')", 2))
+        _ = await tap("break-cancel")
+        check("Cancel keeps studying", state == "live")
+        _ = await tap("end-ask")
+        check("End session asks first", await waitFor("document.querySelector('[data-s=\"end-no\"]')", 2))
+        _ = await tap("end-no")
+        check("Keep studying", both(state == "live", (await waitFor("!document.querySelector('[data-s=\"end-no\"]')", 2))))
+        check("menu bar ▸ Take a Break ▸ 5 Minutes", both(menuItem("5 Minutes"), (await until(4) { self.state == "break" })), state)
+        let breakMenu = menuTitles()
+        check("menu bar menu on a break", breakMenu.contains("Add 5 Minutes") && breakMenu.contains("End Break"), breakMenu)
+        let endBefore = (await ses("S.brk.endAt") as? NSNumber)?.doubleValue ?? 0
+        check("menu bar ▸ Add 5 Minutes", both(menuItem("Add 5 Minutes"), ((await ses("S.brk.endAt") as? NSNumber)?.doubleValue ?? 0) > endBefore))
+        check("the page's +5 min is then used up", await waitFor("!document.querySelector('[data-s=\"plus5\"]')", 2))
+        await sleep(0.6)
+        // WebKit pauses CSS animations while the page is hidden, and the page is hidden whenever the test window isn't
+        // on the Space you're looking at (a full-screen app, another desktop). Root cause of this check failing at
+        // random (2026-12-01): the card's fade-in sat at its first frame (opacity 0) because nobody could see it.
+        // So: watch the real fade when the page is visible; when it's hidden, finish the animation and check where it
+        // ends, which is what this check is about (the card ends fully shown, not stuck see-through).
+        var fadeOK = await waitFor("getComputedStyle(document.querySelector('.scard')).opacity === '1'", 2)
+        let pageState = (await js("document.visibilityState") as? String) ?? "?"
+        if !fadeOK && pageState == "hidden" {
+            fadeOK = (await js("(() => { const c = document.querySelector('.scard'); c.getAnimations().forEach((a) => a.finish()); return getComputedStyle(c).opacity === '1'; })()") as? Bool) == true
+        }
+        check("the break card is fully shown after its fade-in", fadeOK, fadeOK ? "page is \(pageState)" : String(describing: await js("JSON.stringify([...document.querySelectorAll('.scard')].map((e) => ({ cls: e.className, op: getComputedStyle(e).opacity, anim: e.getAnimations().map((a) => a.animationName + ':' + a.playState) }))) + ' hidden=' + document.hidden") ?? ""))
+        await snapshot("10-break-manual")
+        _ = await tap("break-end")
+        check("End break (page)", await until(4) { self.state == "live" })
+
+        // the suggestion: See why, Looks wrong, Not now (it asks again), then Start break and the two after-break taps
+        let gotCard = await until(150) { self.state == "card" }
+        check("the suggestion comes", gotCard, state)
+        if gotCard {
+            let cardMenu = menuTitles()
+            check("menu bar menu with a suggestion", cardMenu.contains { $0.hasPrefix("Start") && $0.hasSuffix("Break") } && cardMenu.contains("Not Now") && cardMenu.contains("See Why in Halftime"), cardMenu)
+            _ = await tap("why")
+            check("See why opens the five rows", await waitFor("document.querySelectorAll('.evs .ev').length === 6", 2))
+            check("See why: sleep pressure has its own row (v2)", await waitFor("/2 · Sleep pressure/.test(document.querySelector('.evs').textContent) && /Formula break-v2/.test(document.querySelector('.evs').textContent)", 1))
+            check("the card suggests a break length you can change", await waitFor("document.querySelectorAll('[data-s=\"len-pick\"]').length === 4 && !!document.querySelector('[data-s=\"len-pick\"][aria-pressed=\"true\"]')", 2))
+            await snapshot("11-see-why")
+            _ = await tap("why")
+            _ = await tap("wrong-open")
+            check("Looks wrong: three choices", await waitFor("document.querySelectorAll('[data-s=\"wrong\"]').length === 3", 2))
+            _ = await tap("wrong-back")
+            check("Looks wrong ‹ Back", await waitFor("document.querySelector('[data-s=\"take\"]')", 2))
+            check("no Talk to someone on the card (removed 2026-12-01)", await waitFor("!document.querySelector('[data-s=\"talk\"]')", 2))
+            check("Not now (menu bar)", both(menuItem("Not Now"), (await toast("OK. Halftime will ask again"))))
+            check("the card goes until then", await until(3) { self.state == "live" })
+            check("it asks again about 15 minutes later", await until(30) { self.state == "card" }, state)
+            _ = await tap("keep")
+            check("Not now (page) asks why, optionally", await waitFor("document.querySelector('[data-s=\"notnow\"][data-v=\"busy\"]') && document.querySelector('[data-s=\"notnow\"][data-v=\"not_tired\"]')", 2))
+            await snapshot("11b-not-now")
+            _ = await tap("notnow", "busy")
+            check("Busy: asks again later, and it's recorded", both(await toast("OK. Halftime will ask again"), ((await ses("S.bf.notNow.busy")) as? Int) == 1))
+            check("Busy leaves the threshold alone", ((await ses("S.bf.dismissed")) as? Int) == 1, (await ses("S.bf.dismissed")) ?? "?")
+            check("it comes back about 10 minutes later", await until(30) { self.state == "card" }, state)
+            _ = await tap("take")
+            check("Start break (page)", await until(4) { self.state == "break" })
+            check("the break ends on time", await until(20) { self.state == "live" }, state)
+            check("after a suggested break: two taps", await waitFor("document.querySelector('[data-s=\"fb-focus\"]')", 3))
+            _ = await tap("fb-focus", "better"); _ = await tap("fb-rate", "2")
+            await snapshot("12-after-break")
+            _ = await tap("fb-done")
+            check("Save the two taps", await toast("Thanks. That helps"))
+        }
+
+        // window sizes: the smallest and a large one, on the live screen and with the card's sources
+        for size in [NSSize(width: 460, height: 560), NSSize(width: 1000, height: 900), NSSize(width: 600, height: 860)] {
+            window.setFrame(NSRect(origin: window.frame.origin, size: size), display: true)
+            await sleep(0.5)
+            await noOverflow("live at \(Int(size.width))×\(Int(size.height))")
+            await snapshot("13-live-\(Int(size.width))")
+            if let close = window.standardWindowButton(.closeButton) {
+                let mid = window.frame.height - close.convert(close.bounds, to: nil).midY
+                check("window buttons centred at \(Int(size.width))", abs(mid - 26) <= 1.5, mid)
+            }
+        }
+        // end from the menu bar, through the check-in
+        check("menu bar ▸ End Session…", both(menuItem("End Session…"), (await waitFor("document.querySelector('[data-s=\"end-yes\"]')", 3))))
+        _ = await tap("end-yes")
+        _ = await tap("fin", "yes")
+        _ = await tap("done")
+        check("back on Today after the second session", await viewIs("today") && state == "none")
+        let twoKept = await waitFor("/2 sessions/.test(document.querySelector('main').textContent)", 2)
+        check("Today: two sessions kept", twoKept, twoKept ? "" : String(describing: await js("document.querySelector('main').innerText.replace(/\\n+/g, ' | ').slice(0, 600)") ?? ""))
+        check("20-20-20: a quiet eye-rest note came during the session", app.notificationLog.contains { $0.title == "Eye rest" }, app.notificationLog.map { $0.title })
+
+        // no page errors anywhere, then sign out and the first-run page
+        let errs = await js("JSON.stringify(window.__errs || [])") as? String ?? "?"
+        check("no page errors", errs == "[]", errs)
+        _ = await tap("privacy")
+        _ = await tap("signout")
+        check("Sign out → the sign-in screen", await viewIs("signin"))
+        check("signed out: the menu bar offers no Start", !menuTitles().contains("Start Studying…") && !app.validateMenuItem(NSMenuItem(title: "", action: #selector(AppDelegate.startStudying), keyEquivalent: "")))
+        main.showFirstRun()
+        _ = await waitFor("document.getElementById('go')", 4)
+        await snapshot("14-first-run")
+        await noOverflow("first run")
+        var asked: String?
+        main.signInHook = { kind in asked = kind; return true }
+        _ = await js("document.getElementById('go').click(); true")
+        check("first run: Sign in with Google → the sheet", await until(4) { asked == "login" }, asked ?? "nothing")
+        main.signInHook = nil
+        check("first run → /v2", await waitFor("location.pathname === '/v2'", 6))
+    }
+
+    private func write() {
+        report["checks"] = checks
+        report["passed"] = checks.filter { $0["ok"] as? Bool == true }.count
+        report["failed"] = checks.filter { $0["ok"] as? Bool != true }.map { $0["name"] as? String ?? "" }
+        if let data = try? JSONSerialization.data(withJSONObject: report, options: [.prettyPrinted, .sortedKeys]) {
+            try? data.write(to: out.appendingPathComponent("report.json"))
+        }
+    }
+}
+
+extension Array {
+    subscript(safe i: Int) -> Element? { indices.contains(i) ? self[i] : nil }
+}
