@@ -14,9 +14,9 @@ Heramb Chaudhari · Raghavan Vaidhyaraman (repo owner) · Alexa Kafka · Yulee K
 ## Ground rules (the course grades these; skills check them)
 1. **Grounded:** every suggestion shows its reason and its source records.
 2. **Honest uncertainty:** abstain ("not enough data") rather than guess; escalate to a human when that is the right call.
-3. **The LLM never computes the score.** Numeric code makes the estimate; the LLM explains it.
+3. **The LLM never computes the score.** Numeric code makes the estimate; the LLM explains it. A hosted LLM is allowed for explanation only (today: the end-of-session summary, `site/api/insight.js`), opt-in and off by default, given derived numbers only, and its output is checked in code before anyone sees it (decided by Raghavan with the team, 2026-12-01).
 4. **Wellness, not medicine:** no diagnosis language or clinical authority.
-5. **Privacy by design:** default-deny collection (no keystrokes, screenshots, URLs, message contents); consent by source and purpose; only minimal derived context reaches a hosted LLM.
+5. **Privacy by design:** default-deny collection (no keystrokes, screenshots, URLs, message contents, location); consent by source and purpose; only minimal derived numbers reach a hosted LLM (never a name, email, id, notes or app names).
 6. **No polished UI over hardcoded data.** Synthetic data is always labelled synthetic.
 7. **Public repo:** no secrets, no real participant data, no personal emails in committed files.
 

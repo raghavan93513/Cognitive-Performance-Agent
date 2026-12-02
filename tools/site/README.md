@@ -246,7 +246,7 @@ curl -s "https://halftime-study.vercel.app/api/push?op=config"
 5. Ask each tester to turn Notifications off and on again in the You tab. A phone's push address is tied to the key it subscribed with, so pushes to old addresses are rejected until it re-subscribes. (This step follows from how Web Push works. It has not been tried on this project.)
 
 ### Consent, honesty and delete
-- **The consent screen** lists everything saved: sessions, typed sleep, check-in and survey answers, usage analytics, device, IP address and rough location, the login name, and a push address if notifications are on. It also lists what is not saved.
+- **The consent screen** lists everything saved: sessions, typed sleep, check-in and survey answers, usage analytics, device and IP address (spam limits only; no location since 2026-12-01), and a push address if notifications are on. In `/v2` (consent v5) it's split into "Sent to the Halftime team's server" and "Kept only on this Mac / phone", and adds the profile (name, email, consent, settings), distraction-app totals and the opt-in AI summary.
 - **Agree and join** or **Use it without sharing.** The second turns all analytics off on that phone and disables push, because push needs the server to keep an address.
 - **The You tab** has a "Share with the team" switch, "What's collected" and "Delete my data".
 - **Delete my data** → `/api/forget` → `public.halftime_forget(visitor)`. It deletes that visitor's events, push address and queue, leaves one anonymous `data_deleted` marker, then clears the phone.
@@ -430,7 +430,7 @@ address, **`/v2`**, so the live `/app` keeps working unchanged until the team co
 - `site/v2.html`: the page and its CSS (the Island + Forecast look: paper ground, a black card that speaks, one mint accent).
 - `site/assets/v2.js`: the app. It reuses `RULE` v0, the study tasks and the SUS score from `site/assets/study.js`
   (loaded, never started), so there is one timing rule. Same push server, `/api/collect` and `/api/forget`.
-- `site/assets/link.js`: the comparison, method `link-v0` (plain code, no AI). Tests: `node tools/qa/link-test.mjs`.
+- `site/assets/link.js`: the comparison, method `link-v0` (plain code). Tests: `node tools/qa/link-test.mjs`.
 - `site/manifest-v2.webmanifest`: the Home Screen app opens `/v2`.
 - `site/sw.js`: a tapped notification for a `/v2` session opens `/v2` (it keeps its session id in the cache as `/__v2study`); everything else opens `/app` as before.
 - `site/assets/track.js`: honours `window.HT_HOLD` (see below); nothing else changed.
@@ -445,8 +445,8 @@ address, **`/v2`**, so the live `/app` keeps working unchanged until the team co
    the study task). Then "38 of 50 min kept · out of view 6 times".
 4. **Week:** seven pairs (night bar against your usual, kept minutes), the link with its night counts and
    "could be chance", how it's worked out, and your sessions.
-- **Sources & privacy** (sheet): what it reads, what it can't see, Share with the team, Notifications, Sleep
-  tracker, everything collected, Delete my data.
+- **Settings** (a full page since 2026-12-01; it replaced the Sources & privacy sheet): account, where data lives,
+  sharing, permissions, distraction apps, reminders and AI, study, help. See "Raghavan's feedback" below.
 - **Talk to someone** (sheet): campus counseling (contact still to be confirmed by the team), someone you trust,
   988 and 911. On the card, and on Today when 3 of the last 5 logged nights were under 6 h.
 
@@ -484,3 +484,40 @@ console errors. In Safari on the iOS 26.5 Simulator (iPhone 17): Today, consent,
 suggestion card, a walk and the end ask. Safari found two bugs Chrome didn't (a sticky action bar sent taps to the
 field under it; a hidden backdrop tinted Safari's bars), both fixed. **Not checked:** a real iPhone, a notification on a
 locked phone, the Home Screen app, the laptop layout.
+
+## Raghavan's feedback (2026-12-01, branch `raghavan-feedback`)
+
+Decided by Raghavan with the team; decision records `20-decisions/adr-002` to `adr-005` in the wiki.
+
+- **break-v2** (`site/assets/break.js`, next to v1, which is unchanged): sleep counts most, one short night counts in
+  full, HRV after 7 nights at the smallest weight, a 10/15/20-minute break by fatigue, and "Busy / Not tired yet"
+  after Not now (only "Not tired yet" moves T). Evidence: `12-research/break-v2-evidence.md`; card and simulation:
+  `04-agent-engine/alg-01-break-v2.md`, `research/algo/ALG-01-break-v2/sim.mjs`. Tests: `node tools/qa/break-test.mjs`.
+- **No location** (C1): `/api/collect` no longer reads Vercel's place headers; the migration empties the old columns and
+  a trigger keeps them empty. The IP address stays, for spam and abuse limits only. `/admin` has no Places card.
+- **AI session summary** (C3, opt-in, off by default): `POST /api/insight` sends one session's derived numbers only
+  (`site/api/_insight.js` keeps a fixed list) to OpenAI, then a validation step in code checks every number against
+  the inputs, bans medical words and anything not sent. Pass or fail is logged, never the text. Otherwise, and on any
+  failure, the code-built summary (`site/assets/insight.js`) shows. 12 calls an hour per person, 9 s timeout.
+  Tests: `node tools/qa/insight-test.mjs`.
+- **Accounts** (C6): `halftime.profiles` (coded id, name, email, created, consent, settings), only for signed-in people
+  who agreed to share (consent v5); removed if they turn sharing off. Written and read only by `/api/me` through
+  `halftime_profile_save` / `_get` / `_delete`, which check a server key. An older consent version is asked again. Delete my data deletes it too;
+  `/admin` shows names and emails next to coded ids.
+- **Distraction apps** (C7, Mac app): the frontmost app only (`NSWorkspace`, no permission); names and per-app
+  minutes stay on the Mac; `/v2` hears only start/stop and sends the session's total (`study_end.distract_min`).
+- **Reminders** (C8, Mac app, opt-in): bring the window forward for a break; the 20-20-20 eye note.
+- **Week**: a divider between Night and Studied; tap a night to edit it (marked "edited", wins over a tracker).
+- **"Studied already today"** at setup and in Settings, today only; it adds to Studied today and the day's load.
+
+### Environment (Vercel → Settings → Environment Variables, Production)
+- `OPENAI_API_KEY`: the AI summary. Without it the summary is the code-built one. Locally: a git-ignored `.env` at the
+  repo root (`tools/site/serve.mjs` reads only `OPENAI_API_KEY` and `OPENAI_MODEL`; `mac/test.sh` turns it off).
+- `OPENAI_MODEL` (optional): default `gpt-4o-mini`.
+- `HALFTIME_DB_KEY`: a long random value (32+ characters) for the profile functions. The same value goes into
+  Supabase once: `select public.halftime_server_key_set('<the same value>');` in the SQL editor. Without it, no
+  profiles are stored and the app works as before.
+
+### Supabase (SQL editor, once)
+Run the section of `tools/site/supabase.sql` headed `2026-12-01 · raghavan-feedback`, then the key line above.
+

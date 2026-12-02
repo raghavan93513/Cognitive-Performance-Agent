@@ -1,6 +1,6 @@
 ---
 title: Hot Cache
-updated: 2026-11-30T12:00:00Z
+updated: 2026-12-01T22:30:00Z
 ---
 
 # Hot Cache
@@ -8,6 +8,12 @@ updated: 2026-11-30T12:00:00Z
 *A ~500-word semantic snapshot of recent activity. Updated after every major write operation.*
 
 ## Recent Activity
+
+- [2026-12-01] **Raghavan's feedback round, on branch `raghavan-feedback`** (draft PR into `heramb-setup+context`; not merged, not deployed). The team confirmed the data changes.
+  - **break-v2** for new sessions: sleep counts most (the worse of last night and the 3-night mean, up to 5 h short), HRV after 7 nights at the smallest weight, break length 10/15/20, "Busy / Not tired yet" after Not now. v1 unchanged. See [[12-research/break-v2-evidence]] and [[04-agent-engine/alg-01-break-v2]].
+  - **Privacy:** no location; a two-column "server vs this device" list; consent v5 (asked again); profiles with name and email only for people who share. See [[20-decisions/adr-002-no-location]], [[20-decisions/adr-004-accounts-in-supabase]].
+  - **New:** insights after each session (code-built; an opt-in AI summary checked in code, [[20-decisions/adr-003-ai-session-summary]]), "studied already today", edit past nights in Week, distraction apps on the Mac ([[20-decisions/adr-005-distraction-apps]]), bring-to-front and 20-20-20 reminders, a full Settings page.
+  - **Waiting on Raghavan:** run the Supabase migration and key line, add `OPENAI_API_KEY` and `HALFTIME_DB_KEY` in Vercel, then deploy.
 
 - [2026-11-30/12-01] **Halftime's own tracker sign-ins, live.** `/v2` now offers WHOOP, Fitbit or No tracker.
   - **Fitbit** through Halftime's own Google Cloud project `halftime-study` (Testing mode; test users Heramb and Raghavan; read-only sleep and health-metrics scopes).
