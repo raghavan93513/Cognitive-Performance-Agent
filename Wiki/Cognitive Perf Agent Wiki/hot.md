@@ -1,6 +1,6 @@
 ---
 title: Hot Cache
-updated: 2026-12-01T22:30:00Z
+updated: 2026-12-03T12:15:00Z
 ---
 
 # Hot Cache
@@ -8,6 +8,13 @@ updated: 2026-12-01T22:30:00Z
 *A ~500-word semantic snapshot of recent activity. Updated after every major write operation.*
 
 ## Recent Activity
+
+- [2026-12-03] **Formula audit & revision of `break-v2`** (`site/assets/break.js`, `site/assets/v2.js`, `site/index.html`, `tools/qa/break-test.mjs`, `research/algo/ALG-01-break-v2/`). Fixed 7 defects against peer-reviewed sleep/cognitive/HRV evidence while keeping `v0`/`v1` untouched for historical replay and preserving `SelfTest.swift` invariants:
+  - **Chronic sleep floor + cumulative debt:** personal baseline floored at `420` min (7 h AASM/SRS), recency-weighted 3-night accumulation (`lastShort + max(0, 0.45·priorShort − 0.50·lastSurplus)`) with partial recovery.
+  - **Two-Process sleep pressure:** `P = 1 − (1−S)(1−W)(1−0.35·C)` with `C` biological night (`23:00–06:00`), compounding sleep debt, wake duration, and circadian low.
+  - **HRV calibration + UI alignment:** `sd = max(sdRaw, 0.08)` floor and `H = clip((-z - 0.5)/1.5)` (0.5 SD SWC deadzone), plus synced `See why` arithmetic strings and landing-page demo (`site/index.html` now runs `HalftimeBreak.v2`).
+  - **Pacing:** `FLOOR2 = 15` min minimum stretch, `RECOVER2 = 10` min micro-break reset, and composite `breakLen` (`q = clip(0.90·P + 0.45·F + 0.48·L)`).
+  - See [[04-agent-engine/alg-01-break-v2]] and [[12-research/break-v2-evidence]].
 
 - [2026-12-01] **Raghavan's feedback round, on branch `raghavan-feedback`** (draft PR into `heramb-setup+context`; not merged, not deployed). The team confirmed the data changes.
   - **break-v2** for new sessions: sleep counts most (the worse of last night and the 3-night mean, up to 5 h short), HRV after 7 nights at the smallest weight, break length 10/15/20, "Busy / Not tired yet" after Not now. v1 unchanged. See [[12-research/break-v2-evidence]] and [[04-agent-engine/alg-01-break-v2]].
