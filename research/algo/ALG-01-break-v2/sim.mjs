@@ -8,8 +8,8 @@ const win = {}; vm.runInNewContext(readFileSync(fileURLToPath(new URL("../../../
 const B = win.HalftimeBreak, V1 = B.v1, V2 = B.v2, T = 0.40, today = "2026-12-01";
 
 // usual sleep 7 h, woke at 7:00; `recent` are the last nights, oldest first, ending last night
-const nights = (recent, hrv) => {
-  const all = [...Array(14).fill(420), ...recent];
+const nights = (recent, hrv, baseSleep = 420) => {
+  const all = [...Array(14).fill(baseSleep), ...recent];
   return all.map((m, i) => ({ date: B.addDays(today, i - all.length + 1), sleepMin: m, wakeMin: 420, ...(hrv ? { hrv: hrv(i, all.length), src: "sim" } : {}) }));
 };
 const at = (h) => new Date(2026, 11, 1, h, 0).getTime();
@@ -25,6 +25,7 @@ const scen = [
   ["Rested (7 h, usual 7 h)", nights([420, 420, 420])],
   ["5 h last night", nights([420, 420, 300])],
   ["5 h three nights running", nights([300, 300, 300])],
+  ["Chronic 5.5 h sleeper (usual 5.5 h)", nights([330, 330, 330], null, 330)],
   ["2 h last night, normal before", nights([420, 420, 120])],
   ["2 h three nights running", nights([120, 120, 120])],
   ["No data (no tracker, nothing typed)", []],
