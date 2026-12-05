@@ -9,7 +9,7 @@ lifecycle: draft
 lifecycle_changed: 2026-12-01
 tier: core
 created: 2026-12-01T22:00:00Z
-updated: 2026-12-01T22:00:00Z
+updated: 2026-12-05T19:00:00Z
 relationships:
   - target: "[[12-research/break-v2-evidence]]"
     type: derived_from
@@ -44,7 +44,8 @@ ALG-01 — break-v2  · status: adopted for new sessions · owner: Raghavan (dec
 - **t** is active minutes since the start or the last break. Minutes in apps the student marked as distracting are not counted (Mac app, C7).
 - **T** starts at 0.40 and stays in [0.25, 0.60], as in v1. After **Not now**, an optional follow-up: *Busy right now* asks again in 10 min and leaves T alone; *Not tired yet* (or no answer, as before) moves T up by 0.02 after the session. A break the student takes before B reaches T moves T down by 0.02.
 - **Break length:** take the largest of P, F and L at that moment. Below 1/3 → 10 min; from 1/3 → 15 min; from 2/3 → 20 min. The card names what made it longer.
-- **Floors and caps:** never before 10 active minutes; S, W, L, H each capped at 1; a 15-minute break fully resets t (shorter ones wind it back in proportion, as v1).
+- **Floors and caps:** never before 10 active minutes; S, W, L, H each capped at 1; a 15-minute break (or pause) fully resets t (shorter ones wind it back in proportion, as v1).
+- **Time away from the Mac (2026-12-05, Raghavan):** away stretches rest you less than a break you take. The first 5 minutes away don't wind t back; after that it winds back by (minutes away − 5) ÷ 15, so 10 min takes off a third and 20 min is a full reset. Reason: in one of Raghavan's 45-minute sessions, 8 away stretches each undid the build-up and no break was ever suggested. A design choice, not a study result. ^[inferred]
 - **Missing inputs count as 0**, so less data never brings a break earlier. With no data at all it is a 60-minute timer, the same as v1.
 
 ## Card

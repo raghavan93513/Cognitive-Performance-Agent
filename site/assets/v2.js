@@ -346,10 +346,11 @@
   // t: active minutes since the start or the last break (v1: what a short break left of it, S.bfT0, carries on)
   const sinceBreakMin = (at = Date.now()) => (S.bfT0 || 0) + studyMin(at) - (S.bfFrom != null ? S.bfFrom : 0);
   // after any break, suggested, taken, or away from the Mac: v0 starts D again; v1 winds t back by the break's length
-  function afterBreakBf(startAt, endedAt) {
+  // kind "away": time away from the Mac rests you less than a break you take (break-v2, 2026-12-05)
+  function afterBreakBf(startAt, endedAt, kind) {
     if (!S || !S.bf) return;
     const len = ((endedAt - startAt) * SPEED) / MIN;
-    S.bfT0 = isTimed() ? fx().afterBreak(sinceBreakMin(startAt), len) : 0;
+    S.bfT0 = isTimed() ? fx().afterBreak(sinceBreakMin(startAt), len, kind) : 0;
     S.bfWound = S.bfT0 > 0.5 ? Math.round(len) : 0; // a short break left part of the load: See why says by how much
     S.bfFrom = studyMin(endedAt);
     if (isTimed()) S.bf.inp = bfInputs(S.bf.rating);
@@ -580,7 +581,7 @@
       view = "stale"; draw(); return true;
     }
     sev("study_break", "away", { study: S.id, arm: S.arm, why: b.why, len: Math.round(len), min: Math.round(sessMin(b.startAt)) });
-    if (S.bf) afterBreakBf(b.startAt, b.endAt);
+    if (S.bf) afterBreakBf(b.startAt, b.endAt, "away");
     else if (S.arm === "halftime" && S.cue && !S.cue.done && !S.cue.shownAt && S.cue.kind !== "keep") { S.cue.at += b.endAt - b.startAt; S.cue.min = sessMin(S.cue.at); } // rule v0
     save(); sflush();
     toast(`Welcome back. You were away ${dur(len)} (${AWAY_WHY[b.why] || AWAY_WHY.idle}), so Halftime counted it as a break.`);

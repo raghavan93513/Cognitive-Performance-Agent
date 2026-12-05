@@ -131,6 +131,13 @@ eq("v2 Busy asks again in 10 minutes", W2.BUSY_MIN, 10);
 const p2 = W2.parts(30, { ...in2(nightsOf([420, 420, 300]), { rating: 3 }) });
 near("v2 'See why' parts add up to the score", p2.rows.reduce((a, r) => a + r.adds, 0), W2.score(30, in2(nightsOf([420, 420, 300]), { rating: 3 })), 0.003);
 eq("v2 the floor: never before 10 min", W2.fireMin({ ...in2(nightsOf([0, 0, 0]), { rating: 5, prior: 600 }) }, 0.25), 10);
+// time away from the Mac rests less than a break you take (option C, 2026-12-05)
+eq("v2 away 5 min: the study clock isn't wound back", W2.afterBreak(40, 5, "away"), 40);
+near("v2 away 10 min: a third off", W2.afterBreak(60, 10, "away"), 40, 1e-9);
+eq("v2 away 20 min: a full reset", W2.afterBreak(60, 20, "away"), 0);
+near("v2 a 5-minute break you take still winds 60 back to 40", W2.afterBreak(60, 5), 40, 1e-9);
+eq("v2 a 15-minute break you take is still a full reset", W2.afterBreak(60, 15), 0);
+eq("v1 away time is unchanged (5 min winds 60 back to 40)", Math.round(V.afterBreak(60, 5, "away")), 40);
 eq("v1 numbers are unchanged (2 h last night: 44 min)", Math.round(V.fireMin(V.inputs({ nights: nightsOf([420, 420, 120]), key: K, nowMs: at2(14) }), 0.40)), 44);
 
 console.log(fails ? `\n${fails} FAILED` : "\nall passed");

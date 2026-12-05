@@ -180,7 +180,14 @@
   /* "Not now" follow-up: "busy" asks again in 10 min and leaves T alone; "not_tired" (and no answer, as before) is
    * "too early" and moves T up after the session. */
   const countsAsTooEarly = (answer) => answer !== "busy";
-  const v2 = { version: V2, W: W2, PK: PK2, DEBT_CAP: DEBT_CAP2, HRV_NEED: HRV_NEED2, BUSY_MIN, AWAKE0, AWAKE_SPAN, DAY0, DAY_SPAN, RECOVER, hoursAwake, sleep: sleepV2, inputs: inputsV2, at: atV2, load: (t, inp) => atV2(t, inp).D, score: scoreV2, fireMin: fireMinV2, afterBreak, parts: partsV2, breakLen, countsAsTooEarly };
+  /* Time away from the Mac (2026-12-05, Raghavan: "option C"). Being away isn't always rest (a call, a snack, thinking
+   * on paper), and 5+ minutes away happened 8 times in one of his 45-minute sessions, each one undoing the build-up. So
+   * for away stretches the first 5 minutes don't wind the study clock back, then it winds back gradually: 10 min away
+   * takes off a third, 20 min is a full reset. Breaks you take (or pauses) are unchanged: 15 minutes is a full reset.
+   * Our design choice, not from a study; E17 supports only "longer breaks restore more". */
+  const AWAY_GRACE = 5;
+  const afterBreakV2 = (t, breakMin, kind) => (kind === "away" ? Math.max(0, t * (1 - clip((breakMin - AWAY_GRACE) / RECOVER))) : afterBreak(t, breakMin));
+  const v2 = { version: V2, W: W2, PK: PK2, DEBT_CAP: DEBT_CAP2, HRV_NEED: HRV_NEED2, BUSY_MIN, AWAKE0, AWAKE_SPAN, DAY0, DAY_SPAN, RECOVER, hoursAwake, sleep: sleepV2, inputs: inputsV2, at: atV2, load: (t, inp) => atV2(t, inp).D, score: scoreV2, fireMin: fireMinV2, afterBreak: afterBreakV2, AWAY_GRACE, parts: partsV2, breakLen, countsAsTooEarly };
 
   root.HalftimeBreak = { version: VERSION, W, TREF, T0, TMIN, TMAX, STEP, FLOOR, NOT_NOW, BREAK_MIN, DEBT_CAP,
     sleep, hrv, fatigue, inputs, fixed, D, score, fireMin, parts, adapt, addDays, v1, v2 };

@@ -168,7 +168,7 @@ final class SelfTest {
         check("back: counted as a break", await waitFor("(JSON.parse(localStorage.getItem('ht2-session')).breaks || []).some((b) => b.from === 'away' && b.why === 'idle' && b.endAt && (b.endAt - b.startAt) * 60 / 60000 >= 5)", 4))
         check("\"Welcome back\" says so", await waitFor("document.getElementById('toast').textContent.startsWith('Welcome back. You were away')", 3))
         check("the away minutes came off the study clock", await until(3) { self.state == "live" && self.app.session.studyMin <= clockAway + 1 }, "\(app.session.studyMin) vs \(clockAway)")
-        check("v1 wound the clock back", ((await js("JSON.parse(localStorage.getItem('ht2-session')).bfT0") as? NSNumber)?.doubleValue ?? -1) >= 0)
+        check("short time away rests less than a break: the clock is wound back only partly", ((await js("JSON.parse(localStorage.getItem('ht2-session')).bfT0") as? NSNumber)?.doubleValue ?? -1) > 0)
         await snapshot("04-back")
 
         // the screen locked: 2 "minutes" is still studying; 7 is a break
