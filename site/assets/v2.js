@@ -1661,7 +1661,11 @@
     if (S) return go(home());
     if (!consent() || consentOld()) { afterConsent = "start"; return go("consent"); }
     if (!trackerOk()) return go("band");
-    if (!notifOk()) { Mac.post("notif-ask"); notifWait = true; return go("notif"); }
+    if (!notifOk()) {
+      Mac.post("notif-ask"); notifWait = true;
+      if (Mac.perm === "not_asked") setTimeout(() => { if (view === "notif" && Mac.perm === "not_asked" && notifWait) { notifOldApp = true; notifWait = false; startFlow(); } }, 3000);
+      return go("notif");
+    }
     if (MAC && !store.get("ht2-apps-asked", false)) { Mac.post("apps-list"); return go("apps"); }
     draft = newDraft(); go("setup");
   }
@@ -1669,7 +1673,9 @@
   // Required before a session (Raghavan, 2026-12-05): a connected tracker, and notifications on the Mac. Test speed
   // (?speed=N, the self-test) skips both. An older Mac app that can't report its notification setting isn't blocked.
   const trackerOk = () => SPEED !== 1 || (CLOUD[band()] && (cloudOn() || !!cloudCache(band()))) || whoopNights().length > 0;
-  const notifOk = () => SPEED !== 1 || !MAC || !Mac.perm || Mac.perm === "on" || Mac.perm === "quiet";
+  // an older Mac app can't answer "notif-ask"; it still asks when the first session starts, so it isn't blocked
+  let notifOldApp = false;
+  const notifOk = () => SPEED !== 1 || !MAC || !Mac.perm || Mac.perm === "on" || Mac.perm === "quiet" || (notifOldApp && Mac.perm === "not_asked");
   function drawNotif() {
     const off = Mac.perm === "off";
     return `<header class="sub"><button type="button" class="back" data-s="notif-back">‹ Today</button><span>One step</span></header>
