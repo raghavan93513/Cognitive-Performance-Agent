@@ -188,7 +188,7 @@ final class SelfTest {
         window.orderOut(nil)
         fake.seconds = 0
         let card = await until(120) { self.state == "card" }
-        check("the suggestion comes up with the window hidden", card, state)
+        check("the suggestion comes up with the window hidden", card, card ? state : String(describing: await ses("JSON.stringify({ cue: S.cue, brk: S.brk, open: (S.breaks || []).filter((b) => !b.endAt), dis: S.distract, now: Date.now() })") ?? ""))
         check("it arrives as a notification", app.notificationLog.contains { $0.title == "Consider a break?" }, app.notificationLog.map { $0.title })
         check("menu bar says Break? with the full-colour mark", app.statusTitle == "Break?" && app.status.button?.image?.isTemplate == false, app.statusTitle)
         if let n = app.notificationLog.first(where: { $0.title == "Consider a break?" }) { report["notificationBody"] = n.body }
@@ -341,6 +341,16 @@ final class SelfTest {
         _ = await tap("rate-open")
         check("re-rate tiredness: 3", both(await tap("rate-now", "3"), ((await ses("S.bf.rating")) as? Int) == 3))
         _ = await tap("rate-close")
+        // Extend and Pause (2026-12-05)
+        let endBeforeExt = (await ses("S.endMin") as? NSNumber)?.doubleValue ?? 0
+        _ = await tap("extend-ask")
+        check("Extend: add 15 minutes to the plan", both(await tap("extend", "15"), (((await ses("S.endMin") as? NSNumber)?.doubleValue ?? 0) == endBeforeExt + 15)))
+        check("Pause: the study clock stops", both(await tap("pause"), (await until(4) { self.state == "break" })))
+        check("paused: the menu bar says Paused and offers Resume", app.statusTitle == "Paused" && menuTitles().contains("Resume"), app.statusTitle)
+        check("Resume", both(await tap("break-end"), (await until(4) { self.state == "live" })))
+        check("a pause isn't counted as a break", await waitFor("/No break yet/.test(document.querySelector('main').textContent)", 2))
+        check("live: the colour key and the session at a glance", await waitFor("document.querySelector('.key') && document.querySelectorAll('.stats .tile').length >= 4 && document.querySelector('#v-meter')", 2))
+        check("steppers are marked as repeatable, not rage taps", (await js("[...document.querySelectorAll('[data-s=\"prior-inc\"],[data-s=\"sleep-inc\"]')].every((b) => b.hasAttribute('data-repeat'))") as? Bool) ?? false)
         _ = await tap("break-ask")
         check("Take a break asks how long", await waitFor("document.querySelector('[data-s=\"break-5\"]')", 2))
         _ = await tap("break-cancel")

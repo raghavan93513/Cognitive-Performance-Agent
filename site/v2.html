@@ -249,6 +249,32 @@ body.has-stick main{padding-bottom:calc(env(safe-area-inset-bottom,0px) + 190px)
 .srow[aria-checked="true"] .ck{background:var(--mint);border-color:var(--mint)}
 .card.flat{margin-top:10px}
 .card.flat .fl:first-child{margin-top:0}
+/* 2026-12-05: typed sleep, the line's colour key, paused and distraction stretches, live stats */
+.typed{display:flex;align-items:center;flex-wrap:wrap;gap:6px;margin-top:10px;font:400 .875rem/1.3 var(--ui);color:var(--muted)}
+.input.num.sm{width:4.2em;min-height:40px;padding:0 8px;text-align:center}
+.track .fill.paused{background:repeating-linear-gradient(135deg,var(--mint) 0 4px,var(--card) 4px 8px)}
+.track .dis{position:absolute;top:3px;bottom:3px;border-radius:5px;background:repeating-linear-gradient(135deg,#C9A227 0 4px,#E8D28A 4px 8px)}
+.key{list-style:none;display:flex;flex-wrap:wrap;gap:6px 14px;margin-top:12px;font:500 .75rem/1.2 var(--ui);color:var(--muted)}
+.key li{display:flex;align-items:center;gap:6px}
+.key i{display:inline-block;width:14px;height:8px;border-radius:4px}
+.key .k-done{background:var(--ink)}.key .k-fill{background:var(--mint)}
+.key .k-paused{background:repeating-linear-gradient(135deg,var(--mint) 0 3px,var(--card) 3px 6px)}
+.key .k-dis{background:repeating-linear-gradient(135deg,#C9A227 0 3px,#E8D28A 3px 6px)}
+.key .k-slot{background:rgba(142,214,188,.35);outline:1.5px dashed var(--mint-ink);outline-offset:-1.5px}
+.key .k-now{width:3px;height:12px;border-radius:2px;background:var(--now)}
+.key .k-stop{width:10px;height:10px;border-radius:3px;border:2px solid var(--ink)}
+.stats{margin-top:24px}
+.stats .sh{font:600 .8125rem/1 var(--ui);color:var(--muted);letter-spacing:.02em}
+.tiles{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-top:10px}
+@media (max-width:560px){.tiles{grid-template-columns:repeat(2,1fr)}}
+.tile{display:flex;flex-direction:column;gap:4px;padding:14px;border-radius:16px;background:var(--card)}
+.tile.wide{grid-column:1/-1}
+.tile .tl{font:500 .75rem/1.2 var(--ui);color:var(--muted)}
+.tile b{font:500 1.75rem/1 var(--mono);letter-spacing:-.02em;font-variant-numeric:tabular-nums;white-space:nowrap}
+.tile b small{font:500 .875rem/1 var(--ui);color:var(--muted);margin-left:2px}
+.tile .ts{font:400 .75rem/1.35 var(--ui);color:var(--muted)}
+.bar.meter{flex:none;height:10px;margin:4px 0 2px}.bar.meter i{background:var(--mint-ink);transition:width .6s var(--ease),background .6s ease}
+.bar.meter.warm i{background:#C9A227}
 .row.lens{gap:6px;margin-top:12px}.row.lens .chip{min-height:36px;padding:0 12px;font-size:.875rem}
 .bar{position:relative;flex:1;min-width:24px;height:10px;border-radius:5px;background:var(--track)}
 .bar i{position:absolute;left:0;top:0;bottom:0;border-radius:5px;background:var(--ink)}

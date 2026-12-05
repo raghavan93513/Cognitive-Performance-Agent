@@ -144,7 +144,9 @@
     const target = describe(e.target), now = performance.now();
     ev(interactive(e.target) ? "tap" : "dead_tap", { target, x, y, extra: { pointer: e.pointerType, pageY: Math.round(e.clientY + scrollY) } });
     taps = taps.filter((t) => now - t.at < 700); taps.push({ at: now, x: e.clientX, y: e.clientY });
-    if (taps.length >= 3 && taps.every((t) => Math.hypot(t.x - e.clientX, t.y - e.clientY) < 40)) { ev("rage_tap", { target, x, y }); taps = []; }
+    // controls meant to be tapped quickly (the ±15 min steppers carry data-repeat) are never rage taps (2026-12-05)
+    const repeatable = !!(e.target.closest && e.target.closest("[data-repeat]"));
+    if (!repeatable && taps.length >= 3 && taps.every((t) => Math.hypot(t.x - e.clientX, t.y - e.clientY) < 40)) { ev("rage_tap", { target, x, y }); taps = []; }
   }, { capture: true, passive: true });
   document.addEventListener("click", (e) => { const el = e.target.closest && e.target.closest("a[href]"); if (el) ev("link", { target: describe(el), value: el.getAttribute("href") }); }, { capture: true, passive: true });
 

@@ -24,6 +24,7 @@ struct Session {
     var cardBody = ""
     var cardBreakMin = 0
     var breakEndAt: Date?
+    var paused = false          // a pause (no set end), not a break (2026-12-05)
     var todayMin = 0
 
     init() {}
@@ -44,6 +45,7 @@ struct Session {
         if let c = b["cue"] as? [String: Any] { cueId = c["id"] as? String ?? ""; cueTitle = c["title"] as? String ?? ""; cueBody = c["body"] as? String ?? "" }
         if let c = b["card"] as? [String: Any] { cardTitle = c["title"] as? String ?? ""; cardBody = String((c["body"] as? String ?? "").prefix(300)); cardBreakMin = Int((c["breakMin"] as? NSNumber)?.doubleValue ?? 0) }
         breakEndAt = date("breakEndAt")
+        paused = b["paused"] as? Bool ?? false
         todayMin = Int(num("todayMin") ?? 0)
     }
 
@@ -158,6 +160,16 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenu
             if prefs["eye"] == true && session.state == "live" && away.awaySince == nil {
                 notify(id: "eye-\(Int(Date().timeIntervalSince1970))", title: body["title"] as? String ?? "Eye rest", body: body["body"] as? String ?? "", category: "", kind: "eye", sound: false)
             }
+        case "notif-ask":
+            // the page asks before the first session (notifications are required, 2026-12-05): ask, or say how it stands
+            if rehearsal { break }
+            UNUserNotificationCenter.current().getNotificationSettings { [weak self] st in
+                if st.authorizationStatus == .notDetermined {
+                    UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound]) { _, _ in self?.reportPermission(asked: true) }
+                } else { self?.reportPermission(asked: false) }
+            }
+        case "notif-status":
+            reportPermission(asked: false)
         case "apps-list":
             sendApps()
         case "apps-pick":
@@ -504,7 +516,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenu
         switch session.state {
         case "live", "away": return Self.clock(session.studyNow())
         case "card": return "Break?"
-        case "break": return "Break \(session.breakLeft()) min"
+        case "break": return session.paused ? "Paused" : "Break \(session.breakLeft()) min"
         case "stale": return "Still studying?"
         default: return ""
         }
@@ -519,7 +531,20 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenu
 
     /// One update a minute while a session runs, on the minute (with slack so macOS can batch the wake-up). Nothing
     /// runs when there's no session.
+    /// While a session runs, a signal to /v2 each minute, so /admin counts someone studying in another app as active
+    /// (the page's own heartbeat stops while its window is hidden). 2026-12-05.
+    private var aliveTimer: Timer?
+    private func startAlive() {
+        guard session.running else { aliveTimer?.invalidate(); aliveTimer = nil; return }
+        guard aliveTimer == nil else { return }
+        let t = Timer(timeInterval: 60, repeats: true) { [weak self] _ in self?.main.run("hb") }
+        t.tolerance = 10
+        RunLoop.main.add(t, forMode: .common)
+        aliveTimer = t
+    }
+
     private func startClock() {
+        startAlive()
         clockTimer?.invalidate(); clockTimer = nil
         guard session.running else { return }
         let every = 60 / session.speed
@@ -556,6 +581,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenu
             act(s.cardBreakMin > 0 ? "Start \(s.cardBreakMin)-Minute Break" : "Start Break", #selector(takeSuggested))
             act("Not Now", #selector(notNow))
             act("See Why in Halftime", #selector(seeWhy))
+            menu.addItem(.separator())
+            act("End Session…", #selector(endSession), "e")
+        case "break" where s.paused:
+            menu.addItem(header("Paused"))
+            info("Study clock stopped at \(Self.clock(s.studyMin))", big: true)
+            menu.addItem(.separator())
+            act("Resume", #selector(endBreak))
             menu.addItem(.separator())
             act("End Session…", #selector(endSession), "e")
         case "break":
