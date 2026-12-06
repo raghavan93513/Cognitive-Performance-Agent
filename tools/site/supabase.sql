@@ -1014,13 +1014,13 @@ language sql stable security definer set search_path = halftime, public, extensi
 -- p_hide = [{id, why}]; one issue a day in /admin → Issues (kind "review")
 create or replace function public.halftime_chat_review_save(p_key text, p_hide jsonb, p_title text, p_note text) returns jsonb
 language plpgsql security definer set search_path = halftime, public, extensions as $$
-declare day text := to_char(now() at time zone 'America/New_York', 'YYYY-MM-DD');
+declare v_day text := to_char(now() at time zone 'America/New_York', 'YYYY-MM-DD');
 begin
   if not halftime._server_ok(p_key) then return jsonb_build_object('ok', false, 'error', 'key'); end if;
   update halftime.chat c set hidden = true, hidden_why = left(h->>'why', 40)
     from jsonb_array_elements(case when jsonb_typeof(p_hide) = 'array' then p_hide else '[]' end) h where c.id = (h->>'id')::bigint;
   insert into halftime.issues (fp, kind, title, where_, event, count, note)
-    values ('chat_review:' || day, 'review', left(p_title, 200), 'community chat', 'chat_review', 1, left(p_note, 3000))
+    values ('chat_review:' || v_day, 'review', left(p_title, 200), 'community chat', 'chat_review', 1, left(p_note, 3000))
     on conflict (fp) do update set title = excluded.title, note = excluded.note, last_seen = now(), count = halftime.issues.count + 1;
   return jsonb_build_object('ok', true);
 end $$;
@@ -1054,8 +1054,8 @@ end $$;
 create or replace function public.halftime_board_days(p_key text) returns jsonb
 language sql stable security definer set search_path = halftime, public, extensions as $$
   select case when not halftime._server_ok(p_key) then jsonb_build_object('ok', false, 'error', 'key')
-    else jsonb_build_object('ok', true, 'rows', coalesce((select jsonb_agg(jsonb_build_object('person', person, 'username', username, 'day', day, 'minutes', minutes, 'taken', taken)) from (
-      select e.person, m.username, to_char(e.received_at at time zone 'America/New_York', 'YYYY-MM-DD') day,
+    else jsonb_build_object('ok', true, 'rows', coalesce((select jsonb_agg(jsonb_build_object('person', person, 'username', username, 'day', d, 'minutes', minutes, 'taken', taken)) from (
+      select e.person, m.username, to_char(e.received_at at time zone 'America/New_York', 'YYYY-MM-DD') as d,
              sum(least(greatest(coalesce(halftime._num(e.extra->'minutes'), 0), 0), 600)) minutes,
              sum(least(greatest(coalesce(halftime._num(e.extra->'taken'), 0), 0), 20)) taken
       from halftime.events e join halftime.members m on m.person = e.person
