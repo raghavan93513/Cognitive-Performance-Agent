@@ -43,7 +43,7 @@
     const better = pool.filter((f) => f.focus === "better").length, worse = pool.filter((f) => f.focus === "worse").length, n = pool.length;
     const text = better > n / 2 ? `Your own history: ${better} of ${n} times ${when}, you said your focus was better.`
       : worse > n / 2 ? `Your own history: ${worse} of ${n} times ${when}, you said your focus was worse. Tell Halftime with "Looks wrong" if breaks don't help you.`
-      : `Your own history: ${better} of ${n} times ${when}, your focus was better; ${n - better} times it was the same or worse.`;
+      : `Your own history: ${better} of ${n} times ${when}, your focus was better; ${n - better === 1 ? "once" : `${n - better} times`} it was the same or worse.`;
     return { text, n, better, worse };
   }
 

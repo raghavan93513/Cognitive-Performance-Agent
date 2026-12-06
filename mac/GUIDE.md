@@ -55,7 +55,7 @@ When it works, you'll see *"WHOOP connected"* or *"Fitbit connected"*.
 3. **Study.** The clock in the menu bar (top right) shows how long you've been studying. You can close or hide the window.
 4. **When it's time, you get a notification: "Consider a break?"** Click **Start break**, or **Not now** and it asks once more later (15 minutes, or 10 if you said you're busy). The first time, macOS asks to allow notifications: click **Allow**.
 5. **Walking away counts.** Away from the keyboard for 5 minutes, or screen locked, counts as a break, and Halftime says *"Welcome back"*. If you're gone an hour or more, it asks whether you were still studying.
-6. **When you're done,** click **End session**. It asks whether you finished what you planned, whether you were in a better place to study than usual, and whether the breaks came at the right time. Each can be skipped.
+6. **When you're done,** click **End session**. It asks two quick questions: were you in a better place to study than usual, and did the breaks come at the right time? Both can be skipped.
 7. **Late or tired?** Halftime shows **Stop for tonight**. Late in the evening it asks "Time to stop for tonight?" instead of offering more time and, once it knows when you usually wake, says when you'd need to be in bed.
 
 The **Week** tab puts your nights next to your study days. After about a week, it tells you whether short nights cost you study time.

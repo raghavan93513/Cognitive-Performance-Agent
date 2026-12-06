@@ -9,7 +9,7 @@ lifecycle: draft
 lifecycle_changed: 2026-11-14
 tier: supporting
 created: 2026-11-14T21:30:00Z
-updated: 2026-12-07T00:30:00Z
+updated: 2026-12-07T01:30:00Z
 ---
 
 # ICP_6 — Ethan Park (he/him)
@@ -29,6 +29,7 @@ updated: 2026-12-07T00:30:00Z
 | 2026-11-15 | ICP testing 1 (build 9b4zaiimv): full journey, 2 days, iPhone + laptop | I'D QUIT | Clarity 6 · Trust 5 · Timing 4 · Useful 3 · Control 6 · Feel 6 · Come back 2 | 4 | week 0.15 · recommend 0.15 · consent 0.55 | stop-for-tonight call from tomorrow's first calendar event |
 | 2026-11-15 | [[25-journal/2026-11-15-icp-three-problems]] Three-problem reframe: free wearable view + device-use tracking + sleep-to-device link (concept, no screens) | MEH | 6 · 5 · n/a · 4 · 5 · n/a · 3 | 5 (+1) | 0.25 · 0.15 · 0.45 | Put morning training into the sleep→focus link, with n shown |
 | 2026-12-07 | Mac app, 4 simulated days as a new user (sign-up → 50/10 + distractions → deadline night → delete); repo 7aee38b, test copy | MEH | Clarity 6 · Trust 4 · Timing 5 · Useful 4 · Control 7 · Feel 6 · Come back 3 | 5 (0) | week 0.25 · recommend 0.10 · consent 0.70 | one "usual sleep" number everywhere + calendar-aware stop |
+| 2026-12-07 | Mac app re-test, same 4 simulated days on repo 2a3685b (all three fix batches), test copy | MEH | Clarity 7 · Trust 6 · Timing 6 · Useful 5 · Control 8 · Feel 7 · Come back 4 | 6 (+1) | week 0.40 · recommend 0.20 · consent 0.75 | calendar + morning workout in the stop-for-tonight call |
 
 ## Open asks
 1. A stop-for-tonight call from tomorrow's first calendar event ("Practice at 6:00. Stop by 10:45 for 7 h").
@@ -55,6 +56,14 @@ Marked at the Mac 4-day test (2026-12-07, simulated; report: Claude artifact "Et
 - 🆕 new: notify at the planned end with the window hidden; plan % that ignores extensions and interruptions; no forced username or locked tabs for non-sharers; a download link instead of curl | bash
 
 Fixes after the Mac 4-day test (2026-12-06, Heramb, in code; not yet re-tested by Ethan): one "usual sleep" (his own) with "under 7 h" where the floor applies; a notice at the planned end; plan % against the starting plan, shown only with 3+ days a side; username, Community and Board only for sharers; Delete signs out; an install link on the landing page (still `curl | bash`). Third batch (2026-12-07, Heramb, in code; not re-tested): an overrun break counts as break; one "studied today"; the meter says what a break can't lower; why the threshold moved; a late-night "Time to stop for tonight?" with a bedtime from his own wake time and usual sleep (no calendar yet); a short-night + tired hint at setup; "you took X of Y" under How sure; What's collected returns to Settings; "Pick for me (random)"; the Mac guide matches the app. Open for the team: the 50/10 timer on study minutes (L6/L7), the morning workout from WHOOP (new data), dropping mouse paths and a retention date, a signed download.
+
+Marked at the Mac re-test (2026-12-07, simulated, repo 2a3685b; report: Claude artifact "Ethan's Halftime days, re-test"). Of 42 findings: 28 ✅ · 11 ◐ · 3 ⬜ (L6, L7, D7: team calls) · 0 worse.
+
+- ◐ partly: stop for tonight (bedtime from his wake time, no calendar; the bedtime can already be past); "sleep debt" given as the reason on an above-usual night; threshold reason hidden when it returns to 0.40
+- ⬜ not fixed: morning workout; one account across phone and laptop; CSV export; 50/10 on study minutes
+- 🆕 new: the guide promises a "did you finish" check-in question the app never asks (from the W1 rewrite); carry-over says "you marked not finished" when he never could; setup's outside-Halftime stepper still 15 min; two plan totals on one Done screen; "1 times"; after Disconnect Today still offers a break estimate
+
+Fixes after the re-test (2026-12-07, Heramb, in code; not re-tested): all seven new findings (N1–N7).
 
 ## Related
 - [[03-users/personas/icp-personas|The ICP panel]] · `ICP testing/` (round reports)

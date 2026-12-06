@@ -383,10 +383,17 @@
     const ws = nights().filter((n) => n.wakeMin != null && n.date > L.addDays(todayKey(), -7)).map((n) => n.wakeMin);
     if (ws.length < 3) return null;
     const wake = Math.round(L.median(ws)), u = L.usual(nights(), todayKey()), need = Math.max(420, u.mid != null ? Math.round(u.mid) : 420);
-    const d = new Date(); d.setHours(0, 0, 0, 0); const wakeAt = d.getTime() + (wake + 24 * 60) * 60000, bedAt = wakeAt - need * 60000;
-    return { wakeAt, bedAt, need };
+    const now = Date.now(), d = new Date(now); d.setHours(0, 0, 0, 0);
+    let wakeAt = d.getTime() + wake * 60000; if (wakeAt <= now) wakeAt += 24 * 60 * 60000; // after midnight, the wake time is still today
+    return { wakeAt, bedAt: wakeAt - need * 60000, need };
   }
-  const bedLine = (b) => (b ? `You usually wake around ${clock(b.wakeAt)}. For ${hm(b.need)} of sleep, that's bed by ${clock(b.bedAt)}.` : "");
+  // N4 (Ethan's re-test, 11:03 pm "bed by 10:10 pm"): once that bedtime has passed, say what's left instead
+  const bedLine = (b) => {
+    if (!b) return "";
+    const left = Math.floor((b.wakeAt - Date.now()) / (15 * 60000)) * 15;
+    if (Date.now() <= b.bedAt) return `You usually wake around ${clock(b.wakeAt)}. For ${hm(b.need)} of sleep, that's bed by ${clock(b.bedAt)}.`;
+    return `You usually wake around ${clock(b.wakeAt)}. Stop now and there's about ${hm(Math.max(0, left))} until then.`;
+  };
   // late enough that the planned end should be a "stop for tonight": past 11 pm, very tired in the evening, or after
   // 10:30 pm on a short-sleep day
   const lateNight = (at = Date.now()) => { const d = new Date(at), m = d.getHours() * 60 + d.getMinutes(); return lateStop(at) || (m >= 22 * 60 + 30 && !!(S && S.bf && S.bf.inp && S.bf.inp.S > 0)); };
@@ -910,7 +917,8 @@
     sev("study_checkin", S.arm, { study: S.id, arm: S.arm, task: checkin.task || { id: task().id, score: null }, place: checkin.place, timing, ...(checkin.needed ? { needed: checkin.needed } : {}), pull: checkin.pull, ...(S.bf ? { bf_t_after: S.bf.Tafter, by_timing: !!S.bf.byTiming } : {}) });
     sflush();
     // stopped well short of the plan: the next session opens with the same work filled in (it stays on this device, never sent)
-    if (SPEED === 1) { if (S.plan && S.minutes < S.planned * 0.9) store.set("ht2-carry", { plan: S.plan, at: Date.now(), finished: "no" }); else store.del("ht2-carry"); }
+    // N2: the check-in doesn't ask "finished?", so the carry-over says only that the session ended short of its plan
+    if (SPEED === 1) { if (S.plan && S.minutes < S.planned * 0.9) store.set("ht2-carry", { plan: S.plan, at: Date.now(), short: true }); else store.del("ht2-carry"); }
     const log = logList();
     // the longest stretch of study between breaks (Anika: "longest stretch" showed the whole session)
     const stretch = (() => { let from = S.startAt, best = 0; for (const b of [...(S.breaks || [])].sort((a, z) => a.startAt - z.startAt)) { best = Math.max(best, b.startAt - from); from = Math.max(from, b.endAt || b.startAt); } return Math.round((Math.max(best, (S.endAt || Date.now()) - from) * SPEED) / MIN); })();
@@ -979,6 +987,9 @@
   }
   function planCard(t) {
     const first = t && t.next ? "Next" : "First", mine = Math.abs(myT() - BF.T0) > 0.001;
+    // N7 (Ethan's re-test): no tracker connected, so no break estimate; say what it needs instead
+    if (!S && !DEMO && !trackerOk()) return `<section class="plan" aria-label="Today's break"><p class="pk">No tracker connected</p><p class="ps">Halftime needs your WHOOP or Fitbit to time your breaks. Connect ${cloud() ? `${esc(cloud().name)} again` : "one"} to see when your first break comes.</p>
+      <div class="row">${cloud() ? btn(`${cloudOff() ? "Reconnect" : "Connect"} ${esc(cloud().name)}`, "cloud-connect", "ghost sm") : btn("Pick a tracker", "start", "ghost sm")}</div></section>`;
     if (!t) return `<section class="plan"><p class="pk">Ready when you are</p><p class="ps">Start a session. Halftime counts your study minutes, looks at how you slept, and suggests a break with its reasons. Say Not now and it asks once more, 15 minutes later (10 if you say you're busy).</p></section>`;
     const waiting = !t.n && t.inp.S != null; // last night isn't in yet, but earlier nights are
     const status = waiting ? `Last night isn't in yet${cloudOn() ? ` from your ${cloud().name}` : ""}, so this uses your last ${plural(t.inp.sleep.nights, "night")}${t.sooner ? `. Sooner than a usual ${t.plain} min, because of:` : "."}`
@@ -1272,11 +1283,11 @@
         ${tm === "own" && !forcedArm ? `<p class="ownrow"><label for="v-own">I usually focus for</label> <input id="v-own" class="input num" type="number" inputmode="numeric" min="10" max="120" step="5" value="${esc(String(d.own))}"> <span>min, then a break</span></p>` : ""}
         <p class="fine">${esc(timerHelp)}</p></section>
       <section class="card" data-attn="v2-setup-prior"><h2>Studied today outside Halftime <span class="opt-t">optional</span></h2>
-        <div class="stepper"><button type="button" data-repeat data-s="prior-dec" aria-label="15 minutes less">−</button><p class="val" aria-live="polite">${d.prior ? hm(d.prior) : "None"}</p><button type="button" data-repeat data-s="prior-inc" aria-label="15 minutes more">+</button></div>
+        <div class="stepper"><button type="button" data-repeat data-s="prior-dec" aria-label="30 minutes less">−</button><p class="val" aria-live="polite">${d.prior ? hm(d.prior) : "None"}</p><button type="button" data-repeat data-s="prior-inc" aria-label="30 minutes more">+</button></div>
         <p class="fine">${todaySessions().length ? `Halftime already counts its own sessions today (${hm(todaySessions().reduce((a, x) => a + (x.minutes || 0), 0))}). ` : "Halftime counts its own sessions by itself. "}Add only what you did without it: lectures, a library session, homework. It brings the break a little sooner after a long day. Kept for today only.</p></section>
       ${arm !== "pomodoro" ? `<section class="card" data-attn="v2-setup-tired"><h2>How tired is your mind right now? <span class="opt-t">optional</span></h2>${rateRow("rate", d.rating)}
         <p class="fine">1 is not at all, 5 is extremely. You can change it during the session.</p>${tiredHint(d)}</section>` : ""}
-      <section class="card"><h2><label for="v-plan">Working on</label> <span class="opt-t">optional</span></h2><input id="v-plan" class="input" maxlength="60" placeholder="e.g. Problem set 7" value="${esc(d.plan)}" autocomplete="off" spellcheck="false" autocorrect="off" autocapitalize="off" enterkeyhint="done" aria-label="What are you working on"><p class="fine">${d.carried && d.plan ? `Picked up from your last session, which you ${carried() && carried().finished === "mostly" ? "marked mostly done" : carried() && carried().finished === "no" ? "marked not finished" : "didn't mark finished"}. Change it if you've moved on.` : `Stays on ${here}, so you can check it off at the end.`}</p></section>
+      <section class="card"><h2><label for="v-plan">Working on</label> <span class="opt-t">optional</span></h2><input id="v-plan" class="input" maxlength="60" placeholder="e.g. Problem set 7" value="${esc(d.plan)}" autocomplete="off" spellcheck="false" autocorrect="off" autocapitalize="off" enterkeyhint="done" aria-label="What are you working on"><p class="fine">${d.carried && d.plan ? `Picked up from your last session, which ended short of your plan. Change it if you've moved on.` : `Stays on ${here}, so you can check it off at the end.`}</p></section>
       ${MAC && Mac.perm === "not_asked" ? `<p class="fine center">When you start, your Mac asks whether Halftime may send notifications. Choose <b>Allow</b>, so your break reaches you while you work in other apps.</p>` : ""}
       <div class="stick">${btn("Start the timer", "begin", "big")}</div>`;
   }
@@ -1448,8 +1459,10 @@
         if (p.P > 0 && fromS) bits.push(`you've built about <b>${debtTxt(i.sleep)}</b> of sleep debt${isV2() && i.sleep.from === "last" ? " last night" : debtOver(i.sleep)}<span class="nw">${num(2, "sleep pressure")}</span>`);
         if (p.P > 0 && !fromS && p.hoursAwake != null && (p.W || 0) > 0) bits.push(`you've been awake <b>${Math.floor(p.hoursAwake)} h</b><span class="nw">${num(2, "sleep pressure")}</span>`);
         else if (p.P > 0 && !fromS && (p.C || 0) > 0) bits.push(`it's late in your biological night<span class="nw">${num(2, "sleep pressure")}</span>`);
-        if (L.value > 0) bits.push(`you've studied <b>${hm(todayActiveMin())}</b> today<span class="nw">${num(nL, "studied today")}</span>`);
-        if (i.F > 0) bits.push(`you rated your tiredness <b>${S.bf.rating} of 5</b><span class="nw">${num(nF, "how tired you said you are")}</span>`);
+        // N6 (Ethan's re-test): the parts in See why's row order, so the numbers read 1, 2, 3, 4
+        const lBit = L.value > 0 ? `you've studied <b>${hm(todayActiveMin())}</b> today<span class="nw">${num(nL, "studied today")}</span>` : null;
+        const fBit = i.F > 0 ? `you rated your tiredness <b>${S.bf.rating} of 5</b><span class="nw">${num(nF, "how tired you said you are")}</span>` : null;
+        for (const x of nL < nF ? [lBit, fBit] : [fBit, lBit]) if (x) bits.push(x);
         // the biggest reason after time itself: what the length was chosen for, else the largest raised input
         evReason = c.lenBy && c.lenBy !== "time" ? c.lenBy : p.P > 0.15 ? (fromS ? "sleep" : (p.W || 0) > 0 ? "awake" : "late") : (i.F || 0) >= 0.5 ? "tired" : L.value > 0.25 ? "day" : (i.H || 0) > 0.5 ? "hrv" : "time";
         if (i.H > 0) bits.push(`last night's HRV was below your usual<span class="nw">${num(5, "HRV last night")}</span>`);
@@ -1519,7 +1532,8 @@
     const real = S.bf ? realSince(now) : Math.max(0, sm - (lastEnd ? studyMin(lastEnd) : 0)), sinceBrk = S.bf ? !!S.bfFrom : !!lastEnd;
     const breakMin = (S.breaks || []).filter(isBreak).reduce((a, b) => a + Math.max(0, (Math.min(b.endAt || now, now) - b.startAt)), 0) * SPEED / MIN;
     const longest = (() => { let from = S.startAt, best = 0; for (const b of [...(S.breaks || [])].sort((a, z) => a.startAt - z.startAt)) { if (b.startAt > now) break; best = Math.max(best, b.startAt - from); from = Math.max(from, b.endAt || now); } return Math.max(best, now - from) * SPEED / MIN; })();
-    const pct = S.planned ? Math.min(100, Math.round((sm / S.planned) * 100)) : 0;
+    const base0 = Math.max(1, S.planned - (S.extended || 0)); // N5: the starting plan, as on Done and in Week
+    const pct = S.planned ? Math.min(100, Math.round((sm / base0) * 100)) : 0;
     let meter = "";
     if (S.bf) { const B = fx().score(sinceBreakMin(now), S.bf.inp), m = Math.min(100, Math.round((B / S.bf.T) * 100));
       // L11 (Ethan, day 4: "70% right after 25 minutes away"): say how much of it a break can't lower
@@ -1531,7 +1545,7 @@
     return `<section class="stats" aria-label="This session at a glance" data-attn="v2-stats"><h2 class="sh">This session at a glance</h2><div class="tiles">
       ${meter}
       ${tile("Focus stretch", `${Math.round(real)}<small> min</small>`, `since ${sinceBrk ? "your last break" : "you started"} · longest ${Math.round(Math.max(longest, real))} min`)}
-      ${tile("Of your plan", `${pct}<small>%</small>`, `${Math.round(sm)} of ${S.planned} min${S.extended ? ` (+${S.extended} added)` : ""}`)}
+      ${tile("Of your plan", `${pct}<small>%</small>`, `${Math.round(sm)} of ${base0} min${S.extended ? ` (+${S.extended} added)` : ""}`)}
       ${(() => { const t = Math.round(todayActiveMin(now)); return tile("Studied today", t >= 60 ? `${Math.floor(t / 60)}<small>h</small> ${t % 60}<small>m</small>` : `${t}<small> min</small>`, priorToday() ? `with ${hm(priorToday())} outside Halftime` : "all sessions today"); })()}
       ${tile("Breaks", `${(S.breaks || []).filter((b) => b.endAt && isBreak(b)).length}`, `${Math.round(breakMin)} min resting${distractOn() ? ` · ${Math.round(dm)} min in distractions${appsText(S, now) ? ` (${appsText(S, now)})` : ""}` : ""}`)}
     </div></section>`;
@@ -1662,10 +1676,12 @@
   }
   function drawDone() {
     const s = checkin.done; // the survey offer is gone (Heramb, 2026-12-01: "remove the survey offer")
-    const pct = s.planned ? Math.round((Math.min(s.minutes, s.planned) / s.planned) * 100) : 0;
+    // N5 (Ethan's re-test): one plan number, the starting plan, as in Week and the insights; Extend shows beside it
+    const ext = s.extended || 0, base = Math.max(1, (s.planned || 0) - ext);
+    const pct = s.planned ? Math.round((Math.min(s.minutes, base) / base) * 100) : 0;
     const lk = L.compute({ nights: nights(), sessions: logList() }), tp = lk.pairs.find((p) => p.date === lk.today), tt = tp && dayTotals(tp);
     const dayLine = tp ? `<p class="fine">Today counts toward how your sleep affects your studying: after a ${tp.short ? "shorter" : "usual"} night (${sleepShort(tp.sleepMin)}), you've studied ${tt.kept} of ${tt.planned} planned min today. <button type="button" class="link sm" data-s="done-week">See your days ›</button></p>` : "";
-    return `<p class="kick">Session saved</p><h1 class="title">${s.minutes} of ${s.planned} min studied${s.awayN ? ` · out of view ${s.awayN === 1 ? "once" : s.awayN + " times"}` : ""}</h1>
+    return `<p class="kick">Session saved</p><h1 class="title">${s.minutes} of ${base} min studied${ext ? ` (+${ext} added)` : ""}${s.awayN ? ` · out of view ${s.awayN === 1 ? "once" : s.awayN + " times"}` : ""}</h1>
       <div class="keptbar" role="img" aria-label="${pct}% of your planned time kept"><i style="width:${pct}%"></i></div>
       <p class="lead">${s.minutes > s.planned ? `You went ${dur(s.minutes - s.planned)} past your plan. ` : ""}${plural(s.breaks.filter(isBreak).length, "break")}${s.breaks.some((b) => !isBreak(b)) ? ` (and ${plural(s.breaks.filter((b) => !isBreak(b)).length, "pause")})` : ""}${s.distractMin ? `, ${dur(s.distractMin)} in your distraction apps${appsText(s, s.endAt) ? ` (${appsText(s, s.endAt)})` : ""}, not counted as study` : ""}${s.awayN ? `, and ${dur(s.awayMin)} out of view (another app, or the screen locked)` : ""}. This session used ${s.arm === "pomodoro" ? `the <b>fixed ${s.pomo ? `${s.pomo.work}/${s.pomo.brk}` : "25/5"} timer</b>` : "<b>Halftime's timing</b>"}.${joined() ? "" : " No session data was sent: you're not sharing."}</p>${lapLine(s) ? `<p class="fine">${esc(lapLine(s))}</p>` : ""}
       ${reclassHtml(s)}
@@ -2166,7 +2182,7 @@
     if (k === "sleep-edit") { draft.sleepEdit = true; draft.sleepSrc = "typed"; return draw(); }
     if (k === "sleep-type") { draft.sleepEdit = true; draft.sleepSrc = "typed"; draft.sleepTouched = true; return draw(); }
     if (k === "sleep-skip") { draft.sleepSkip = true; return draw(); }
-    if ((k === "prior-inc" || k === "prior-dec") && draft) { draft.prior = clampN((draft.prior || 0) + (k === "prior-inc" ? 15 : -15), 0, 900) || null; return draw(); }
+    if ((k === "prior-inc" || k === "prior-dec") && draft) { draft.prior = clampN((draft.prior || 0) + (k === "prior-inc" ? 30 : -30), 0, 900) || null; return draw(); }
     if (k === "sleep-unskip") { draft.sleepSkip = false; return draw(); }
     if (k === "begin") { b.disabled = true; b.textContent = "Starting…"; return begin(); }
     if (k === "hist-hide" || k === "hist-week") { store.set("ht2-hist-seen", true); return k === "hist-week" ? go("week") : draw(); }
@@ -2184,7 +2200,7 @@
     if (k === "fb-skip") return finishFeedback(true);
     if (k === "clock" && S) { // testers tap the big clock: say where the session is and what comes next
       const sm = Math.round(studyMin()), c = S.cue, next = c && !c.shownAt && !c.done && c.at > Date.now() ? ` Halftime checks in at about ${clock(c.at)}.` : "";
-      return toast(`${sm} of ${S.planned} min studied${S.arm === "pomodoro" ? ` · fixed ${PW()}/${PB()} timer` : ""}.${next}`);
+      return toast(`${sm} of ${Math.max(1, S.planned - (S.extended || 0))} min${S.extended ? ` (+${S.extended} added)` : ""} studied${S.arm === "pomodoro" ? ` · fixed ${PW()}/${PB()} timer` : ""}.${next}`);
     }
     if (k === "why") { whyOpen = !whyOpen; sev("study_why", whyOpen ? "open" : "close", { study: S.id, arm: S.arm }); return draw(); }
     if (k === "wrong-open") { wrongOpen = true; notNowAsk = false; return draw(); }

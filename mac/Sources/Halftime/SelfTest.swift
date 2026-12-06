@@ -134,6 +134,9 @@ final class SelfTest {
         // a session, from the menu
         app.startStudying()
         check("File ▸ Start Studying opens the setup", await waitFor("window.V2.view() === 'setup'", 5))
+        _ = await tap("prior-inc")
+        check("setup: studied outside Halftime moves in 30-min steps (N3)", await waitFor("/^30/.test((document.querySelector('[data-s=\"prior-dec\"] + .val') || {}).textContent || '')", 2))
+        _ = await tap("prior-dec")
         _ = await click("2 h")
         _ = await click("Start the timer")
         check("the session starts and the app hears it", await until(6) { self.state == "live" }, state)
