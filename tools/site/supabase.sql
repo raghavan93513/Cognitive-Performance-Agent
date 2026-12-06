@@ -995,12 +995,35 @@ create table if not exists halftime.chat (
 create index if not exists chat_time on halftime.chat (created_at desc);
 create index if not exists chat_person on halftime.chat (person, created_at desc);
 alter table halftime.chat enable row level security;
+-- the daily AI review (/api/review) hides, never deletes: the message stays, marked hidden, with why
+alter table halftime.chat add column if not exists hidden boolean not null default false;
+alter table halftime.chat add column if not exists hidden_why text;
 
 create or replace function public.halftime_chat_list(p_key text, p_limit int default 150) returns jsonb
 language sql stable security definer set search_path = halftime, public, extensions as $$
   select case when not halftime._server_ok(p_key) then jsonb_build_object('ok', false, 'error', 'key')
     else jsonb_build_object('ok', true, 'messages', coalesce((select jsonb_agg(jsonb_build_object('id', id, 'username', username, 'body', body, 'at', created_at) order by id)
-      from (select * from halftime.chat order by id desc limit least(greatest(p_limit, 1), 300)) t), '[]')) end $$;
+      from (select * from halftime.chat where not hidden order by id desc limit least(greatest(p_limit, 1), 300)) t), '[]')) end $$;
+
+-- the daily review: the last 24 hours (hidden ones too, so a pattern is seen whole), and where its result goes
+create or replace function public.halftime_chat_review_list(p_key text) returns jsonb
+language sql stable security definer set search_path = halftime, public, extensions as $$
+  select case when not halftime._server_ok(p_key) then jsonb_build_object('ok', false, 'error', 'key')
+    else jsonb_build_object('ok', true, 'messages', coalesce((select jsonb_agg(jsonb_build_object('id', id, 'username', username, 'body', body, 'at', created_at) order by id)
+      from halftime.chat where created_at > now() - interval '24 hours'), '[]')) end $$;
+-- p_hide = [{id, why}]; one issue a day in /admin → Issues (kind "review")
+create or replace function public.halftime_chat_review_save(p_key text, p_hide jsonb, p_title text, p_note text) returns jsonb
+language plpgsql security definer set search_path = halftime, public, extensions as $$
+declare day text := to_char(now() at time zone 'America/New_York', 'YYYY-MM-DD');
+begin
+  if not halftime._server_ok(p_key) then return jsonb_build_object('ok', false, 'error', 'key'); end if;
+  update halftime.chat c set hidden = true, hidden_why = left(h->>'why', 40)
+    from jsonb_array_elements(case when jsonb_typeof(p_hide) = 'array' then p_hide else '[]' end) h where c.id = (h->>'id')::bigint;
+  insert into halftime.issues (fp, kind, title, where_, event, count, note)
+    values ('chat_review:' || day, 'review', left(p_title, 200), 'community chat', 'chat_review', 1, left(p_note, 3000))
+    on conflict (fp) do update set title = excluded.title, note = excluded.note, last_seen = now(), count = halftime.issues.count + 1;
+  return jsonb_build_object('ok', true);
+end $$;
 
 -- seconds until this person may post again (0 = now)
 create or replace function public.halftime_chat_wait(p_key text, p_person text) returns jsonb
@@ -1075,7 +1098,7 @@ end $$;
 
 revoke all on function public.halftime_member_get(text, text), public.halftime_member_set(text, text, text), public.halftime_chat_list(text, int),
   public.halftime_chat_wait(text, text), public.halftime_chat_post(text, text, text), public.halftime_board_days(text),
-  public.halftime_forget(text, text), public.halftime_admin_profiles(text) from public, anon, authenticated;
+  public.halftime_forget(text, text), public.halftime_admin_profiles(text), public.halftime_chat_review_list(text), public.halftime_chat_review_save(text, jsonb, text, text) from public, anon, authenticated;
 grant execute on function public.halftime_member_get(text, text), public.halftime_member_set(text, text, text), public.halftime_chat_list(text, int),
   public.halftime_chat_wait(text, text), public.halftime_chat_post(text, text, text), public.halftime_board_days(text),
-  public.halftime_forget(text, text), public.halftime_admin_profiles(text) to anon;
+  public.halftime_forget(text, text), public.halftime_admin_profiles(text), public.halftime_chat_review_list(text), public.halftime_chat_review_save(text, jsonb, text, text) to anon;

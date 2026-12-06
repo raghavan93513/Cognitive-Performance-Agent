@@ -852,7 +852,7 @@
   // tracker connections, "Looks wrong", written reports), grouped. Mark one fixed; if it happens again it reopens.
   // People: one row per Google login (a coded id; the server never keeps emails) or per browser before sign-in.
   // Journey: /v2 from "Agree and join" to the survey, and where each person stopped.
-  const KIND = { error: ["Error", "w"], failure: ["Failed", "w"], friction: ["Friction", ""], report: ["Report", "m"] };
+  const KIND = { error: ["Error", "w"], failure: ["Failed", "w"], friction: ["Friction", ""], report: ["Report", "m"], review: ["Chat review", "m"] };
   const kindTag = (k) => tag((KIND[k] || [k || "—"])[0], (KIND[k] || [])[1] || "");
   const STATUS_TAG = { open: "w", fixed: "m", ignored: "" };
   // signed-in people's names and emails, from their profile rows (C6, 2026-12-01; admins only)

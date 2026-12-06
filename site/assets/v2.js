@@ -995,7 +995,7 @@
         ${li("Your account.", "Your name and email from Google sign-in, when you joined, your consent choice and your settings, in a profile only Halftime's server can read. Events carry a coded number for you instead of your email.")}
         ${li("Your username.", "Kept on the server for everyone, so no two people share one. It's what others see instead of your name.")}
         ${li("The leaderboard.", "Your username, your study minutes per day in Halftime sessions and the points they earn, shown to other Halftime users.")}
-        ${li("Community messages.", "What you post in the community chat, with your username: kept and shown to all Halftime users. Each message is checked by OpenAI's moderation model first (only the text is sent). Delete my data removes your messages.")}
+        ${li("Community messages.", "What you post in the community chat, with your username: kept and shown to all Halftime users. Each message is checked by OpenAI's moderation model first, and once a day an AI reviews the day's messages together (only usernames and text are sent); a message it finds harmful is hidden, not deleted. Delete my data removes your messages.")}
         ${li("If you turn on AI session summaries:", "after each session, its numbers (minutes, breaks, sleep hours, your taps; never your name, email or notes) go to OpenAI to write the summary. Off unless you turn it on.")}
         ${li("If you turn on notifications:", `a push address for ${here}, used only to send your break.`)}</ul></section>
       <section class="card"><h2>Kept only on ${here}</h2><ul class="clist">
@@ -1624,7 +1624,7 @@
   const offNote = `<section class="note"><h2>Not connected here</h2><p>This copy of Halftime isn't connected to the team's database, so the community and leaderboard are empty.</p></section>`;
   function drawCommunity() {
     const head = `${topbar("One room for everyone")}<h1 class="title">Community</h1>
-      <p class="fine">One message an hour each. Messages stay. No notifications. Every message is checked by AI for anything unkind before it's posted.</p>`;
+      <p class="fine">One message an hour each. Messages stay. No notifications. Every message is checked by AI before it's posted, and an AI reviews the day's chat once a day; anything harmful is hidden.</p>`;
     if (DEMO) return head + `<p class="lead">The community is live for signed-in testers, not in the sample week.</p>`;
     if (!joined()) return head + notShared("The community");
     if (COMM.off) return head + offNote;

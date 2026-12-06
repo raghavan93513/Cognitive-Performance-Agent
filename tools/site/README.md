@@ -527,3 +527,4 @@ Run the section of `tools/site/supabase.sql` headed `2026-12-01 · raghavan-feed
 - Points: `site/api/_points.js` (tests: `node tools/qa/community-test.mjs`). Moderation: `site/api/_moderate.js` (OpenAI `omni-moderation-latest`; refuses to post if the check can't run).
 - **Supabase (SQL editor, once):** run the section of `tools/site/supabase.sql` headed `2026-12-05 · community`.
 - Consent is version 6: everyone is asked again.
+- **Daily chat review** (`site/api/review.js`): a Vercel cron (`site/vercel.json`, 13:00 UTC) re-checks the last 24 hours of chat and reads it as a conversation; harmful messages are hidden (never deleted) and one report lands in `/admin` → Issues ("Chat review"). Needs **`CRON_SECRET`** in Vercel (any long random value); without it the review does nothing.
