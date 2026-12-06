@@ -8,10 +8,16 @@ HERE="$(cd "$(dirname "$0")" && pwd)"; cd "$HERE"
 NAME="Halftime"; EXE="Halftime"; ID="study.halftime.mac"; VER="1.0"
 BUILD="$(date -u +%y%m%d%H%M)"
 
-# UNIVERSAL=1 builds for Apple silicon and Intel in one app (release.sh uses it for the download)
-ARCHS=(); [ "${UNIVERSAL:-}" = "1" ] && ARCHS=(--arch arm64 --arch x86_64)
-swift build -c release ${ARCHS[@]+"${ARCHS[@]}"}
-BIN="$(swift build -c release ${ARCHS[@]+"${ARCHS[@]}"} --show-bin-path)/$EXE"
+# UNIVERSAL=1 builds for Apple silicon and Intel in one app (release.sh uses it for the download). Each chip is built
+# on its own and joined with lipo, so it works with only the Command Line Tools (`swift build --arch a --arch b` needs Xcode).
+if [ "${UNIVERSAL:-}" = "1" ]; then
+  for A in arm64 x86_64; do swift build -c release --triple "$A-apple-macosx13.0" >/dev/null; done
+  BIN="$HERE/.build/universal/$EXE"; mkdir -p "$(dirname "$BIN")"
+  lipo -create -output "$BIN" "$(swift build -c release --triple arm64-apple-macosx13.0 --show-bin-path)/$EXE" "$(swift build -c release --triple x86_64-apple-macosx13.0 --show-bin-path)/$EXE"
+else
+  swift build -c release
+  BIN="$(swift build -c release --show-bin-path)/$EXE"
+fi
 
 # The icon, drawn from the brand mark (tools/icon.swift), at every size macOS asks for.
 ICONSET="$HERE/.build/AppIcon.iconset"
