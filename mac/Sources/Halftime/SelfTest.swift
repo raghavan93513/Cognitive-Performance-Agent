@@ -150,7 +150,10 @@ final class SelfTest {
         fakeFront.bundleID = "com.apple.Terminal"; app.distraction.check()
         check("back to work: the distraction stretch ends", await waitFor("(JSON.parse(localStorage.getItem('ht2-session')) || {}).distract.every((d) => d.endAt)", 3))
         check("per-app minutes are kept on this Mac", (app.distraction.todayMinutes()["com.example.distract"] ?? 0) > 0, app.distraction.todayMinutes())
-        check("no app name reaches the page", (await js("JSON.stringify(localStorage).includes('com.example.distract')") as? Bool) == false)
+        check("the page knows the app by the name picked, never its bundle id", (await js("JSON.parse(localStorage.getItem('ht2-session')).distract.some((d) => d.app === 'Distract') && !JSON.stringify(localStorage).includes('com.example.distract')") as? Bool) == true)
+        _ = await js("localStorage.setItem('ht2-apps-n', '1'); true") // the stats line shows distraction minutes once apps are picked
+        check("the live stats say which app", await waitFor("/Distract \\d+ min/.test(document.body.innerText)", 4), await js("document.querySelector('[data-attn=\"v2-stats\"]')?.innerText") ?? "")
+        _ = await js("localStorage.removeItem('ht2-apps-n'); true")
         app.distraction.picked = [:]
         await snapshot("03-live")
 

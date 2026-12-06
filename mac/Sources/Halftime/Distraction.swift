@@ -18,8 +18,9 @@ final class FakeFrontmost: FrontmostSource {
 /// Distraction apps (C7, Raghavan's feedback 2026-12-01). The person ticks the apps that pull them away; during a
 /// session, minutes with one of those apps in front don't count as study. Apps, not websites: Netflix in a browser is
 /// the browser.
-///   - App names and per-app minutes stay on this Mac (UserDefaults). /v2 hears only "a picked app came to the front"
-///     and "it left", so it can stop the study clock; the server gets only the session's total.
+///   - App names and per-app minutes stay on this Mac (UserDefaults). /v2 hears "a picked app came to the front" with
+///     the name the person picked (to show "Discord 8 min" on this Mac; Raghavan, 2026-12-06), and "it left". The page
+///     keeps the name on this Mac only; the server gets only the session's total.
 ///   - It watches only while `active` (a session is running, not on a break and not away).
 final class DistractionWatcher {
     struct App { let id: String; let name: String; let installed: Bool }
@@ -33,7 +34,7 @@ final class DistractionWatcher {
         ("com.epicgames.EpicGamesLauncher", "Epic Games"), ("com.riotgames.LeagueofLegends.LeagueClient", "League of Legends"),
     ]
 
-    var onStart: ((Date) -> Void)?
+    var onStart: ((Date, String) -> Void)?
     var onEnd: ((Date) -> Void)?
     let source: FrontmostSource
     private let defaults: UserDefaults
@@ -78,8 +79,8 @@ final class DistractionWatcher {
         guard active else { return }
         let id = source.frontmostBundleID() ?? ""
         let distracting = picked[id] != nil
-        if distracting, since == nil { since = now; current = id; onStart?(now) }
-        else if distracting, since != nil, id != current { add(current, since!, now); since = now; current = id }
+        if distracting, since == nil { since = now; current = id; onStart?(now, picked[id] ?? "") }
+        else if distracting, since != nil, id != current { add(current, since!, now); onEnd?(now); since = now; current = id; onStart?(now, picked[id] ?? "") } // one stretch per app
         else if !distracting, since != nil { stop(now) }
     }
 

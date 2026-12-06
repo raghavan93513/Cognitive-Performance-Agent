@@ -93,7 +93,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenu
         away.onEnd = { [weak self] to in self?.main.run("awayEnd", ["to": to.timeIntervalSince1970 * 1000]) }
         // distraction apps (C7): the self-test uses its own fake front app and its own defaults, so a real setup is untouched
         distraction = DistractionWatcher(source: testing ? FakeFrontmost() : SystemFrontmost(), defaults: testing ? (UserDefaults(suiteName: "HalftimeSelfTest") ?? .standard) : .standard)
-        distraction.onStart = { [weak self] from in self?.main.run("distractStart", ["from": from.timeIntervalSince1970 * 1000]) }
+        distraction.onStart = { [weak self] from, name in self?.main.run("distractStart", ["from": from.timeIntervalSince1970 * 1000, "app": name]) }
         distraction.onEnd = { [weak self] to in self?.main.run("distractEnd", ["to": to.timeIntervalSince1970 * 1000]) }
         laptop.report = { [weak self] cmd, arg in self?.main.run(cmd, arg) }
         if !testing { laptop.setUp() }
