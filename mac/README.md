@@ -20,7 +20,7 @@ opens it. The installer is [site/mac/install.sh](../site/mac/install.sh), short 
 
 **For developers:** `./build.sh` builds from source on this Mac, signs it ad hoc, installs it and opens it (needs the
 Xcode Command Line Tools). After changing the Mac app (`mac/Sources`), run `./release.sh` to refresh
-`site/mac/Halftime.zip`, then deploy `site/`. The screens come from the website, so a web deploy updates every installed
+`site/mac/Halftime.zip` and `site/mac/version.json` (its build and checksum; commit both together), then deploy `site/`. Settings → Check for updates in the app compares its build with `version.json` and, if the site has a newer one, downloads the zip, checks the checksum, bundle id, build and signature, swaps itself and reopens (`Sources/Halftime/Updater.swift`). The screens come from the website, so a web deploy updates every installed
 app by itself; only Mac-side changes need a new download.
 
 ## What it reads from the Mac

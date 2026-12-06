@@ -62,6 +62,7 @@ struct Session {
 
 final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenuItemValidation, UNUserNotificationCenterDelegate {
     private(set) var main: MainWindowController!
+    let updater = Updater()
     private(set) var status: NSStatusItem!
     let statusMenu = NSMenu()
     private(set) var session = Session()
@@ -184,6 +185,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenu
         case "notification-settings":
             let id = Bundle.main.bundleIdentifier ?? "study.halftime.mac"
             if let url = URL(string: "x-apple.systempreferences:com.apple.Notifications-Settings.extension?id=\(id)") { NSWorkspace.shared.open(url) }
+        case "update-check": // Settings → Halftime for Mac (Updater.swift)
+            updater.check { [weak self] r in self?.main.run("update", r) }
+        case "update-install":
+            if ["live", "away", "card", "break", "stale"].contains(session.state) { main.run("update", ["state": "error", "note": "Finish your session first, then update."]); break }
+            updater.install { [weak self] r in self?.main.run("update", r) }
         case "laptop": // /v2 discarded the session: its laptop minutes are forgotten
             if body["op"] as? String == "discard", body["id"] as? String == laptop.sessionId { laptop.finish(false) }
             else if body["op"] as? String == "status" { laptop.status() }
