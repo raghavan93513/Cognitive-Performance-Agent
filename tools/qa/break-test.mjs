@@ -89,40 +89,55 @@ eq("v1 the floor: never before 10 min", V.fireMin({ ...debt, F: 1, H: 1 }, 0.25)
 const p = V.parts(30, { ...debt, F: 0.5, H: 0.5 });
 near("v1 'See why' parts add up to the score", p.rows.reduce((a, r) => a + r.adds, 0), V.score(30, { ...debt, F: 0.5, H: 0.5 }), 0.003);
 
-// ---------- break-v2 (2026-12-01, Raghavan's feedback; 04-agent-engine/alg-01-break-v2.md). v1 above is unchanged.
+// ---------- break-v2 (updated 2026-12-03: Two-Process sleep pressure, cumulative debt, chronic floor, HRV SD floor, 15-min floor & 10-min reset).
 const W2 = B.v2, K = "2026-12-01";
-const at2 = (h) => new Date(2026, 11, 1, h, 0).getTime();
-const nightsOf = (recent, extra = () => ({})) => { const all = [...Array(14).fill(420), ...recent]; return all.map((m, i) => ({ date: B.addDays(K, i - all.length + 1), sleepMin: m, wakeMin: 420, ...extra(i, all.length) })); };
-const in2 = (n, o = {}) => W2.inputs({ nights: n, key: K, nowMs: at2(o.h || 14), todayActiveMin: o.prior || 0, rating: o.rating == null ? null : o.rating, priorMin: o.typed || 0 });
+const at2 = (h, m = 0) => new Date(2026, 11, 1, h, m).getTime();
+const at2Next = (h, m = 0) => new Date(2026, 11, 2, h, m).getTime();
+const nightsOf = (recent, extra = () => ({}), baseSleep = 420) => { const all = [...Array(14).fill(baseSleep), ...recent]; return all.map((m, i) => ({ date: B.addDays(K, i - all.length + 1), sleepMin: m, wakeMin: 420, ...extra(i, all.length) })); };
+const in2 = (n, o = {}) => W2.inputs({ nights: n, key: K, nowMs: o.nowMs || at2(o.h || 14), todayActiveMin: o.prior || 0, rating: o.rating == null ? null : o.rating, priorMin: o.typed || 0 });
 const f2 = (n, o) => Math.round(W2.fireMin(in2(n, o), 0.40));
 near("v2 weights add up to 1", W2.W.D + W2.W.P + W2.W.F + W2.W.L + W2.W.H, 1, 1e-9);
 eq("v2 time alone can still trigger at the highest T", W2.W.D >= B.TMAX, true);
 eq("v2 sleep outranks HRV, and tiredness", W2.W.P > W2.W.H && W2.W.P > W2.W.F, true);
 eq("v2 rested: break at 60 min (same as v1)", f2(nightsOf([420, 420, 420])), 60);
-eq("v2 no data: break at 60 min", f2([]), 60);
-const two = f2(nightsOf([420, 420, 120])), five = f2(nightsOf([420, 420, 300]));
+eq("v2 no data (2 pm): break at 60 min", f2([]), 60);
+const two = f2(nightsOf([420, 420, 120])), five = f2(nightsOf([420, 420, 300])), threeFive = f2(nightsOf([300, 300, 300]));
 eq("v2 2 h of sleep and 5 h no longer look the same", two < five - 10, true);
 eq("v2 2 h last night after normal nights: ~23 min", two, 23);
-eq("v2 one terrible night counts in full (same as three)", two, f2(nightsOf([120, 120, 120])));
+eq("v2 5 h three nights running is strictly sooner than one 5 h night (cumulative debt)", threeFive < five, true);
 eq("v2 5 h last night: ~43 min", five, 43);
-eq("v2 sleep shortfall: the larger of last night's and the 3-night mean's", W2.sleep(nightsOf([420, 420, 120]), K).from, "last");
-near("v2 S = shortfall ÷ 300 min", W2.sleep(nightsOf([420, 420, 300]), K).S, 0.4, 1e-9);
+eq("v2 5 h three nights running: ~30 min", threeFive, 30);
+eq("v2 sleep shortfall: one acute night reports from last", W2.sleep(nightsOf([420, 420, 120]), K).from, "last");
+eq("v2 sleep shortfall: three short nights report accumulated debt", W2.sleep(nightsOf([300, 300, 300]), K).from, "both");
+near("v2 S = shortfall ÷ 300 min for single 5 h night", W2.sleep(nightsOf([420, 420, 300]), K).S, 0.4, 1e-9);
+near("v2 S = 0.76 for three 5 h nights", W2.sleep(nightsOf([300, 300, 300]), K).S, 0.76, 1e-9);
+eq("v2 partial recovery after two 4 h nights + 9 h recovery still carries residual debt", W2.sleep(nightsOf([240, 240, 540]), K).S > 0.25 && W2.sleep(nightsOf([240, 240, 540]), K).S < 0.45, true);
+eq("v2 chronic 5.5 h sleeper (14 prior nights at 330 min) is anchored at 7 h healthy floor", W2.sleep(nightsOf([330, 330, 330], () => ({}), 330), K).usual, 420);
+eq("v2 chronic 5.5 h sleeper gets S > 0 (not zeroed out)", W2.sleep(nightsOf([330, 330, 330], () => ({}), 330), K).S > 0.5, true);
+eq("v2 natural 8.5 h sleeper keeps 510 min personal baseline", W2.sleep(nightsOf([510, 510, 390], () => ({}), 510), K).usual, 510);
 eq("v2 S is capped at 1", W2.sleep(nightsOf([60, 60, 0]), K).S, 1);
+eq("v2 Two-Process P: 5 h sleep + 18 h awake > 5 h sleep at 2 pm", W2.at(0, in2(nightsOf([420, 420, 300]), { nowMs: at2Next(1, 0) })).P > W2.at(0, in2(nightsOf([420, 420, 300]), { h: 14 })).P, true);
+eq("v2 biological night (1 am, no wearable) brings break earlier than 60 min", f2([], { nowMs: at2Next(1, 0) }) < 60, true);
 eq("v2 tiredness 5 brings the break sooner than 1", f2(nightsOf([420, 420, 420]), { rating: 5 }) < f2(nightsOf([420, 420, 420]), { rating: 1 }), true);
 eq("v2 4 h studied today brings it sooner than 0 h", f2(nightsOf([420, 420, 420]), { prior: 240 }) < f2(nightsOf([420, 420, 420])), true);
 eq("v2 typed 'studied already' counts as studied today", f2(nightsOf([420, 420, 420]), { typed: 240 }), f2(nightsOf([420, 420, 420]), { prior: 240 }));
 eq("v2 9 pm after 3 h ≤ 2 pm first session", f2(nightsOf([420, 420, 420]), { h: 21, prior: 180 }) <= f2(nightsOf([420, 420, 420])), true);
-// HRV after 7 nights (v1 needed 14)
+// HRV after 7 nights with physiological SD floor & 0.5 SD deadzone
 const hv = (n) => (i, len) => (i >= len - n - 1 ? { hrv: i === len - 1 ? 40 : i % 2 ? 62 : 58, src: "sim" } : {});
+const hvFlat = (i, len) => (i >= len - 8 ? { hrv: i === len - 1 ? 58 : 60, src: "sim" } : {});
 eq("v2 HRV counts after 7 baseline nights", in2(nightsOf([420, 420, 420], hv(7))).H > 0, true);
 eq("v2 HRV still learning at 6", in2(nightsOf([420, 420, 420], hv(6))).hrv.why, "learning");
+eq("v2 HRV SD floor protects flat 7-night baseline from normal 2 ms dip", in2(nightsOf([420, 420, 420], hvFlat)).H, 0);
 eq("v1 still needs 14 (unchanged)", B.hrv(nightsOf([420, 420, 420], hv(7)), K).why, "learning");
 eq("v2 low HRV moves the break less than in v1", 60 - f2(nightsOf([420, 420, 420], hv(20))) < 60 - Math.round(V.fireMin(V.inputs({ nights: nightsOf([420, 420, 420], hv(20)), key: K, nowMs: at2(14) }), 0.40)), true);
-// break length 10 / 15 / 20
+// break length 10 / 15 / 20 and 10-min recovery reset
 eq("v2 rested: a 10-minute break", W2.breakLen(60, in2(nightsOf([420, 420, 420]))).min, 10);
 eq("v2 5 h of sleep: 15 minutes, because of sleep", [W2.breakLen(43, in2(nightsOf([420, 420, 300]))).min, W2.breakLen(43, in2(nightsOf([420, 420, 300]))).by], [15, "sleep"]);
 eq("v2 2 h of sleep: 20 minutes", W2.breakLen(23, in2(nightsOf([420, 420, 120]))).min, 20);
-eq("v2 tired 5: 20 minutes, because tired", W2.breakLen(45, in2(nightsOf([420, 420, 420]), { rating: 5 })).by, "tired");
+eq("v2 rested, tired 5 alone: 15 minutes (not 20)", [W2.breakLen(45, in2(nightsOf([420, 420, 420]), { rating: 5 })).min, W2.breakLen(45, in2(nightsOf([420, 420, 420]), { rating: 5 })).by], [15, "tired"]);
+eq("v2 5 h of sleep + tired 5: 20 minutes", W2.breakLen(30, in2(nightsOf([420, 420, 300]), { rating: 5 })).min, 20);
+near("v2 a 5-minute break winds 60 min back to 30", W2.afterBreak(60, 5), 30, 1e-9);
+eq("v2 a 10-minute break is a full reset", W2.afterBreak(60, 10), 0);
 // Busy / Not tired
 eq("v2 'Busy' doesn't move T", W2.countsAsTooEarly("busy"), false);
 eq("v2 'Not tired yet' moves T", W2.countsAsTooEarly("not_tired"), true);
@@ -130,14 +145,15 @@ eq("v2 a skipped answer behaves as before (moves T)", W2.countsAsTooEarly("skip"
 eq("v2 Busy asks again in 10 minutes", W2.BUSY_MIN, 10);
 const p2 = W2.parts(30, { ...in2(nightsOf([420, 420, 300]), { rating: 3 }) });
 near("v2 'See why' parts add up to the score", p2.rows.reduce((a, r) => a + r.adds, 0), W2.score(30, in2(nightsOf([420, 420, 300]), { rating: 3 })), 0.003);
-eq("v2 the floor: never before 10 min", W2.fireMin({ ...in2(nightsOf([0, 0, 0]), { rating: 5, prior: 600 }) }, 0.25), 10);
+eq("v2 the floor: never before 15 min", W2.fireMin({ ...in2(nightsOf([0, 0, 0]), { rating: 5, prior: 600 }) }, 0.25), 15);
 // time away from the Mac rests less than a break you take (option C, 2026-12-05)
 eq("v2 away 5 min: the study clock isn't wound back", W2.afterBreak(40, 5, "away"), 40);
 near("v2 away 10 min: a third off", W2.afterBreak(60, 10, "away"), 40, 1e-9);
 eq("v2 away 20 min: a full reset", W2.afterBreak(60, 20, "away"), 0);
-near("v2 a 5-minute break you take still winds 60 back to 40", W2.afterBreak(60, 5), 40, 1e-9);
-eq("v2 a 15-minute break you take is still a full reset", W2.afterBreak(60, 15), 0);
+near("v2 a 5-minute break you take winds 60 back to 30", W2.afterBreak(60, 5), 30, 1e-9);
+eq("v2 a 10-minute break you take is a full reset", W2.afterBreak(60, 10), 0);
 eq("v1 away time is unchanged (5 min winds 60 back to 40)", Math.round(V.afterBreak(60, 5, "away")), 40);
+eq("new sessions are labelled break-v2.1", W2.version, "break-v2.1");
 eq("v1 numbers are unchanged (2 h last night: 44 min)", Math.round(V.fireMin(V.inputs({ nights: nightsOf([420, 420, 120]), key: K, nowMs: at2(14) }), 0.40)), 44);
 
 console.log(fails ? `\n${fails} FAILED` : "\nall passed");

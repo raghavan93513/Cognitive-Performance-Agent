@@ -328,7 +328,7 @@
   // break-v2 (assets/break.js, 2026-12-01, Raghavan's feedback) for new sessions; a session keeps the formula it started
   // with, so an old session still explains itself with v1 or v0
   const V1 = BF.v1 || null, V2 = BF.v2 || null;
-  const isV2 = () => !!(V2 && S && S.bf && S.bf.v === V2.version);
+  const isV2 = () => !!(V2 && S && S.bf && (S.bf.v === V2.version || S.bf.v === "break-v2")); // break-v2.1 since 2026-12-05
   const isV1 = () => !!(V1 && S && S.bf && S.bf.v === V1.version);
   const isTimed = () => isV1() || isV2(); // v1 and v2 share the active-minutes clock, hours awake and the day's load
   const fx = () => (isV2() ? V2 : isV1() ? V1 : BF);
@@ -364,19 +364,18 @@
   const lateStop = (at = Date.now()) => { const h = new Date(at).getHours(); return h >= 23 || h < 5 || (!!S && !!S.bf && S.bf.rating === 5 && h >= 19); };
   // the next "Consider a break?" for this session, counted from the study clock at the last break (or the start)
   function planCue() {
-    const T = S.bf.T, fire = fx().fireMin(S.bf.inp, T);
+    const T = S.bf.T, fire = fx().fireMin(S.bf.inp, T), fl = fx().FLOOR || BF.FLOOR;
     if (S.endMin < 20 || !isFinite(fire)) return null;
-    const dueStudy = S.bfFrom + Math.max(BF.FLOOR, fire - (S.bfT0 || 0)); // never in the first 10 study minutes of a stretch
+    const dueStudy = S.bfFrom + Math.max(fl, fire - (S.bfT0 || 0)); // never before the stretch floor (15 min in v2, 10 in v0/v1)
     const at = S.startAt + offMs() + (dueStudy * MIN) / SPEED; // real time: the study clock runs only outside breaks and distraction apps
     const min = sessMin(at);
     if (S.endMin - min < 10) { // the break would come in the last 10 minutes: the planned end is the break
-      // never in the first 10 study minutes after the start or a break, and not in the last 2 minutes
-      const floorMin = sessMin(S.startAt + offMs() + ((S.bfFrom + BF.FLOOR) * MIN) / SPEED), keepMin = Math.max(floorMin, S.endMin - 10);
+      // never before the stretch floor after the start or a break, and not in the last 2 minutes
+      const floorMin = sessMin(S.startAt + offMs() + ((S.bfFrom + fl) * MIN) / SPEED), keepMin = Math.max(floorMin, S.endMin - 10);
       if (S.bf.keepShown || keepMin > S.endMin - 2) return null;
       return { kind: "keep", breakMin: 0, at: realAt(keepMin), min: keepMin, block: fire, snoozes: 0, B: null };
     }
-    // break-v2: 10 / 15 / 20 minutes by how much sleep pressure, tiredness and the day's load have built up (the card
-    // says which); earlier formulas always suggest 10
+    // break-v2: 10 / 15 / 20 minutes by composite fatigue severity (the card says which); earlier formulas always suggest 10
     const len = isV2() ? V2.breakLen(fire, S.bf.inp) : { min: BF.BREAK_MIN, by: "time" };
     return { kind: "consider", breakMin: len.min, lenBy: len.by, at, min, block: fire, snoozes: 0, fire: Math.round(fire), T };
   }
@@ -838,7 +837,7 @@
   // the sleep shortfall, said the same way everywhere (Today, the card, its notification, See why): to the nearest 5 min,
   // a night, over the last nights (Anika: 15 on Today, 10 on the card, the same day)
   const debtTxt = (sl) => hm(Math.max(5, Math.round(sl.debt / 5) * 5));
-  const debtOver = (sl) => (sl.nights > 1 ? ` a night (last ${sl.nights} nights)` : " last night");
+  const debtOver = (sl) => (sl.nights > 1 ? (sl.from === "both" || sl.from === "prior" ? ` across the last ${sl.nights} nights` : ` a night (last ${sl.nights} nights)`) : " last night");
   const srcLabel = (src) => (src === "whoop" || src === "whoop4" ? "WHOOP" : src === "fitbit" ? "Fitbit" : "");
   // when today's first (or next) break would come if you started now, and the reasons, each with its number
   function todayPlan() {
@@ -851,8 +850,9 @@
     const plain = Math.round(NEW.fireMin(plainInp, T)), plain0 = Math.round(NEW.fireMin(plainInp, BF.T0)), fire = NEW.fireMin(inp, T); // plain0: the usual before any learning
     if (!isFinite(fire) || !isFinite(plain)) return null;
     const p = NEW.parts(0, inp), why = [], dev = n && srcLabel(n.src);
-    if (inp.S > 0 && inp.sleep.debt > 0) why.push(inp.sleep.nights > 1 && inp.sleep.from !== "last" ? `<b>Sleep lately:</b> about ${debtTxt(inp.sleep)} less than usual${debtOver(inp.sleep)}` : `<b>Last night:</b> about ${debtTxt(inp.sleep)} less sleep than usual`);
+    if (inp.S > 0 && inp.sleep.debt > 0) why.push(inp.sleep.nights > 1 && inp.sleep.from !== "last" ? `<b>Sleep debt:</b> about ${debtTxt(inp.sleep)} of shortfall${debtOver(inp.sleep)}` : `<b>Last night:</b> about ${debtTxt(inp.sleep)} less sleep than usual`);
     if (p.W > 0) why.push(`<b>Awake:</b> ${Math.floor(p.hoursAwake)} h since you woke up`);
+    if (p.C > 0) why.push(`<b>Late night:</b> biological-night window`);
     if (p.rows.find((x) => x.k === "L").value > 0) why.push(`<b>Studied today:</b> ${hm(inp.A0)} already${priorToday() ? ` (${hm(priorToday())} before Halftime)` : ""}`);
     if (inp.H > 0) why.push(`<b>HRV</b> (a recovery signal${dev ? ` from your ${dev}` : ""}): ${Math.round(inp.hrv.hrv)} ms last night, usually ${Math.round(inp.hrv.usualHrv)} ms`);
     // on a usual day, still show what Halftime read (testers, 2026-12-01: "it took my WHOOP data and showed me nothing")
@@ -1216,7 +1216,7 @@
     return `<div class="evs">${rows.join("")}</div>`;
   }
   // break-v2's See why (04-agent-engine/alg-01-break-v2.md): the five terms, each with its sum, then length and moment
-  const LEN_WHY = { sleep: "you slept less than usual", awake: "you've been awake a long time", tired: "you said you're tired", day: "you've studied a lot today", time: "" };
+  const LEN_WHY = { sleep: "you slept less than usual", awake: "you've been awake a long time", late: "it's late at night", tired: "you said you're tired", day: "you've studied a lot today", time: "" };
   function bfRowsV2(c) {
     const i = S.bf.inp, t = c && c.since != null ? c.since : sinceBreakMin(), p = V2.parts(t, i), pv = (k) => p.rows.find((x) => x.k === k), sl = i.sleep, hv = i.hrv;
     const adds = (k, value) => { const x = pv(k); return x.value == null ? "not used, so it adds 0" : `${value} = ${x.value.toFixed(3)} × ${x.w.toFixed(2)} = ${x.adds.toFixed(3)}`; };
@@ -1225,13 +1225,15 @@
     const dm = Math.round(distractMin());
     rows.push(ev("1 · Active study minutes since your last break", `${Math.round(t)} min`,
       `${MAC ? "this Mac · pauses under 5 min still count" : `${here}'s timer`}${dm ? ` · ${dm} min in your distraction apps left out` : ""}${S.bfWound ? ` · wound back by your ${S.bfWound}-min break` : ""} · ${Math.round(t)} ÷ ${Math.round(p.k)} = D* ${D.value.toFixed(3)} × 0.60 = ${D.adds.toFixed(3)}`));
+    const sleepBaseNote = sl.cappedAtFloor ? " (7 h healthy floor)" : sl.ownUsual ? "" : " (7 h until 5 more nights are logged)";
+    const sleepSource = sl.from === "last" ? "from last night" : sl.from === "prior" ? `carried from prior ${sl.nights} nights` : `accumulated over ${sl.nights} nights`;
     const sleepWhy = i.S == null ? (S.bf.skip ? "left out" : "no nights logged")
-      : sl.debt > 0 ? `${hm(sl.debt)} short of your usual ${hm(sl.usual)}${sl.ownUsual ? "" : " (7 h until 5 more nights are logged)"}, ${sl.from === "last" ? "from last night" : `the ${sl.nights}-night average`} (S ${p.S.toFixed(2)})` : `no less than your usual (S ${(p.S || 0).toFixed(2)})`;
-    rows.push(ev("2 · Sleep pressure", `P ${p.P.toFixed(2)}`, `sleep: ${sleepWhy} · awake: ${p.W == null ? "no wake time from a tracker" : `${p.hoursAwake.toFixed(1)} h (W ${p.W.toFixed(2)})`} · P is the larger · it also speeds up row 1 (90 min of load arrive at ${Math.round(p.k)}) · ${adds("P", "P")}`));
+      : sl.debt > 0 ? `${hm(sl.debt)} shortfall vs ${hm(sl.usual)}${sleepBaseNote}, ${sleepSource} (S ${p.S.toFixed(2)})` : `no shortfall vs ${hm(sl.usual)} (S ${(p.S || 0).toFixed(2)})`;
+    rows.push(ev("2 · Sleep pressure", `P ${p.P.toFixed(2)}`, `sleep: ${sleepWhy} · awake: ${p.W == null ? "no wake time from a tracker" : `${p.hoursAwake.toFixed(1)} h (W ${p.W.toFixed(2)})`}${p.C > 0 ? ` · biological night (C ${p.C.toFixed(2)})` : ""} · Two-Process P combines them and speeds up row 1 (90 min arrive at ${Math.round(p.k)}) · ${adds("P", "P")}`));
     rows.push(ev("3 · How tired you said you are", i.F == null ? "not rated" : `${S.bf.rating} of 5`, i.F == null ? "optional · not used, so it adds 0" : `${RATE_WORDS[S.bf.rating]} · ${adds("F", `(${S.bf.rating} − 1) ÷ 4`)}`));
     rows.push(ev("4 · Studied today", dur(earlier + t), `${MAC ? "active minutes on this Mac" : "your sessions today"}${priorToday() ? `, with ${hm(priorToday())} before Halftime` : ""} · ${adds("L", `(${earlier + Math.round(t)} − 120) ÷ 240`)}`));
-    rows.push(ev("5 · HRV last night", i.H == null ? "not used" : `${hv.hrv} ms`, i.H == null ? (hv.why === "learning" ? `learning your usual: ${hv.have} of ${hv.need} nights` : "needs a WHOOP or Fitbit connected") : `your usual ${hv.usualHrv} ms, ${hv.z.toFixed(1)} SD · ${adds("H", `${(-hv.z).toFixed(1)} ÷ 2`)}`));
-    rows.push(ev("How the moment and length were picked", `B ${B.toFixed(3)} · T ${S.bf.T.toFixed(2)}`, `B adds rows 1–5. When B reaches your threshold T, Halftime suggests a break. ${c && c.breakMin ? `${c.breakMin} minutes${LEN_WHY[c.lenBy] ? ` because ${LEN_WHY[c.lenBy]}` : ""}: 10, 15 or 20 as sleep pressure, tiredness or today's load rise.` : ""} Formula ${V2.version}, plain code. Sleep counts most and HRV least, from the research.`));
+    rows.push(ev("5 · HRV last night", i.H == null ? "not used" : `${hv.hrv} ms`, i.H == null ? (hv.why === "learning" ? `learning your usual: ${hv.have} of ${hv.need} nights` : "needs a WHOOP or Fitbit connected") : hv.z < -0.5 ? `your usual ${hv.usualHrv} ms, ${hv.z.toFixed(1)} SD · ${adds("H", `(${(-hv.z).toFixed(1)} − 0.5) ÷ 1.5`)}` : `your usual ${hv.usualHrv} ms, ${hv.z.toFixed(1)} SD (within 0.5 SD of usual, so adds 0)`));
+    rows.push(ev("How the moment and length were picked", `B ${B.toFixed(3)} · T ${S.bf.T.toFixed(2)}`, `B adds rows 1–5. When B reaches your threshold T (after at least 15 active min), Halftime suggests a break. ${c && c.breakMin ? `${c.breakMin} minutes${LEN_WHY[c.lenBy] ? ` because ${LEN_WHY[c.lenBy]}` : ""}: 10, 15 or 20 by composite fatigue load.` : ""} Formula ${V2.version}, plain code. Sleep counts most and HRV least, from the research.`));
     return `<div class="evs">${rows.join("")}</div>`;
   }
   function bfRows(c) {
@@ -1285,10 +1287,11 @@
     if (c.kind === "consider") {
       const i = S.bf.inp, sinceC = dur(c.since != null ? c.since : sinceBreakMin()), bits = [];
       if (isTimed()) { // break-v1/v2: X active min, then only the parts that apply (numbers match the See why rows)
-        const t = c.since != null ? c.since : sinceBreakMin(), p = fx().parts(t, i), fromS = p.P > 0 && (p.S || 0) >= (p.W || 0), L = p.rows.find((x) => x.k === "L");
+        const t = c.since != null ? c.since : sinceBreakMin(), p = fx().parts(t, i), fromS = p.P > 0 && (p.S || 0) >= (p.W || 0) && (p.S || 0) >= 0.35 * (p.C || 0), L = p.rows.find((x) => x.k === "L");
         const nL = isV2() ? 4 : 3, nF = isV2() ? 3 : 4; // the See why rows are numbered differently in v1 and v2
-        if (p.P > 0 && fromS) bits.push(`you've slept about <b>${debtTxt(i.sleep)}</b> less than usual${isV2() && i.sleep.from === "last" ? " last night" : debtOver(i.sleep)}<span class="nw">${num(2, "sleep pressure")}</span>`);
-        if (p.P > 0 && !fromS) bits.push(`you've been awake <b>${Math.floor(p.hoursAwake)} h</b><span class="nw">${num(2, "sleep pressure")}</span>`);
+        if (p.P > 0 && fromS) bits.push(`you've built about <b>${debtTxt(i.sleep)}</b> of sleep debt${isV2() && i.sleep.from === "last" ? " last night" : debtOver(i.sleep)}<span class="nw">${num(2, "sleep pressure")}</span>`);
+        if (p.P > 0 && !fromS && p.hoursAwake != null && (p.W || 0) > 0) bits.push(`you've been awake <b>${Math.floor(p.hoursAwake)} h</b><span class="nw">${num(2, "sleep pressure")}</span>`);
+        else if (p.P > 0 && !fromS && (p.C || 0) > 0) bits.push(`it's late in your biological night<span class="nw">${num(2, "sleep pressure")}</span>`);
         if (L.value > 0) bits.push(`you've studied <b>${hm((i.A0 || 0) + t)}</b> today<span class="nw">${num(nL, "studied today")}</span>`);
         if (i.F > 0) bits.push(`you rated your tiredness <b>${S.bf.rating} of 5</b><span class="nw">${num(nF, "how tired you said you are")}</span>`);
         if (i.H > 0) bits.push(`last night's HRV was below your usual<span class="nw">${num(5, "HRV last night")}</span>`);

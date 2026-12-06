@@ -516,29 +516,30 @@ footer{padding-block:28px 40px;font:400 .875rem/1.5 var(--ui);color:var(--muted)
 
 <script src="/assets/break.js"></script>
 <script>
-// Sample demo: Halftime's real break formula (assets/break.js, "break-v0") on made-up numbers.
-// B = 0.60·time since the last break + 0.15·sleep debt + 0.15·tiredness (+ 0.10·HRV, left out here); a break when B ≥ T (0.40).
-const BF = window.HalftimeBreak;
+// Sample demo: Halftime's real break formula (assets/break.js, "break-v2") on made-up numbers.
+// B = 0.60·D*(t, P) + 0.15·P + 0.10·tiredness (+ 0.10·day load + 0.05·HRV); a break when B ≥ T (0.40).
+const BF = window.HalftimeBreak, V2 = BF.v2;
 const T = [[35, "35 min"], [50, "50 min"], [90, "1 h 30"], [160, "2 h 40"]];
 const S = [[0, "About my usual"], [60, "1 h less"], [120, "2 h less"], [-1, "Not tracked"]];
 const W = [[0, "Skip"], [2, "A little"], [4, "Very"]];
 const M = { day: { start: 12 * 60 + 30, span: 240, from: "Started 12:30 pm", to: "Planned end 4:30 pm", left: "to your planned end", past: "past your plan" } };
 let w = 0, t = 160, s = 120, reply = null;
-const m = () => M.day, TH = BF.T0, BRK = BF.BREAK_MIN;
+const m = () => M.day, TH = BF.T0;
 const clock = (x) => { const a = m().start + x, h = Math.floor(a / 60) % 24, mm = String(a % 60).padStart(2, "0"); return `${h % 12 || 12}:${mm}`; };
 const dur = (x) => (x < 60 ? `${x} min` : `${Math.floor(x / 60)} h${x % 60 ? ` ${x % 60} min` : ""}`);
 const src = (n, l) => `<i class="src" aria-label="source ${n}, ${l}">${n}</i>`;
-const inputs = () => ({ S: s < 0 ? null : s / BF.DEBT_CAP > 1 ? 1 : s / BF.DEBT_CAP, F: w ? (w - 1) / 4 : null, H: null });
+const demoStartMs = new Date(2026, 11, 3, 12, 30).getTime();
+const inputs = () => ({ S: s < 0 ? null : Math.min(1, s / V2.DEBT_CAP), F: w ? (w - 1) / 4 : null, H: null, wakeMin: null, nowMs: demoStartMs, A0: 0 });
 
 function answer() {
-  const inp = inputs(), B = BF.score(t, inp), fire = Math.round(BF.fireMin(inp, TH));
+  const inp = inputs(), B = V2.score(t, inp), fire = Math.round(V2.fireMin(inp, TH)), BRK = V2.breakLen(t, inp).min;
   const bits = [];
-  if (inp.S > 0) bits.push(`your last 3 nights were about <span class="nw"><b>${dur(s)}</b> under your usual${src(2, "WHOOP or Fitbit")}</span>`);
+  if (inp.S > 0) bits.push(`your recent sleep was about <span class="nw"><b>${dur(s)}</b> short of your usual${src(2, "WHOOP or Fitbit")}</span>`);
   if (inp.F > 0) bits.push(`you rated your tiredness <span class="nw"><b>${w} of 5</b>${src(3, "tiredness tap")}</span>`);
   const lead = `You've been going <b class="nw">${dur(t)}</b> since your last break${src(1, "timer")}`;
-  const miss = [s < 0 ? "sleep (not tracked)" : "", w ? "" : "tiredness (not rated)", "HRV (needs 14 nights)"].filter(Boolean);
+  const miss = [s < 0 ? "sleep (not tracked)" : "", w ? "" : "tiredness (not rated)", "HRV (needs 7 nights)"].filter(Boolean);
   const sure = ["How sure", `Break score ${B.toFixed(2)}, threshold ${TH.toFixed(2)}. Not used: ${miss.join(", ")}.`];
-  if (B >= TH) return { kind: "break", len: BRK, q: "Consider a break?", sub: `${BRK} minutes, away from the screen if you can. Back by ${clock(t + BRK)}.`,
+  if (B >= TH && t >= V2.FLOOR) return { kind: "break", len: BRK, q: "Consider a break?", sub: `${BRK} minutes, away from the screen if you can. Back by ${clock(t + BRK)}.`,
     why: `${lead}${bits.length ? `, and ${bits.join(", and ")}. Together that reaches your break threshold.` : ". On its own, that reaches your break threshold."}`, sure,
     btns: ["Start break", "Not now"], yes: { q: "Enjoy the break.", sub: `Your study clock is paused. Back by ${clock(t + BRK)}.` }, no: { q: "OK, not now.", sub: `I'll ask again at ${clock(t + BF.NOT_NOW)}.` } };
   return { kind: "keep", q: "Keep going.", sub: `At this pace, a break comes at about ${clock(fire)}.`,

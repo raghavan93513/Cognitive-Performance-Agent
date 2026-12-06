@@ -125,69 +125,117 @@
   const v1 = { version: V1, W: W1, PK, AWAKE0, AWAKE_SPAN, DAY0, DAY_SPAN, RECOVER, hoursAwake, inputs: inputsV1, at, load: (t, inp) => at(t, inp).D, score: scoreV1, fireMin: fireMinV1, afterBreak, parts: partsV1 };
 
 
-  /* ---------- break-v2 (2026-12-01, Raghavan's feedback). Evidence: 12-research/break-v2-evidence.md (E1–E21);
-   * card and simulation: 04-agent-engine/alg-01-break-v2.md. v1 above is unchanged, so old sessions still explain.
-   *   S   sleep shortfall = the larger of last night's and the 3-night mean's, ÷ 300 min (E3–E5: one short night
-   *       counts in full, 2 h and 5 h of sleep stay apart; v1 used the 3-night mean ÷ 120)
-   *   W   hours awake, as v1.   P = max(S, W)
-   *   D*  = clip(t ÷ (90 × (1 − 0.40·P)))     sleep pressure steepens time on task (E6), a bit more than v1's 0.33
-   *   L   studied today, as v1, with minutes typed as "studied already today" added (C4)
-   *   H   overnight HRV drop, as v1, after 7 baseline nights instead of 14 (E14)
-   *   B   = 0.60·D* + 0.15·P + 0.10·F + 0.10·L + 0.05·H
-   *       sleep first (E1, E2), time on task (E7), tiredness (E10, E11), the day's load (E8), HRV last (E12–E16)
-   * t never includes minutes in apps the person marked as distracting (the Mac app leaves them out; E18, E19).
-   * Break length: 10 / 15 / 20 min as the larger of P, F and L passes 1/3 and 2/3 (E8, E17). */
-  const V2 = "break-v2";
+  /* ---------- break-v2 (updated 2026-12-03: Two-Process sleep pressure, cumulative debt, chronic floor, HRV SD floor,
+   * 15-min floor & 10-min reset). Evidence: 12-research/break-v2-evidence.md; card: 04-agent-engine/alg-01-break-v2.md.
+   * v0 and v1 above are unchanged, so historical sessions still explain with their exact saved version.
+   *   S   sleep shortfall over last 3 nights against refUsual = max(420, own median), combining today's shortfall
+   *       and decayed prior-2-night debt (0.45×, offset at 0.50× by any today surplus), ÷ 300 min, clipped 0–1.
+   *   W   hours awake = clip((hours since wake − 14) ÷ 6, 0, 1).
+   *   C   circadian biological-night factor (23:00–06:00, peaking 03:00–04:00 at 1.0; 0 during 06:00–22:59).
+   *   P   Two-Process sleep pressure = 1 − (1 − S)·(1 − W)·(1 − 0.35·C), bounded 0–1 (S and W compound, not max).
+   *   D*  = clip(t ÷ (90 × (1 − 0.40·P)), 0, 1)
+   *   L   studied today = clip((earlier active min + typed prior + t − 120) ÷ 240, 0, 1)
+   *   H   overnight ln(RMSSD) drop vs same tracker's 28-night baseline (≥ 7 nights), sd floored at 0.08 (~8% CV),
+   *       H = clip((−z − 0.5) ÷ 1.5, 0, 1) (0 within 0.5 SD; 1 at −2.0 SD).
+   *   B   = 0.60·D* + 0.15·P + 0.10·F + 0.10·L + 0.05·H   → suggest break when B ≥ T and t ≥ 15 min.
+   * Break length: q = clip(0.90·P + 0.45·F + 0.48·L) → 10 / 15 / 20 min at 0 / 1/3 / 2/3.
+   * Break recovery: 10-min micro-break fully resets t (5 min resets 50%). */
+  // "break-v2.1" (2026-12-05): Alexa's audit (PR #2) changed the maths, so new sessions carry a new name; a session
+  // saved as "break-v2" (2026-12-01 to 12-05) is still run and explained by this code (v2.js isV2 accepts both)
+  const V2 = "break-v2.1";
   const W2 = { D: 0.60, P: 0.15, F: 0.10, L: 0.10, H: 0.05 };
-  const PK2 = 0.40, DEBT_CAP2 = 300, HRV_NEED2 = 7, LEN_BANDS = [[2 / 3, 20], [1 / 3, 15], [0, 10]], BUSY_MIN = 10;
-  function sleepV2(nights, key) {
-    const base = sleep(nights, key);
-    if (base.S == null) return base;
-    const last = nights.find((n) => n.date === key && n.sleepMin != null);
-    const lastShort = last ? Math.max(0, base.usual - last.sleepMin) : 0, meanShort = Math.max(0, base.debt);
-    const debt = Math.max(lastShort, meanShort);
-    return { ...base, S: clip(debt / DEBT_CAP2), debt: Math.round(debt), lastShort: Math.round(lastShort), meanShort: Math.round(meanShort), last: last ? last.sleepMin : null, from: lastShort > meanShort ? "last" : "mean" };
+  const PK2 = 0.40, DEBT_CAP2 = 300, PRIOR_W = 0.45, RECOV_EFF = 0.50;
+  const HRV_NEED2 = 7, HRV_SD_FLOOR = 0.08, HRV_DEAD2 = 0.5, HRV_SPAN2 = 1.5;
+  const FLOOR2 = 15, RECOVER2 = 10, LEN_BANDS = [[2 / 3, 20], [1 / 3, 15], [0, 10]], BUSY_MIN = 10;
+
+  function circadianNight(ms) {
+    const m = minuteOfDay(ms);
+    if (m >= 1380) return clip((m - 1380) / 240); // 23:00 (0) -> 24:00 (0.25)
+    if (m < 240) return clip((m + 60) / 240); // 00:00 (0.25) -> 03:00 (1.0) -> 04:00 (1.0)
+    if (m < 360) return clip((360 - m) / 120); // 04:00 (1.0) -> 06:00 (0.0)
+    return 0;
   }
+
+  function sleepV2(nights, key) {
+    const from = addDays(key, -(WINDOW - 1));
+    const recent = nights.filter((n) => n.sleepMin != null && n.date >= from && n.date <= key);
+    if (!recent.length) return { S: null, why: "no_sleep" };
+    const prior = nights.filter((n) => n.sleepMin != null && n.date < from).sort((a, b) => (a.date < b.date ? 1 : -1)).slice(0, USUAL_MAX);
+    const own = prior.length >= USUAL_NEED;
+    const ownUsual = own ? median(prior.map((n) => n.sleepMin)) : null;
+    const usual = own ? Math.max(USUAL_FALLBACK, ownUsual) : USUAL_FALLBACK; // never treat chronic <7 h as zero debt
+    const cappedAtFloor = !!(own && ownUsual < USUAL_FALLBACK);
+    const last = recent.find((n) => n.date === key);
+    const earlier = recent.filter((n) => n.date < key);
+    const lastShort = last ? Math.max(0, usual - last.sleepMin) : 0;
+    const lastSurplus = last ? Math.max(0, last.sleepMin - usual) : 0;
+    const priorShort = earlier.reduce((a, n) => a + Math.max(0, usual - n.sleepMin), 0);
+    const carry = Math.max(0, PRIOR_W * priorShort - RECOV_EFF * lastSurplus);
+    const debt = lastShort + carry;
+    const avg = mean(recent.map((n) => n.sleepMin));
+    const fromWho = lastShort > 0 && carry > 0.5 ? "both" : lastShort >= carry ? "last" : "prior";
+    return { S: clip(debt / DEBT_CAP2), debt: Math.round(debt), avg: Math.round(avg), nights: recent.length, usual: Math.round(usual), ownUsual: own, cappedAtFloor, usualNights: prior.length, lastShort: Math.round(lastShort), priorShort: Math.round(priorShort), carry: Math.round(carry), last: last ? last.sleepMin : null, from: fromWho };
+  }
+
+  function hrvV2(nights, key) {
+    const night = nights.find((n) => n.date === key && n.hrv > 0);
+    if (!night) return { H: null, why: "no_hrv" };
+    const from = addDays(key, -HRV_LOOKBACK);
+    const prior = nights.filter((n) => n.hrv > 0 && n.date < key && n.date >= from && (n.src || "") === (night.src || "")).map((n) => Math.log(n.hrv));
+    if (prior.length < HRV_NEED2) return { H: null, why: "learning", have: prior.length, need: HRV_NEED2 };
+    const mu = mean(prior);
+    const sdRaw = Math.sqrt(prior.reduce((a, x) => a + (x - mu) ** 2, 0) / (prior.length - 1));
+    const sd = Math.max(sdRaw, HRV_SD_FLOOR); // guard against noisy tiny sample SD at n >= 7
+    const z = (Math.log(night.hrv) - mu) / sd;
+    return { H: clip((-z - HRV_DEAD2) / HRV_SPAN2), z: r2(z), hrv: night.hrv, usualHrv: Math.round(Math.exp(mu)), src: night.src || "", sd: r3(sd) };
+  }
+
   function inputsV2({ nights = [], key, rating = null, nowMs = Date.now(), todayActiveMin = 0, priorMin = 0 }) {
-    const s = sleepV2(nights, key), h = hrv(nights, key, HRV_NEED2), f = fatigue(rating);
+    const s = sleepV2(nights, key), h = hrvV2(nights, key), f = fatigue(rating);
     const night = nights.find((n) => n.date === key && n.wakeMin != null);
     return { v: V2, S: s.S, F: f.F, H: h.H, sleep: s, hrv: h, fatigue: f, wakeMin: night ? night.wakeMin : null, nowMs, A0: Math.max(0, todayActiveMin) + Math.max(0, priorMin), prior: Math.max(0, priorMin) };
   }
+
   function atV2(t, inp) {
     const ms = inp.nowMs + t * 60000, h = hoursAwake(inp.wakeMin, ms);
     const Wv = h == null ? null : clip((h - AWAKE0) / AWAKE_SPAN);
-    const P = Math.max(inp.S || 0, Wv || 0), k = TREF * (1 - PK2 * P);
-    return { W: Wv, hoursAwake: h, P, k, D: clip(t / k), L: clip((inp.A0 + t - DAY0) / DAY_SPAN) };
+    const C = circadianNight(ms);
+    const S = inp.S || 0, Wc = Wv || 0;
+    const P = clip(1 - (1 - S) * (1 - Wc) * (1 - 0.35 * C)), k = TREF * (1 - PK2 * P);
+    return { W: Wv, C, hoursAwake: h, P, k, D: clip(t / k), L: clip((inp.A0 + t - DAY0) / DAY_SPAN) };
   }
   const scoreV2 = (t, inp) => { const a = atV2(t, inp); return W2.D * a.D + W2.P * a.P + W2.F * (inp.F || 0) + W2.L * a.L + W2.H * (inp.H || 0); };
   function fireMinV2(inp, T = T0) {
-    if (scoreV2(FLOOR, inp) >= T) return FLOOR;
-    let lo = FLOOR, hi = 720; if (scoreV2(hi, inp) < T) return Infinity;
+    if (scoreV2(FLOOR2, inp) >= T) return FLOOR2;
+    let lo = FLOOR2, hi = 720; if (scoreV2(hi, inp) < T) return Infinity;
     for (let i = 0; i < 40; i++) { const mid = (lo + hi) / 2; if (scoreV2(mid, inp) >= T) hi = mid; else lo = mid; }
     return hi;
   }
+  /* Time away from the Mac (2026-12-05, Raghavan: "option C"). Being away isn't always rest (a call, a snack, thinking
+   * on paper), and 5+ minutes away happened 8 times in one of his 45-minute sessions, each one undoing the build-up. So
+   * for away stretches the first 5 minutes don't wind the study clock back, then it winds back gradually: 10 min away
+   * takes off a third, 20 min is a full reset. A break you take (or a pause) follows Alexa's rule: 10 min is a full
+   * reset. Our design choice, not from a study; E17 supports only "longer breaks restore more". */
+  const AWAY_GRACE = 5, AWAY_SPAN = 15;
+  const afterBreakV2 = (t, breakMin, kind) => Math.max(0, t * (1 - (kind === "away" ? clip((breakMin - AWAY_GRACE) / AWAY_SPAN) : clip(breakMin / RECOVER2))));
   // how long a break to suggest at active minute t, and which input set it ("time" when none is raised)
   function breakLen(t, inp) {
-    const a = atV2(t, inp), fromSleep = (inp.S || 0) >= (a.W || 0);
-    const raised = [[fromSleep ? "sleep" : "awake", a.P], ["tired", inp.F || 0], ["day", a.L]].reduce((m, x) => (x[1] > m[1] ? x : m), ["time", 0]);
-    const q = raised[1], band = LEN_BANDS.find(([lo]) => q >= lo);
-    return { min: band[1], by: band[1] > 10 ? raised[0] : "time", q: r3(q) };
+    const a = atV2(t, inp), sP = 0.90 * a.P, sF = 0.45 * (inp.F || 0), sL = 0.48 * a.L;
+    const q = clip(sP + sF + sL);
+    const band = LEN_BANDS.find(([lo]) => q >= lo);
+    const pKey = (inp.S || 0) >= (a.W || 0) && (inp.S || 0) >= 0.35 * a.C ? "sleep" : (a.W || 0) >= 0.35 * a.C ? "awake" : "late";
+    const driver = [[pKey, sP], ["tired", sF], ["day", sL]].reduce((m, x) => (x[1] > m[1] ? x : m), ["time", 0]);
+    return { min: band[1], by: band[1] > 10 ? driver[0] : "time", q: r3(q) };
   }
   function partsV2(t, inp) {
     const a = atV2(t, inp), row = (k, value) => ({ k, w: W2[k], value: value == null ? null : r3(value), adds: value == null ? 0 : r3(W2[k] * value) });
-    return { rows: [row("D", a.D), row("P", inp.S == null && a.W == null ? null : a.P), row("F", inp.F), row("L", a.L), row("H", inp.H)], P: r3(a.P), S: inp.S == null ? null : r3(inp.S), W: a.W == null ? null : r3(a.W), hoursAwake: a.hoursAwake == null ? null : r2(a.hoursAwake), k: r2(a.k) };
+    const hasP = inp.S != null || a.W != null || a.C > 0;
+    return { rows: [row("D", a.D), row("P", hasP ? a.P : null), row("F", inp.F), row("L", a.L), row("H", inp.H)], P: r3(a.P), S: inp.S == null ? null : r3(inp.S), W: a.W == null ? null : r3(a.W), C: r3(a.C), hoursAwake: a.hoursAwake == null ? null : r2(a.hoursAwake), k: r2(a.k) };
   }
   /* "Not now" follow-up: "busy" asks again in 10 min and leaves T alone; "not_tired" (and no answer, as before) is
    * "too early" and moves T up after the session. */
   const countsAsTooEarly = (answer) => answer !== "busy";
-  /* Time away from the Mac (2026-12-05, Raghavan: "option C"). Being away isn't always rest (a call, a snack, thinking
-   * on paper), and 5+ minutes away happened 8 times in one of his 45-minute sessions, each one undoing the build-up. So
-   * for away stretches the first 5 minutes don't wind the study clock back, then it winds back gradually: 10 min away
-   * takes off a third, 20 min is a full reset. Breaks you take (or pauses) are unchanged: 15 minutes is a full reset.
-   * Our design choice, not from a study; E17 supports only "longer breaks restore more". */
-  const AWAY_GRACE = 5;
-  const afterBreakV2 = (t, breakMin, kind) => (kind === "away" ? Math.max(0, t * (1 - clip((breakMin - AWAY_GRACE) / RECOVER))) : afterBreak(t, breakMin));
-  const v2 = { version: V2, W: W2, PK: PK2, DEBT_CAP: DEBT_CAP2, HRV_NEED: HRV_NEED2, BUSY_MIN, AWAKE0, AWAKE_SPAN, DAY0, DAY_SPAN, RECOVER, hoursAwake, sleep: sleepV2, inputs: inputsV2, at: atV2, load: (t, inp) => atV2(t, inp).D, score: scoreV2, fireMin: fireMinV2, afterBreak: afterBreakV2, AWAY_GRACE, parts: partsV2, breakLen, countsAsTooEarly };
+  const v2 = { version: V2, W: W2, PK: PK2, DEBT_CAP: DEBT_CAP2, USUAL_FLOOR: USUAL_FALLBACK, PRIOR_W, RECOV_EFF, HRV_NEED: HRV_NEED2, HRV_SD_FLOOR, FLOOR: FLOOR2, BUSY_MIN, AWAKE0, AWAKE_SPAN, DAY0, DAY_SPAN, RECOVER: RECOVER2, AWAY_GRACE, hoursAwake, circadianNight, sleep: sleepV2, hrv: hrvV2, inputs: inputsV2, at: atV2, load: (t, inp) => atV2(t, inp).D, score: scoreV2, fireMin: fireMinV2, afterBreak: afterBreakV2, parts: partsV2, breakLen, countsAsTooEarly };
 
   root.HalftimeBreak = { version: VERSION, W, TREF, T0, TMIN, TMAX, STEP, FLOOR, NOT_NOW, BREAK_MIN, DEBT_CAP,
     sleep, hrv, fatigue, inputs, fixed, D, score, fireMin, parts, adapt, addDays, v1, v2 };

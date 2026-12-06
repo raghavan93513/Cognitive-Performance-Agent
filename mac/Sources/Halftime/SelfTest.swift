@@ -135,7 +135,7 @@ final class SelfTest {
         _ = await click("2 h")
         _ = await click("Start the timer")
         check("the session starts and the app hears it", await until(6) { self.state == "live" }, state)
-        check("break-v2 runs the session", (await js("(JSON.parse(localStorage.getItem('ht2-session')) || {}).bf.v") as? String) == "break-v2")
+        check("break-v2.1 runs the session", (await js("(JSON.parse(localStorage.getItem('ht2-session')) || {}).bf.v") as? String) == "break-v2.1")
         check("menu bar shows the study clock", app.statusTitle.range(of: "^\\d+:\\d\\d$", options: .regularExpression) != nil, app.statusTitle)
         check("the away watcher is on during a session", app.away.active)
 
