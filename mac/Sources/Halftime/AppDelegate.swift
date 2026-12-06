@@ -136,7 +136,38 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenu
             return
         }
         main.show()
+        startUpdateChecks()
     }
+
+    // MARK: Updates without asking (Heramb, 2026-12-06): every copy looks for a new build by itself, and /v2 asks
+    // "Update now / Later" (never during a session; then it asks when the session ends). Two small files, nothing sent.
+    private var updateTimer: Timer?
+    private var lastUpdateCheck = Date.distantPast
+    private(set) var updateReady: String? // a newer build is waiting: the menu bar offers it too
+
+    private func startUpdateChecks() {
+        DispatchQueue.main.asyncAfter(deadline: .now() + 8) { [weak self] in self?.autoCheck() } // the page is loaded by then
+        let t = Timer(timeInterval: 2 * 3600, repeats: true) { [weak self] _ in self?.autoCheck() }
+        t.tolerance = 600
+        RunLoop.main.add(t, forMode: .common)
+        updateTimer = t
+    }
+
+    /// Ask the site; if a newer build is out, tell /v2 (`auto`, so it can open the prompt) and remember it for the menu.
+    func autoCheck() {
+        if rehearsal { return }
+        lastUpdateCheck = Date()
+        updater.check { [weak self] r in
+            guard let self else { return }
+            if r["state"] as? String == "available" {
+                self.updateReady = r["latest"] as? String
+                var a = r; a["auto"] = true
+                self.main.run("update", a)
+            } else if r["state"] as? String == "current" { self.updateReady = nil }
+        }
+    }
+
+    @objc func updateFromMenu() { main.show(); main.run("updatePrompt") }
 
     func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool { false }
 
@@ -221,7 +252,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenu
             let id = Bundle.main.bundleIdentifier ?? "study.halftime.mac"
             if let url = URL(string: "x-apple.systempreferences:com.apple.Notifications-Settings.extension?id=\(id)") { NSWorkspace.shared.open(url) }
         case "update-check": // Settings → Halftime for Mac (Updater.swift)
-            updater.check { [weak self] r in self?.main.run("update", r) }
+            updater.check { [weak self] r in
+                if r["state"] as? String == "available" { self?.updateReady = r["latest"] as? String } else if r["state"] as? String == "current" { self?.updateReady = nil }
+                self?.main.run("update", r)
+            }
         case "update-install":
             if ["live", "away", "card", "break", "stale"].contains(session.state) { main.run("update", ["state": "error", "note": "Finish your session first, then update."]); break }
             updater.install { [weak self] r in self?.main.run("update", r) }
@@ -387,7 +421,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenu
         }
     }
 
-    func applicationDidBecomeActive(_ notification: Notification) { if main != nil { reportPermission(asked: false) } }
+    func applicationDidBecomeActive(_ notification: Notification) {
+        guard main != nil else { return }
+        reportPermission(asked: false)
+        if updateTimer != nil, Date().timeIntervalSince(lastUpdateCheck) > 30 * 60 { autoCheck() } // back to Halftime: look again, at most every 30 min
+    }
 
     func userNotificationCenter(_ center: UNUserNotificationCenter, didReceive response: UNNotificationResponse, withCompletionHandler done: @escaping () -> Void) {
         let a = response.actionIdentifier
@@ -692,6 +730,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenu
             if s.signedIn { act("Start Studying…", #selector(startStudying), "n") }
         }
         menu.addItem(.separator())
+        if let b = updateReady, !["live", "away", "card", "break", "stale"].contains(s.state) { act("Update Halftime (build \(b))…", #selector(updateFromMenu)) }
         act("Open Halftime", #selector(openWindow), "0", [.command, .option])
         act("What Halftime Reads…", #selector(whatItReads))
         menu.addItem(.separator())

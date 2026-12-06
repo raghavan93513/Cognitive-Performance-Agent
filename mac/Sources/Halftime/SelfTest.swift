@@ -321,6 +321,16 @@ final class SelfTest {
         check("Settings: Check for updates, with this build", await waitFor("/Check for updates/.test(\(main0)) && \(main0).includes('build ' + window.halftimeMac.build)", 2))
         _ = await tap("mac-update-check")
         check("Check for updates: the app answers from /mac/version.json", await waitFor("/You have the latest|is ready\\. You have/.test(\(main0))", 12), await js("[...document.querySelectorAll('[data-s=\"mac-update-check\"],[data-s=\"mac-update-install\"]')].map((b) => b.innerText).join(' | ')") ?? "")
+        // a new build out (Heramb, 2026-12-06): every copy asks by itself, Update now or Later, and Later holds it for 12 h
+        app.main.run("update", ["state": "available", "latest": "9999999999", "auto": true])
+        let updSheet = "document.getElementById('sheet').classList.contains('on')"
+        check("a new version: the app asks, Update now or Later", await waitFor("\(updSheet) && /A new version of Halftime is ready/.test(document.getElementById('sheet').textContent) && !!document.querySelector('#sheet [data-s=\"mac-update-install\"]') && !!document.querySelector('#sheet [data-s=\"upd-later\"]')", 3))
+        _ = await tap("upd-later")
+        app.main.run("update", ["state": "available", "latest": "9999999999", "auto": true])
+        await sleep(0.8)
+        check("Later: it goes, and doesn't ask again for that build", (await js("!\(updSheet)") as? Bool) == true)
+        _ = await js("localStorage.removeItem('ht2-upd-later'); true")
+        app.main.run("update", ["state": "current", "latest": "0"])
         _ = await tap("pref", "nudge")
         check("distraction nudge on: saved, and the app hears it", both((await js("JSON.parse(localStorage.getItem('ht2-prefs')).nudge === true") as? Bool) == true, (await until(3) { self.app.prefs["nudge"] == true })))
         _ = await tap("pref", "eye")

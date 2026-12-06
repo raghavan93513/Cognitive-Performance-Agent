@@ -773,7 +773,10 @@
         case "why": if (!card()) return false; cardOpen = true; whyOpen = true; go("live"); return true;
         case "go": if (S && S.phase === "live") { go(home()); return true; } if (TABS.includes(a)) { if (tabView()) go(a); return true; } return false;
         case "settings": openSettings(); return true;
-        case "update": UPD.state = String((a && a.state) || ""); UPD.latest = String((a && a.latest) || ""); UPD.note = String((a && a.note) || ""); clearTimeout(UPD.timer); if (view === "settings") draw(); return true;
+        case "update": UPD.state = String((a && a.state) || ""); UPD.latest = String((a && a.latest) || ""); UPD.note = String((a && a.note) || ""); clearTimeout(UPD.timer);
+          if (a && a.auto && UPD.state === "available") { UPD.ask = true; askUpdate(false); }
+          if (sheet === "update") paintSheet(); if (view === "settings") draw(); return true;
+        case "updatePrompt": if (UPD.state === "available") askUpdate(true); else { openSettings("mac"); } return true;
         case "reads": openSettings("privacy"); return true;
         // distraction apps (C7): a picked app came to the front (with the name the person picked), or left it
         case "distractStart": if (!S || S.phase !== "live" || S.brk || awayOpen()) return false; if (!(S.distract || []).some((d) => !d.endAt)) { (S.distract = S.distract || []).push({ startAt: Math.min(Date.now(), +(a && a.from) || Date.now()), endAt: null, ...(a && typeof a.app === "string" && a.app ? { app: a.app.slice(0, 60) } : {}) }); save(); draw(); } return true;
@@ -1647,7 +1650,18 @@
   }
   // Check for updates (Settings → Halftime for Mac): the app compares its build with /mac/version.json and can swap
   // itself for the newer download (mac/Sources/Halftime/Updater.swift). An app built before this never answers.
-  const UPD = { state: "", latest: "", note: "", timer: 0 };
+  const UPD = { state: "", latest: "", note: "", timer: 0, ask: false };
+  // A new build is out (the Mac app checks at launch, every 2 hours and when you come back to it): ask once, as a sheet,
+  // never during a session (it waits for the session to end), and not again for 12 hours after "Later" (Heramb, 2026-12-06).
+  function askUpdate(force) {
+    if (!MAC || UPD.state !== "available" || !UPD.latest) return;
+    if (S || ["signin", "consent", "checkin", "done", "live", "break"].includes(view)) return; // asked again from go() once that's over
+    if (sheet && sheet !== "update") return;
+    const later = store.get("ht2-upd-later", null);
+    if (!force && later && later.build === UPD.latest && Date.now() < later.until) return;
+    UPD.ask = false; sev("mac_update", "asked", { latest: UPD.latest, have: macBuild() });
+    openSheet("update");
+  }
   const macBuild = () => { try { return String((window.halftimeMac && window.halftimeMac.build) || ""); } catch { return ""; } };
   function updateRow(row) {
     const b = esc(macBuild()), l = esc(UPD.latest);
@@ -1835,6 +1849,14 @@
         <p class="sh-p">What happened, and what did you expect? The team gets your words, the screen you were on and your device. Nothing else, and not what you're studying.</p>
         <label class="sr" for="report-text">What happened</label><textarea id="report-text" class="input" rows="5" maxlength="1000" style="min-height:120px;resize:vertical;font:inherit" placeholder="For example: the break came 5 minutes after I started"></textarea>
         <div class="col">${btn("Send", "report-send", "big")}${btn("Cancel", "sheet-close", "ghost")}</div>`;
+    if (sheet === "update") {
+      const st = UPD.state;
+      if (st === "installing" || st === "restarting") return `<h2 class="sh-t" id="sheet-title">Updating Halftime…</h2><p class="sh-p">${st === "restarting" ? "Done. Halftime is reopening." : "Downloading and checking the new version. This takes a few seconds; Halftime closes and reopens by itself."}</p>`;
+      if (st === "error") return `<h2 class="sh-t" id="sheet-title">The update didn't work</h2><p class="sh-p">${esc(UPD.note || "Try again in a minute.")}</p><div class="col">${btn("Try again", "mac-update-install", "big")}${btn("Close", "sheet-close", "ghost")}</div>`;
+      return `<h2 class="sh-t" id="sheet-title">A new version of Halftime is ready</h2>
+        <p class="sh-p">Build ${esc(UPD.latest)} (you have ${esc(macBuild())}). Updating takes a few seconds: Halftime closes and reopens by itself. Your sessions, nights and settings stay.</p>
+        <div class="col">${btn("Update now", "mac-update-install", "big")}${btn("Later", "upd-later", "ghost")}</div>`;
+    }
     if (sheet === "sleep") {
       const from = bandName() && band() !== "none" ? `from your ${esc(bandName())} app` : "";
       return `<h2 class="sh-t" id="sheet-title">Last night's sleep</h2>
@@ -1883,7 +1905,8 @@
   }
   function go(v, keepScroll) {
     const changed = view !== v; view = v;
-    if (v === "week" && changed && MAC) Mac.post("apps-week"); // the Mac's own per-app minutes, for the card below
+    if (v === "week" && changed && MAC) Mac.post("apps-week");
+    if (UPD.ask && changed && !S) setTimeout(() => askUpdate(false), 600); // a session (or sign-in) held the update prompt back: ask now // the Mac's own per-app minutes, for the card below
     if (v === "live" || v === "break") { if (!tickT) tickT = setInterval(tick, 1000); } else if (!S || S.phase === "checkin") { clearInterval(tickT); tickT = null; }
     draw();
     if (changed || v === "live") screen(v + (v === "live" && S && S.cue && S.cue.shownAt && !S.cue.done && cardOpen ? "_suggest" : ""));
@@ -1959,7 +1982,8 @@
     if (k === "sites-allow") return Mac.post("sites-allow");
     if (k === "mac-update-check") { if (UPD.state === "checking" || UPD.state === "installing" || UPD.state === "restarting") return; UPD.state = "checking"; draw(); Mac.post("update-check");
       clearTimeout(UPD.timer); UPD.timer = setTimeout(() => { if (UPD.state === "checking") { UPD.state = "old"; if (view === "settings") draw(); } }, 15000); return; }
-    if (k === "mac-update-install") { if (S && S.phase === "live") return toast("Finish your session first, then update."); UPD.state = "installing"; draw(); Mac.post("update-install"); return; }
+    if (k === "mac-update-install") { if (S && S.phase === "live") return toast("Finish your session first, then update."); UPD.state = "installing"; sev("mac_update", "install", { latest: UPD.latest, have: macBuild(), from: sheet === "update" ? "prompt" : "settings" }); if (sheet === "update") paintSheet(); draw(); Mac.post("update-install"); return; }
+    if (k === "upd-later") { store.set("ht2-upd-later", { build: UPD.latest, until: Date.now() + 12 * 3600 * 1000 }); sev("mac_update", "later", { latest: UPD.latest }); return closeSheet(); }
     if (k === "apps-done" || k === "apps-skip") { store.set("ht2-apps-asked", true); sev("apps_step", k === "apps-done" ? "done" : "skip", { picked: (apps || []).filter((x) => x.picked).length, sites: (sites || []).filter((x) => x.picked).length }); return startFlow(); }
     if (k === "sprior-inc" || k === "sprior-dec") { setPrior(priorToday() + (k === "sprior-inc" ? 15 : -15)); if (S && S.bf && isTimed()) { S.bf.inp = bfInputs(S.bf.rating); replan(); save(); } return draw(); }
     if (k === "set-timer") { store.set("ht2-last", { ...store.get("ht2-last", {}), timer: v }); return draw(); }
