@@ -3,7 +3,9 @@
 //   GET  ?op=status       { configured, connected }
 //   GET  ?op=nights       { connected, lastSync, nights: [{date, sleepMin, bed, wake, rhr, hrv}] } for the last 28 days
 //   POST ?op=disconnect   revokes Halftime's access at WHOOP and clears the cookie
+//   GET  /api/whoop-callback (rewritten to ?op=callback)   WHOOP's return, handled in _whoop-callback.js
 import { reportServerError } from "./_person.js";
+import callback from "./_whoop-callback.js";
 import { origin, cookie, seal, readUser } from "./_oauth.js";
 import { configured, authUrl, tokenCookie, readToken, access, revoke, snapshotFor, WHOOP_STATE } from "./_whoop.js";
 import crypto from "node:crypto";
@@ -12,7 +14,8 @@ const go = (res, url) => { res.statusCode = 302; res.setHeader("Location", url);
 
 export default async function handler(req, res) {
   res.setHeader("Cache-Control", "no-store");
-  const op = new URL(req.url, "http://x").searchParams.get("op");
+  const u = new URL(req.url, "http://x"), op = u.searchParams.get("op");
+  if (op === "callback" || u.pathname === "/api/whoop-callback") return callback(req, res);
   if (req.method === "GET" && op === "start") {
     if (!configured() || !origin(req)) return go(res, "/v2?whoop=off");
     if (!readUser(req)) return go(res, "/v2?signin=needed"); // invite-only: sign in first

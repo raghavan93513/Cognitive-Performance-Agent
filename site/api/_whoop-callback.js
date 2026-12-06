@@ -1,4 +1,6 @@
-// /api/whoop-callback: where WHOOP sends someone back after "Grant" (or "Deny"). Checks the state, swaps the one-time
+// /api/whoop-callback (served by whoop.js through a rewrite in vercel.json, so it isn't a Vercel function of its own:
+// the Hobby plan allows 12 per deployment). The URL is unchanged, so WHOOP's redirect URI needs no edit.
+// Where WHOOP sends someone back after "Grant" (or "Deny"). Checks the state, swaps the one-time
 // code for tokens, keeps them only in the person's own sealed cookie (see _whoop.js), and returns to /v2.
 // From Halftime for Mac (state.native, see _native.js): no cookies here; back to the app's sign-in sheet with a code.
 import { reportServerError } from "./_person.js";

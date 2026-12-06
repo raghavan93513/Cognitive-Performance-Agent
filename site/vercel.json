@@ -2,6 +2,16 @@
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "cleanUrls": true,
   "trailingSlash": false,
+  "rewrites": [
+    {
+      "source": "/api/fitbit-callback",
+      "destination": "/api/fitbit?op=callback"
+    },
+    {
+      "source": "/api/whoop-callback",
+      "destination": "/api/whoop?op=callback"
+    }
+  ],
   "redirects": [
     {
       "source": "/app",
