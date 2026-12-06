@@ -7,7 +7,8 @@ process.env.GOOGLE_OAUTH_CLIENT_ID = "test-client"; process.env.GOOGLE_OAUTH_CLI
 process.env.FITBIT_COOKIE_KEY = "test-cookie-key-not-a-real-one"; process.env.WHOOP_CLIENT_ID = "test-whoop"; process.env.WHOOP_CLIENT_SECRET = "test-whoop-secret";
 delete process.env.ALLOWED_EMAILS;
 const api = (f) => new URL(`../../site/api/${f}`, import.meta.url).href;
-const native = (await import(api("native.js"))).default, fitbitCb = (await import(api("fitbit-callback.js"))).default, whoopCb = (await import(api("whoop-callback.js"))).default;
+// The callbacks are served by fitbit.js and whoop.js (vercel.json rewrites /api/*-callback to ?op=callback), so go through those
+const native = (await import(api("native.js"))).default, fitbitCb = (await import(api("fitbit.js"))).default, whoopCb = (await import(api("whoop.js"))).default;
 const O = await import(api("_oauth.js")), N = await import(api("_native.js"));
 
 let fails = 0;
@@ -113,6 +114,14 @@ ok("whoop denied, native: back to the app with denied", r.headers.location === "
 const webState = { s: "web123", kind: "login", exp: Date.now() + 60000 };
 r = await call(fitbitCb, { url: `/api/fitbit-callback?state=web123&code=abc`, cookies: { [O.STATE_COOKIE]: O.seal(webState) } });
 ok("web login callback: cookie set, back to /v2", r.headers.location === "/v2?signin=ok" && O.unseal(cookieVal(r, O.USER_COOKIE)).email === user.email);
+
+// ---- the same callbacks as Vercel serves them after the vercel.json rewrite (/api/fitbit?op=callback, /api/whoop?op=callback)
+r = await call(fitbitCb, { url: `/api/fitbit?op=callback&state=web123&code=abc`, cookies: { [O.STATE_COOKIE]: O.seal(webState) } });
+ok("rewritten fitbit callback: web login still works", r.headers.location === "/v2?signin=ok" && O.unseal(cookieVal(r, O.USER_COOKIE)).email === user.email);
+r = await call(whoopCb, { url: `/api/whoop?op=callback&error=access_denied&state=x`, cookies: { [W.WHOOP_STATE]: O.seal({ s: "abcdefgh", exp: Date.now() + 60000 }) } });
+ok("rewritten whoop callback: denied goes back to /v2", r.headers.location === "/v2?whoop=denied");
+r = await call(fitbitCb, { url: `/api/fitbit?op=status` });
+ok("fitbit status still answers", r.status === 200 && r.json && r.json.ok === true);
 
 console.log(fails ? `\n${fails} FAILED` : "\nall passed");
 process.exit(fails ? 1 : 0);

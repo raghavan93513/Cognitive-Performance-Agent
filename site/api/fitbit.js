@@ -3,7 +3,9 @@
 //   GET  ?op=status       { configured, connected }
 //   GET  ?op=nights       { connected, device, lastSync, nights: [{date, sleepMin, bed, wake, rhr, hrv}] } for the last 28 days
 //   POST ?op=disconnect   revokes Halftime's access at Google and clears the cookie
+//   GET  /api/fitbit-callback (rewritten to ?op=callback)   Google's return, handled in _fitbit-callback.js
 import { reportServerError } from "./_person.js";
+import callback from "./_fitbit-callback.js";
 import { configured, origin, authUrl, cookie, tokenCookie, readToken, access, revoke, seal, STATE_COOKIE, readUser } from "./_oauth.js";
 import { nightsFor } from "./_gh.js";
 import crypto from "node:crypto";
@@ -12,7 +14,8 @@ const go = (res, url) => { res.statusCode = 302; res.setHeader("Location", url);
 
 export default async function handler(req, res) {
   res.setHeader("Cache-Control", "no-store");
-  const op = new URL(req.url, "http://x").searchParams.get("op");
+  const u = new URL(req.url, "http://x"), op = u.searchParams.get("op");
+  if (op === "callback" || u.pathname === "/api/fitbit-callback") return callback(req, res);
   if (req.method === "GET" && op === "start") {
     if (!configured() || !origin(req)) return go(res, "/v2?fitbit=off");
     if (!readUser(req)) return go(res, "/v2?signin=needed"); // invite-only: sign in first

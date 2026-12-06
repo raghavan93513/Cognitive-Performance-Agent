@@ -97,7 +97,7 @@ App → page (`window.halftimeMac.run(cmd, arg)`, added to `v2.js`):
    - `POST ?op=ticket` (called from inside the app's window, signed in): a sealed 2-minute ticket naming the signed-in
      person, bound to `vh`. The sheet has Safari's cookies, not the app's, and only a signed-in tester may connect a
      tracker.
-   - The callbacks (`fitbit-callback.js`, `whoop-callback.js`): when the state says `native`, they don't set cookies.
+   - The callbacks (`_fitbit-callback.js`, `_whoop-callback.js`, served by `fitbit.js` and `whoop.js`): when the state says `native`, they don't set cookies.
      They redirect to `halftime://done?kind=…&code=<sealed {cookie payload, vh, exp: 2 min}>` (or `&result=denied`,
      `not_invited` and so on).
    - `GET ?op=finish&code=…&v=<secret>`: unseals the code, checks `sha256(v) == vh` and the expiry, sets the same
@@ -211,7 +211,7 @@ real-world idle on each teammate's Mac.
 ## Status (2026-12-01)
 
 Built in this order, each tested before the next:
-- **Server:** `site/api/native.js` + `_native.js`, and the native branch in `fitbit-callback.js` and `whoop-callback.js`.
+- **Server:** `site/api/native.js` + `_native.js`, and the native branch in `_fitbit-callback.js` and `_whoop-callback.js`.
   `node tools/qa/native-auth-test.mjs`: 26/26 (start, ticket, the three callbacks, finish with the wrong secret, a
   tampered or expired code, and the unchanged web branch).
 - **Web:** `site/assets/v2.js` (`MAC`, `BROWSER = true`, the away rule, break-v1 wiring and its See why rows, the Mac

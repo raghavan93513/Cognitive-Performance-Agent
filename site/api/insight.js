@@ -10,6 +10,7 @@ import { readJson } from "./_db.js";
 import { readUser } from "./_oauth.js";
 import { personFor } from "./_person.js";
 import { cleanInputs, prompt, validate } from "./_insight.js";
+import { chatBody } from "./_openai.js";
 
 const LIMIT = 12, WINDOW = 3600e3, TIMEOUT = 9000;
 const hits = new Map(); // per server instance: a light brake, not an exact count across instances
@@ -40,7 +41,7 @@ export default async function handler(req, res) {
     const r = await fetch("https://api.openai.com/v1/chat/completions", {
       method: "POST", signal: ac.signal,
       headers: { Authorization: `Bearer ${key}`, "Content-Type": "application/json" },
-      body: JSON.stringify({ model: process.env.OPENAI_MODEL || "gpt-4o-mini", messages: prompt(inputs), temperature: 0.3, max_tokens: 300, response_format: { type: "json_object" } }),
+      body: JSON.stringify(chatBody(prompt(inputs), { temperature: 0.3, maxTokens: 300 })),
     });
     if (!r.ok) { console.log(JSON.stringify({ insight: "fail", why: `http_${r.status}` })); return res.status(200).json({ ok: false, error: "model" }); }
     const j = await r.json();

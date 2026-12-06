@@ -1,4 +1,6 @@
-// /api/fitbit-callback: where Google sends someone back, for two things (the state cookie says which):
+// /api/fitbit-callback (served by fitbit.js through a rewrite in vercel.json, so it isn't a Vercel function of its own:
+// the Hobby plan allows 12 per deployment). The URL is unchanged, so Google's redirect URI needs no edit.
+// Where Google sends someone back, for two things (the state cookie says which):
 //   kind "login"   "Sign in with Google" for /v2 (invite-only): keeps name and email in the person's sealed cookie
 //   otherwise      "Connect Fitbit": swaps the one-time code for tokens, kept only in the person's sealed cookie
 // Both return to /v2. One redirect URI serves both, so the Google client needs no extra addresses.

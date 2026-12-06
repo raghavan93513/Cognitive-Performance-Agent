@@ -35,8 +35,14 @@ async function api(name, req, res) {
 }
 const toRe = (src) => new RegExp('^' + src.replace(/\(\.\*\)/g, '.*').replace(/\./g, '\\.').replace(/\\\.\*/g, '.*') + '$');
 createServer(async (req, res) => {
-  const path = decodeURIComponent(new URL(req.url, 'http://x').pathname);
+  let path = decodeURIComponent(new URL(req.url, 'http://x').pathname);
   for (const h of cfg.headers || []) if (toRe(h.source).test(path)) for (const { key, value } of h.headers) res.setHeader(key, value);
+  // vercel.json rewrites (e.g. /api/fitbit-callback → /api/fitbit?op=callback): the destination's query is added to the request's
+  for (const r of cfg.rewrites || []) if (toRe(r.source).test(path)) {
+    const d = new URL(r.destination, 'http://x'), u = new URL(req.url, 'http://x');
+    d.searchParams.forEach((v, k) => u.searchParams.set(k, v));
+    req.url = d.pathname + u.search; path = d.pathname; break;
+  }
   if (path.startsWith('/api/')) { try { return await api(path.slice(5).replace(/[^a-z0-9-]/gi, ''), req, res); } catch (e) { console.error(e); res.statusCode = 500; return res.end('api error'); } }
   try {
     let p = normalize(join(ROOT, path)); if (p !== ROOT && !p.startsWith(ROOT + sep)) throw 0;

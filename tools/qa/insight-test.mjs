@@ -51,5 +51,16 @@ const t1 = T(c);
 ok("what went well comes first, then what to try", t1.went_well.length >= 1 && t1.try_next.length >= 1);
 ok("a short night is named with its numbers", t1.try_next.some((b) => /5 h 30 min/.test(b) && /7 h/.test(b)), JSON.stringify(t1));
 
+// The request body follows the model in OPENAI_MODEL (site/api/_openai.js): GPT-5 rejects temperature and max_tokens.
+const { chatBody } = await import("../../site/api/_openai.js");
+const msgs = [{ role: "user", content: "x" }], was = process.env.OPENAI_MODEL;
+delete process.env.OPENAI_MODEL;
+const b0 = chatBody(msgs, { temperature: 0.3, maxTokens: 300 });
+ok("default model keeps temperature and max_tokens", b0.model === "gpt-4o-mini" && b0.temperature === 0.3 && b0.max_tokens === 300 && !("max_completion_tokens" in b0));
+process.env.OPENAI_MODEL = "gpt-5-nano";
+const b5 = chatBody(msgs, { temperature: 0.3, maxTokens: 300 });
+ok("gpt-5-nano: no temperature or max_tokens, minimal reasoning, room for output", b5.model === "gpt-5-nano" && !("temperature" in b5) && !("max_tokens" in b5) && b5.reasoning_effort === "minimal" && b5.max_completion_tokens > 300 && b5.response_format.type === "json_object");
+if (was === undefined) delete process.env.OPENAI_MODEL; else process.env.OPENAI_MODEL = was;
+
 console.log(fails ? `\n${fails} FAILED` : "\nall passed");
 process.exit(fails ? 1 : 0);
