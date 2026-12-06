@@ -12,6 +12,7 @@
 import { rpc } from "./_db.js";
 import { profilesOn } from "./_profile.js";
 import { moderate } from "./_moderate.js";
+import { chatBody } from "./_openai.js";
 
 const KEY = () => process.env.HALFTIME_DB_KEY || "";
 const KINDS = new Set(["targeting", "spam", "distress"]);
@@ -55,7 +56,7 @@ export default async function handler(req, res) {
       const ac = new AbortController(), t = setTimeout(() => ac.abort(), 20000);
       try {
         const x = await fetch("https://api.openai.com/v1/chat/completions", { method: "POST", signal: ac.signal, headers: { Authorization: `Bearer ${key}`, "Content-Type": "application/json" },
-          body: JSON.stringify({ model: process.env.OPENAI_MODEL || "gpt-4o-mini", messages: reviewPrompt(msgs.slice(-300)), temperature: 0, max_tokens: 600, response_format: { type: "json_object" } }) });
+          body: JSON.stringify(chatBody(reviewPrompt(msgs.slice(-300)), { temperature: 0, maxTokens: 600 })) });
         if (x.ok) { const j = await x.json(); const out = JSON.parse(j.choices[0].message.content); concerns.push(...cleanConcerns(out, msgs.map((m) => m.id))); summary = String(out.summary || "").slice(0, 300); reviewed = true; }
       } catch { /* the one-by-one check above still stands */ } finally { clearTimeout(t); }
     }
