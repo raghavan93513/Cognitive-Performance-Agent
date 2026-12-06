@@ -363,10 +363,11 @@
   const sinceBreakMin = (at = Date.now()) => (S.bfT0 || 0) + studyMin(at) - (S.bfFrom != null ? S.bfFrom : 0);
   // after any break, suggested, taken, or away from the Mac: v0 starts D again; v1 winds t back by the break's length
   // kind "away": time away from the Mac rests you less than a break you take (break-v2, 2026-12-05)
-  function afterBreakBf(startAt, endedAt, kind) {
+  // t0: the load before the break, when it was saved (an overrun re-runs this after the first wind-back; code review 2026-12-07)
+  function afterBreakBf(startAt, endedAt, kind, t0) {
     if (!S || !S.bf) return;
     const len = ((endedAt - startAt) * SPEED) / MIN;
-    S.bfT0 = isTimed() ? fx().afterBreak(sinceBreakMin(startAt), len, kind) : 0;
+    S.bfT0 = isTimed() ? fx().afterBreak(t0 != null ? t0 : sinceBreakMin(startAt), len, kind) : 0;
     S.bfWound = S.bfT0 > 0.5 ? Math.round(len) : 0; // a short break left part of the load: See why says by how much
     S.bfFrom = studyMin(endedAt);
     if (isTimed()) S.bf.inp = bfInputs(S.bf.rating);
@@ -532,6 +533,7 @@
   function showCue(now) {
     const c = S.cue; c.shownAt = now; c.via = via(now, c.at); S.cues++; notNowAsk = false;
     if (c.kind !== "keep" && S.endMin - sessMin(now) < c.breakMin + 1) { c.kind = "keep"; c.breakMin = 0; }
+    if (c.kind === "consider" && !c.repeat) S.offers = (S.offers || 0) + 1; // one per suggestion: re-asks and wrap-up cards aren't new ones
     if (S.bf) { if (c.kind === "keep") S.bf.keepShown = true; c.B = Math.round(fx().score(sinceBreakMin(now), S.bf.inp) * 100) / 100; c.since = Math.round(sinceBreakMin(now) * 100) / 100; c.real = Math.round(realSince(now) * 100) / 100; c.stop = c.kind === "consider" && lateStop(now); } // unrounded, so See why's sums match the moment B reached T
     if (c.via === "app" || c.kind === "keep") Push.cancel(CUE_KINDS);
     sev("study_suggest", c.kind, { study: S.id, arm: S.arm, min: Math.round(sessMin(c.at)), late_s: Math.round(((now - c.at) * SPEED) / 1000), via: c.via, snoozes: c.snoozes, ...(S.bf ? { bf_b: c.B, bf_t: S.bf.T, since: c.since, repeat: c.repeat || 0 } : {}) });
@@ -619,6 +621,7 @@
     const endedAt = b ? b.endAt : now, c = S.cue, brk = S.brk;
     S.brk = null;
     if (S.bf) { // D starts again (v0) or winds back (v1) after any break; a break Halftime suggested gets the two after-break taps
+      if (b && isTimed()) b.t0 = sinceBreakMin(brk.startAt); // kept for an overrun, which winds back from the same load
       afterBreakBf(brk.startAt, endedAt);
       if (brk.asked) S.fb = { at: endedAt, cue: S.cues, before: brk.beforeRating, focus: null, rating: null, len: Math.round(((endedAt - brk.startAt) * SPEED) / MIN) };
     } else if (S.arm === "halftime" && c && !c.done && !c.shownAt && c.kind !== "keep") {
@@ -647,7 +650,7 @@
     const overrun = !!(prev && prev.how === "time" && Math.abs(from - prev.endAt) * SPEED < 60000);
     S.breaks.push({ startAt: from, endAt: null, from: "away", why: AWAY_WHY[why] ? why : "idle", ...(overrun ? { overrun: true } : {}) });
     const c = S.cue; // a card that came up after they'd already left never really showed: it waits for them
-    if (c && c.shownAt && !c.done && c.shownAt >= from) { c.shownAt = 0; c.via = null; S.cues = Math.max(0, S.cues - 1); cardOpen = false; }
+    if (c && c.shownAt && !c.done && c.shownAt >= from) { c.shownAt = 0; c.via = null; S.cues = Math.max(0, S.cues - 1); if (c.kind === "consider" && !c.repeat) S.offers = Math.max(0, (S.offers || 0) - 1); cardOpen = false; }
     save(); if (view === "live") draw();
     return true;
   }
@@ -658,7 +661,7 @@
     if (b.overrun && len < 60) { // L4: the break they were on simply lasted longer
       const prev = (S.breaks || []).filter((x) => x !== b && x.endAt && isBreak(x) && x.from !== "away").pop();
       S.breaks.splice(S.breaks.indexOf(b), 1);
-      if (prev) { prev.endAt = b.endAt; prev.over = Math.round(len); if (S.bf) afterBreakBf(prev.startAt, prev.endAt); if (S.fb) S.fb.at = b.endAt; }
+      if (prev) { prev.endAt = b.endAt; prev.over = Math.round(len); if (S.bf) afterBreakBf(prev.startAt, prev.endAt, undefined, prev.t0); if (S.fb) S.fb.at = b.endAt; }
       sev("study_break", "overrun", { study: S.id, arm: S.arm, len: Math.round(len) });
       save(); sflush();
       if (len >= 1) toast(`Welcome back. Your break ran ${dur(len)} over, so that counts as break, not study.`);
@@ -884,7 +887,7 @@
     if (S.bf) { // the threshold learns between sessions, never during one (test-speed sessions leave it alone)
       if (S.fb) { S.bf.fb.push({ ...S.fb, skipped: true }); S.fb = null; }
       S.bf.Tafter = BF.adapt(S.bf.T, { dismissed: S.bf.dismissed > 0, selfEarly: S.bf.selfEarly });
-      if (SPEED === 1 && !DEMO) { store.set("ht2-T", S.bf.Tafter); noteT(S.bf.T, S.bf.Tafter, S.bf.dismissed > 0 && S.bf.selfEarly ? "both" : S.bf.dismissed > 0 ? "notnow" : "early"); }
+      if (SPEED === 1 && !DEMO) { S.bf.whyBefore = store.get("ht2-T-why", null); store.set("ht2-T", S.bf.Tafter); noteT(S.bf.T, S.bf.Tafter, S.bf.dismissed > 0 && S.bf.selfEarly ? "both" : S.bf.dismissed > 0 ? "notnow" : "early"); }
     }
     sev("study_end", S.arm, { study: S.id, arm: S.arm, minutes, break_min: bmin, planned: S.planned, breaks: S.breaks.length, suggested: S.cues, taken: S.taken, ended: how, away_n: S.awayN, away_min: S.awayMin,
       ...(S.distractMin != null && distractOn() ? { distract_min: S.distractMin } : {}),
@@ -913,7 +916,13 @@
   function finishCheckin() {
     const timing = checkin.timing == null ? null : Math.round(clampN(checkin.timing, -1, 1) * 100) / 100;
     // the timing answer is the clearest signal for the threshold: when given, it replaces the indirect guess (break.js)
-    if (S.bf && timing != null && S.arm === "halftime") { S.bf.Tafter = BF.adaptTiming(S.bf.T, timing); S.bf.byTiming = true; if (SPEED === 1 && !DEMO) { store.set("ht2-T", S.bf.Tafter); noteT(S.bf.T, S.bf.Tafter, timing < 0 ? "soon" : "late"); } }
+    if (S.bf && timing != null && S.arm === "halftime") { S.bf.Tafter = BF.adaptTiming(S.bf.T, timing); S.bf.byTiming = true; if (SPEED === 1 && !DEMO) {
+      store.set("ht2-T", S.bf.Tafter);
+      // the timing answer replaces the guess made at the end: if it leaves the threshold where it was, the reason
+      // recorded then no longer holds, so the one from before this session comes back (code review, 2026-12-07)
+      if (Math.abs(S.bf.Tafter - S.bf.T) >= 0.005) noteT(S.bf.T, S.bf.Tafter, timing < 0 ? "soon" : "late");
+      else if (S.bf.whyBefore) store.set("ht2-T-why", S.bf.whyBefore); else if (S.bf.whyBefore === null) store.del("ht2-T-why");
+    } }
     sev("study_checkin", S.arm, { study: S.id, arm: S.arm, task: checkin.task || { id: task().id, score: null }, place: checkin.place, timing, ...(checkin.needed ? { needed: checkin.needed } : {}), pull: checkin.pull, ...(S.bf ? { bf_t_after: S.bf.Tafter, by_timing: !!S.bf.byTiming } : {}) });
     sflush();
     // stopped well short of the plan: the next session opens with the same work filled in (it stays on this device, never sent)
@@ -923,7 +932,7 @@
     // the longest stretch of study between breaks (Anika: "longest stretch" showed the whole session)
     const stretch = (() => { let from = S.startAt, best = 0; for (const b of [...(S.breaks || [])].sort((a, z) => a.startAt - z.startAt)) { best = Math.max(best, b.startAt - from); from = Math.max(from, b.endAt || b.startAt); } return Math.round((Math.max(best, (S.endAt || Date.now()) - from) * SPEED) / MIN); })();
     log.unshift({ id: S.id, n: S.n, arm: S.arm, startAt: S.startAt, minutes: S.minutes, stretch, planned: S.planned, extended: S.extended || 0, plan: S.plan, breaks: S.breaks.filter(isBreak).length, pauses: S.breaks.filter((b) => !isBreak(b)).length, awayN: S.awayN, awayMin: S.awayMin, distractMin: S.distractMin,
-      cue: S.cue ? { kind: S.cue.kind, response: S.cue.response || (S.cue.shownAt ? "seen" : "none") } : null, cues: S.cues, taken: S.taken, place: checkin.place, timing, pull: checkin.pull, qa: SPEED !== 1,
+      cue: S.cue ? { kind: S.cue.kind, response: S.cue.response || (S.cue.shownAt ? "seen" : "none") } : null, cues: S.cues, offers: S.offers || 0, taken: S.taken, place: checkin.place, timing, pull: checkin.pull, qa: SPEED !== 1,
       ...(S.bf ? { bf: { v: S.bf.v, T: S.bf.T, Tafter: S.bf.Tafter, notNow: S.bf.dismissed, answers: S.bf.notNow, selfEarly: S.bf.selfEarly, byTiming: !!S.bf.byTiming, rating: S.bf.rating, ratingStart: S.bf.ratingStart, fb: S.bf.fb } } : {}), ...(S.laptop ? { laptop: S.laptop } : {}) });
     store.set("ht2-log", log.slice(0, 120));
     const done = S; S = null; save(); checkin.done = done;
@@ -1103,7 +1112,7 @@
     const dayRows = link.pairs.slice().reverse().slice(0, 7).map((p) => { const d = dayTotals(p);
       return `<li><span class="dd">${p.date === t ? "Today" : esc(dayLabel(p.date))}</span><span class="dn">${sleepShort(p.sleepMin)} night · ${p.short ? "shorter" : "usual"}${d.finished ? ` · ${d.finished === p.sessions ? "finished" : `${d.finished} of ${p.sessions} finished`}` : ""}</span><b>${d.kept}<small> of ${d.planned} min · ${d.done}%</small></b></li>`; }).join("");
     const daysBlock = dayRows ? `<ul class="days" aria-label="Your study days so far">${dayRows}</ul><p class="fine">Each day you study after a logged night: the minutes you studied of the minutes you planned, and how much of the plan got done (a session you marked finished counts as all of its plan). ${link.state === "ready" && !link.hidePct ? " The two averages above are the averages of these percentages." : ""} Minutes added with Extend don't count against the plan.</p>` : "";
-    const sessRows = log.slice(0, 10).map((s) => `<li><span class="when">${esc(dayName(s.startAt))}<br>${esc(clock(s.startAt))}</span><span><b>${esc(s.plan || "Study session")}</b><br><span class="what">studied ${s.minutes} of ${s.planned} min · ${plural(s.breaks, "break")}${s.awayN ? ` · out of view ${s.awayN}×` : ""} · ${s.arm === "pomodoro" ? "fixed timer" : "Halftime timing"}${s.qa ? " · test" : ""}</span></span></li>`).join("");
+    const sessRows = log.slice(0, 10).map((s) => `<li><span class="when">${esc(dayName(s.startAt))}<br>${esc(clock(s.startAt))}</span><span><b>${esc(s.plan || "Study session")}</b><br><span class="what">studied ${s.minutes} of ${Math.max(1, s.planned - (s.extended || 0))} min${s.extended ? ` (+${s.extended} added)` : ""} · ${plural(s.breaks, "break")}${s.awayN ? ` · out of view ${s.awayN}×` : ""} · ${s.arm === "pomodoro" ? "fixed timer" : "Halftime timing"}${s.qa ? " · test" : ""}</span></span></li>`).join("");
     return `${topbar("Your last seven days")}
       <h1 class="title">Your week</h1>
       <section class="card" data-attn="v2-week-pairs"><div class="phead"><span></span><span>Night</span><span>Studied (of planned)</span></div><ul class="pairs">${rows}</ul>
@@ -1353,8 +1362,9 @@
   }
   // D8 (Ethan, day 4): how often its suggestions were actually taken, from the last 14 days of real sessions (not QA-speed ones)
   function takeRate() {
-    const since = Date.now() - 14 * 864e5, l = logList().filter((s) => !s.qa && s.arm === "halftime" && s.startAt >= since && (s.cues || 0) > 0);
-    const sug = l.reduce((a, s) => a + (s.cues || 0), 0), took = l.reduce((a, s) => a + Math.min(s.cues || 0, s.taken || 0), 0);
+    const n = (s) => (s.offers != null ? s.offers : s.cues || 0); // offers: first showings only (older sessions kept cues)
+    const since = Date.now() - 14 * 864e5, l = logList().filter((s) => !s.qa && s.arm === "halftime" && s.startAt >= since && n(s) > 0);
+    const sug = l.reduce((a, s) => a + n(s), 0), took = l.reduce((a, s) => a + Math.min(n(s), s.taken || 0), 0);
     return sug >= 3 ? ` In the last 2 weeks you took ${took} of the ${sug} breaks it suggested.` : "";
   }
   // break-v1's See why (12-research/break-decision-formula.md §1–2): active minutes, sleep pressure (which speeds up
@@ -1639,8 +1649,6 @@
         ${q2}
         <div class="col">${btn("Save", "ck-save", "big")}${btn("Skip", "ck-skip", "ghost")}</div>`;
     }
-    if (c.step === "finished") return `${head(2, "Did you finish what you planned?")}<p class="lead">${S.plan ? `You planned: <b>${esc(S.plan)}</b>. ` : ""}${S.minutes > S.planned ? `You studied ${dur(S.minutes)}, past the ${dur(S.planned)} you planned.` : `You studied ${dur(S.minutes)} of the ${dur(S.planned)} you planned.`}</p>
-      <div class="col">${[["yes", "Yes"], ["mostly", "Mostly"], ["no", "No"]].map(([v, l]) => `<button type="button" class="btn pick" data-s="fin" data-v="${v}">${l}</button>`).join("")}</div>`;
     return `${head(3, "How much did your phone pull you away?")}<p class="lead">Your honest guess. Halftime can't see other apps, so this is the part only you know.</p>
       <div class="col">${[["none", "Not at all"], ["little", "A little"], ["lot", "A lot"]].map(([v, l]) => `<button type="button" class="btn pick" data-s="pull" data-v="${v}">${l}</button>`).join("")}</div>`;
   }
@@ -1653,7 +1661,9 @@
       timing: s.arm === "pomodoro" ? "fixed" : "halftime", better_place: place || undefined };
     if (s.bf && s.bf.notNow) Object.assign(o, { busy: s.bf.notNow.busy, not_tired: s.bf.notNow.not_tired, skipped: s.bf.notNow.skip });
     if (s.distractMin != null && distractOn()) o.distraction_min = s.distractMin;
-    if (s.awayMin) o.away_min = s.awayMin;
+    // time away: the phone's out-of-view minutes, plus the Mac's away breaks (idle, lock, sleep), which live in breaks
+    const awayBrk = Math.round((s.breaks || []).filter((b) => b.from === "away" && b.endAt).reduce((a, b) => a + ((b.endAt - b.startAt) * SPEED) / MIN, 0));
+    if ((s.awayMin || 0) + awayBrk) o.away_min = Math.min(600, (s.awayMin || 0) + awayBrk);
     if (n && !(s.bf && s.bf.skip)) { o.sleep_min = Math.round(n.sleepMin); if (u.mid != null) o.usual_sleep_min = Math.round(u.mid); }
     if (s.bf && s.bf.ratingStart) o.tired_start = s.bf.ratingStart;
     const last = fb.filter((f) => f.rating).pop(); if (last) o.tired_end = last.rating;
@@ -2145,7 +2155,6 @@
     if (k === "collected") { closeSheet(); afterConsent = view === "settings" ? "settings" : "back"; return go("consent"); }
     if (k === "delete") { if (taskRunning) return; closeSheet(); delBusy = false; return go("delete"); }
     if (k === "push-on") { if (!consent()) { afterConsent = "push"; return go("consent"); } return turnOnPush(); }
-    if (k === "push-test") return void Push.test();
     if (k === "hint") { hintOpen = !hintOpen; return draw(); }
     if (k === "install-hide") { store.set("ht2-install-hide", true); return draw(); }
     if (k === "how") { howOpen = !howOpen; return draw(); }

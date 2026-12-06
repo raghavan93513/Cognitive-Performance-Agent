@@ -46,7 +46,7 @@ body:not([data-view="today"]):not([data-view="week"]) main{padding-bottom:calc(e
 .brand{display:flex;align-items:center;gap:8px;font:600 1rem/1 var(--ui);letter-spacing:-.01em}
 .dot{width:9px;height:9px;border-radius:50%;background:var(--mint);box-shadow:0 0 0 2px var(--ink) inset}
 .link{min-height:44px;padding:0 2px;font:500 .9375rem/1.2 var(--ui);color:var(--ink2);text-decoration:underline;text-underline-offset:3px;text-decoration-thickness:1px}
-.link.sm{min-height:0;font-size:inherit;padding:0;vertical-align:baseline}
+.link.sm{min-height:0;font-size:inherit;padding:14px 0;margin:-14px 0;vertical-align:baseline;display:inline-block} /* a 44 px tap area that keeps the line height (CI walk, 2026-12-07) */
 .date{font:500 .875rem/1.2 var(--ui);color:var(--muted);margin-top:14px}
 .title{font:600 2rem/1.08 var(--ui);letter-spacing:-.03em;margin-top:6px;text-wrap:balance}
 .lead{font:400 1.0625rem/1.5 var(--ui);color:var(--ink2);margin-top:12px}
@@ -324,7 +324,7 @@ body.has-stick main{padding-bottom:calc(env(safe-area-inset-bottom,0px) + 190px)
 .cmp b{font:300 1.75rem/1 var(--ui);letter-spacing:-.03em}.cmp b small{font:500 .8125rem/1 var(--ui);letter-spacing:0;color:var(--muted)}
 .cmp em{font:400 .8125rem/1 var(--mono);font-style:normal;color:var(--muted)}
 .how{margin-top:6px;display:grid;gap:8px;font:400 .9375rem/1.5 var(--ui);color:var(--ink2)}
-.card .link.sm{display:inline-block;margin-top:12px;min-height:44px;line-height:44px}
+.card .link.sm{display:inline-block;margin:12px 0 0;padding:0;min-height:44px;line-height:44px}
 .log{list-style:none;margin-top:8px}
 .log li{display:grid;grid-template-columns:4.6rem 1fr;gap:10px;padding:10px 0;border-bottom:1px solid var(--line);font:400 .9375rem/1.35 var(--ui)}
 .log li:last-child{border-bottom:0}

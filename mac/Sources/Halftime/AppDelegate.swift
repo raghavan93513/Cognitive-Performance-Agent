@@ -283,7 +283,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenu
         distraction.speed = s.speed
         distraction.active = s.state == "live" || s.state == "card" // not on a break, and not while away
         if !s.running || s.state == "break" { if away.awaySince != nil { away.reset() } }
-        if before.state == "break" && (s.state == "live" || s.state == "card") { away.breakRanOut() } // L4: still away when it ended?
+        if before.state == "break" && (s.state == "live" || s.state == "card") { away.breakRanOut(end: before.breakEndAt) } // L4: still away when it ended? (from the break's end)
         // laptop minutes (off unless turned on): counted from the session's start to its end, never outside one
         if s.running && !s.id.isEmpty && s.state != "stale" { laptop.start(id: s.id, speed: s.speed); laptop.setState(s.state) }
         else if before.running && !s.running { laptop.finish(true) }
