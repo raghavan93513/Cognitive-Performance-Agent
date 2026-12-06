@@ -63,7 +63,7 @@ Marked at the Mac re-test (2026-12-07, simulated, repo 2a3685b; report: Claude a
 - ⬜ not fixed: morning workout; one account across phone and laptop; CSV export; 50/10 on study minutes
 - 🆕 new: the guide promises a "did you finish" check-in question the app never asks (from the W1 rewrite); carry-over says "you marked not finished" when he never could; setup's outside-Halftime stepper still 15 min; two plan totals on one Done screen; "1 times"; after Disconnect Today still offers a break estimate
 
-Fixes after the re-test (2026-12-07, Heramb, in code; not re-tested): all seven new findings (N1–N7).
+Fixes after the re-test (2026-12-07, Heramb, in code; not re-tested): all seven new findings (N1–N7), and the partly-fixed L1, L10, L12, L13, U2. Still open for the team: L6/L7, D7, calendar stop, P5 data, signed download.
 
 ## Related
 - [[03-users/personas/icp-personas|The ICP panel]] · `ICP testing/` (round reports)

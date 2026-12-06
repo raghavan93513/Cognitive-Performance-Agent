@@ -968,7 +968,9 @@
     const plain = Math.round(NEW.fireMin(plainInp, T)), plain0 = Math.round(NEW.fireMin(plainInp, BF.T0)), fire = NEW.fireMin(inp, T); // plain0: the usual before any learning
     if (!isFinite(fire) || !isFinite(plain)) return null;
     const p = NEW.parts(0, inp), why = [], dev = n && srcLabel(n.src);
-    if (inp.S > 0 && inp.sleep.debt > 0) why.push(inp.sleep.nights > 1 && inp.sleep.from !== "last" ? `<b>Sleep debt:</b> about ${debtTxt(inp.sleep)} of shortfall${debtOver(inp.sleep)}` : `<b>Last night:</b> about ${debtTxt(inp.sleep)} ${lessTxt(inp.sleep)}`);
+    // L1 (Ethan's re-test): debt from earlier nights says what it's counted against, and says when last night itself was fine
+    const lastOk = n && inp.sleep.ownMid != null && n.sleepMin >= inp.sleep.ownMid;
+    if (inp.S > 0 && inp.sleep.debt > 0) why.push(inp.sleep.nights > 1 && inp.sleep.from !== "last" ? `<b>Sleep debt:</b> about ${debtTxt(inp.sleep)} of shortfall${debtOver(inp.sleep)}, counted against ${inp.sleep.cappedAtFloor ? "7 h a night (a healthy floor; your usual is under it)" : "your usual night"}${lastOk ? ". Last night itself was at or above your usual" : ""}` : `<b>Last night:</b> about ${debtTxt(inp.sleep)} ${lessTxt(inp.sleep)}`);
     if (p.W > 0) why.push(`<b>Awake:</b> ${Math.floor(p.hoursAwake)} h since you woke up`);
     if (p.C > 0) why.push(`<b>Late night:</b> biological-night window`);
     if (p.rows.find((x) => x.k === "L").value > 0) why.push(`<b>Studied today:</b> ${hm(inp.A0)} already${priorToday() ? ` (${hm(priorToday())} before Halftime)` : ""}`);
@@ -994,7 +996,7 @@
     const waiting = !t.n && t.inp.S != null; // last night isn't in yet, but earlier nights are
     const status = waiting ? `Last night isn't in yet${cloudOn() ? ` from your ${cloud().name}` : ""}, so this uses your last ${plural(t.inp.sleep.nights, "night")}${t.sooner ? `. Sooner than a usual ${t.plain} min, because of:` : "."}`
       : !t.n ? "No sleep logged for last night, so this is study time alone." : t.sooner ? `Sooner than a usual ${t.plain} min, because of:` : t.fire >= t.plain + 5 ? `Later than a usual ${t.plain} min. What Halftime read:` : "A usual day, so a usual break. What Halftime read:";
-    const how = `How it's worked out: plain code adds up your study time, sleep, hours awake, tiredness and today's studying${mine ? (t.plain !== t.plain0 ? `, with a threshold set by your last sessions: your usual first break moved from ${t.plain0} to ${t.plain} min (${t.plain > t.plain0 ? "Not now makes it later" : "breaks you took early make it sooner"}${tWhy() ? `; ${tWhy().replace(/\.$/, "").replace(/^Last/, "last")}` : ""})` : ", with a threshold set by your last sessions") : ""}. ${t.dev ? `Sleep from your ${t.dev}` : t.n ? "Sleep typed by you" : t.inp.S != null ? "Sleep from your last nights" : "No sleep logged"}${MAC ? ", study time from this Mac" : ""}.`;
+    const how = `How it's worked out: plain code adds up your study time, sleep, hours awake, tiredness and today's studying${mine ? (t.plain !== t.plain0 ? `, with a threshold set by your last sessions: your usual first break moved from ${t.plain0} to ${t.plain} min (${t.plain > t.plain0 ? "Not now makes it later" : "breaks you took early make it sooner"}${tWhy() ? `; ${tWhy().replace(/\.$/, "").replace(/^Last/, "last")}` : ""})` : ", with a threshold set by your last sessions") : tWhy() ? ` (the threshold is back at its starting ${BF.T0.toFixed(2)}; ${tWhy().replace(/\.$/, "").replace(/^Last/, "last")})` : ""}. ${t.dev ? `Sleep from your ${t.dev}` : t.n ? "Sleep typed by you" : t.inp.S != null ? "Sleep from your last nights" : "No sleep logged"}${MAC ? ", study time from this Mac" : ""}.`;
     return `<section class="plan" aria-label="Today's break"><p class="pk">${first} break after about</p><p class="pn">${t.fire}<small>min of study</small></p>
       <p class="ps">${status}</p>${(() => { const rows = t.sooner ? t.why : t.why.concat(t.calm || []); return rows.length ? `<ul>${rows.map((w) => `<li><span>${w}</span></li>`).join("")}</ul>` : ""; })()}
       <p class="pf">${esc(how)}</p></section>`;
@@ -1028,7 +1030,9 @@
     const u = L.usual(all, t), wk = recent.filter((n) => n.date > L.addDays(t, -7));
     const shortN = recent.filter((n) => { const uu = L.usual(all, n.date); return uu.mid != null && n.sleepMin <= uu.mid - L.SHORT_BY; }).length;
     const src = recent.map((n) => srcLabel(n.src)).filter(Boolean).pop() || "";
-    return { n: recent.length, usual: u.mid, avg7: wk.length ? Math.round(wk.reduce((a, n) => a + n.sleepMin, 0) / wk.length) : null, n7: wk.length, shortN, src };
+    // L1 (Ethan's re-test: "2 h 15 min less than usual" beside "Usual night: 6 h 23"): the same usual as the sleep box
+    const own = (() => { try { const sl = NEW.inputs({ key: t, nights: all, nowMs: Date.now(), todayActiveMin: 0 }).sleep; return sl && sl.ownUsual ? sl.ownMid : null; } catch { return null; } })();
+    return { n: recent.length, usual: own != null ? own : u.mid, avg7: wk.length ? Math.round(wk.reduce((a, n) => a + n.sleepMin, 0) / wk.length) : null, n7: wk.length, shortN, src };
   }
   const histLine = (h) => `${h.usual != null ? `Usual night: ${hm(h.usual)}` : "Usual night: still learning"}${h.avg7 != null ? ` · last ${plural(h.n7, "night")}: ${hm(h.avg7)} on average` : ""} · ${plural(h.shortN, "shorter night")} in 4 weeks`;
   // one study day's totals (the link keeps per-session averages)
@@ -1344,7 +1348,8 @@
   const hm = (min) => { min = Math.round(Math.abs(min)); const h = Math.floor(min / 60), m = min % 60; return h ? `${h} h${m ? " " + String(m).padStart(2, "0") + " min" : ""}` : `${m} min`; };
   function bfSureLine() {
     const miss = bfMissing(), mine = Math.abs(S.bf.T - BF.T0) > 0.001;
-    return `${mine ? `Your threshold is ${S.bf.T.toFixed(2)}, set by your last sessions.${tWhy() ? " " + tWhy() : ""}` : "Your threshold is 0.40."}${miss.length ? ` Not used: ${miss.join(", ")}.` : " Every input was used."}${takeRate()}`;
+    // L12 (Ethan's re-test): back at 0.40 after a change, still say what moved it
+    return `${mine ? `Your threshold is ${S.bf.T.toFixed(2)}, set by your last sessions.${tWhy() ? " " + tWhy() : ""}` : `Your threshold is ${BF.T0.toFixed(2)}${tWhy() ? `, back at its starting value. ${tWhy()}` : "."}`}${miss.length ? ` Not used: ${miss.join(", ")}.` : " Every input was used."}${takeRate()}`;
   }
   // D8 (Ethan, day 4): how often its suggestions were actually taken, from the last 14 days of real sessions (not QA-speed ones)
   function takeRate() {
@@ -1380,7 +1385,7 @@
     const ev = (k, v, m) => `<div class="ev"><span class="k">${k}</span><span class="v">${v}</span><span class="m">${m}</span></div>`;
     const dm = Math.round(distractMin());
     rows.push(ev("1 · Active study minutes since your last break", `${Math.round(t)} min`,
-      `${MAC ? "this Mac · pauses under 5 min still count" : `${here}'s timer`}${dm ? ` · ${dm} min in your distraction apps left out${appsText(S) ? ` (${appsText(S)})` : ""}` : ""}${S.bfWound ? ` · wound back by your ${S.bfWound}-min break` : ""} · ${Math.round(t)} ÷ ${Math.round(p.k)} = D* ${D.value.toFixed(3)} × 0.60 = ${D.adds.toFixed(3)}`));
+      `${MAC ? "this Mac · pauses under 5 min still count" : `${here}'s timer`}${dm ? ` · ${dm} min in your distractions left out${appsText(S) ? ` (${appsText(S)})` : ""}` : ""}${S.bfWound ? ` · wound back by your ${S.bfWound}-min break` : ""} · ${Math.round(t)} ÷ ${Math.round(p.k)} = D* ${D.value.toFixed(3)} × 0.60 = ${D.adds.toFixed(3)}`));
     const sleepBaseNote = sl.cappedAtFloor ? " (7 h healthy floor)" : sl.ownUsual ? "" : " (7 h until 5 more nights are logged)";
     const sleepSource = sl.from === "last" ? "from last night" : sl.from === "prior" ? `carried from prior ${sl.nights} nights` : `accumulated over ${sl.nights} nights`;
     const sleepWhy = i.S == null ? (S.bf.skip ? "left out" : "no nights logged")
@@ -1507,7 +1512,7 @@
     const why = c.kind === "keep"
       ? `You've been going <b>${since}</b><span class="nw">${num(1, "time since your last break")}</span>${sleepBit}. But ${nx}<span class="nw">${num(3, "planned end")},</span> so a break now wouldn't fit. Finish up, then rest.`
       : `You've been going <b>${since}</b> without a break<span class="nw">${num(1, "time since your last break")}</span>${sleepBit}. ${cap(nx)}<span class="nw">${num(3, "planned end")},</span>${atEnd ? ` so this ${c.kind === "walk" ? "walk" : "break"} can be your stopping point.` : ` so a ${c.kind === "walk" ? "walk" : "break"} fits.`}${S.rule && S.rule.late && c.kind === "break" ? " It's late, so the break is longer." : ""}`;
-    return `<div class="status"><span>Halftime · started ${dur(sessMin(c.at))} ago</span><span>${late || (c.snoozes ? "snoozed once" : "")}</span></div>
+    return `<div class="status"><span>Halftime · session started ${dur(sessMin())} ago</span><span>${late || (c.snoozes ? "snoozed once" : "")}</span></div>
       <h2 class="q">${cueHead(c)}</h2><p class="subq">${sub}</p><p class="why">${why}</p>
       <p class="sure"><span class="tag">How sure</span><span>${sureLine()}</span></p>
       ${whyOpen ? sourceRows() : ""}
@@ -1546,7 +1551,7 @@
       ${meter}
       ${tile("Focus stretch", `${Math.round(real)}<small> min</small>`, `since ${sinceBrk ? "your last break" : "you started"} · longest ${Math.round(Math.max(longest, real))} min`)}
       ${tile("Of your plan", `${pct}<small>%</small>`, `${Math.round(sm)} of ${base0} min${S.extended ? ` (+${S.extended} added)` : ""}`)}
-      ${(() => { const t = Math.round(todayActiveMin(now)); return tile("Studied today", t >= 60 ? `${Math.floor(t / 60)}<small>h</small> ${t % 60}<small>m</small>` : `${t}<small> min</small>`, priorToday() ? `with ${hm(priorToday())} outside Halftime` : "all sessions today"); })()}
+      ${(() => { const t = Math.round(todayActiveMin(now)); return tile("Studied today", t >= 60 ? `${Math.floor(t / 60)}<small> h</small>${t % 60 ? ` ${t % 60}<small> min</small>` : ""}` : `${t}<small> min</small>`, priorToday() ? `with ${hm(priorToday())} outside Halftime` : "all sessions today"); })()}
       ${tile("Breaks", `${(S.breaks || []).filter((b) => b.endAt && isBreak(b)).length}`, `${Math.round(breakMin)} min resting${distractOn() ? ` · ${Math.round(dm)} min in distractions${appsText(S, now) ? ` (${appsText(S, now)})` : ""}` : ""}`)}
     </div></section>`;
   }
@@ -1683,7 +1688,7 @@
     const dayLine = tp ? `<p class="fine">Today counts toward how your sleep affects your studying: after a ${tp.short ? "shorter" : "usual"} night (${sleepShort(tp.sleepMin)}), you've studied ${tt.kept} of ${tt.planned} planned min today. <button type="button" class="link sm" data-s="done-week">See your days ›</button></p>` : "";
     return `<p class="kick">Session saved</p><h1 class="title">${s.minutes} of ${base} min studied${ext ? ` (+${ext} added)` : ""}${s.awayN ? ` · out of view ${s.awayN === 1 ? "once" : s.awayN + " times"}` : ""}</h1>
       <div class="keptbar" role="img" aria-label="${pct}% of your planned time kept"><i style="width:${pct}%"></i></div>
-      <p class="lead">${s.minutes > s.planned ? `You went ${dur(s.minutes - s.planned)} past your plan. ` : ""}${plural(s.breaks.filter(isBreak).length, "break")}${s.breaks.some((b) => !isBreak(b)) ? ` (and ${plural(s.breaks.filter((b) => !isBreak(b)).length, "pause")})` : ""}${s.distractMin ? `, ${dur(s.distractMin)} in your distraction apps${appsText(s, s.endAt) ? ` (${appsText(s, s.endAt)})` : ""}, not counted as study` : ""}${s.awayN ? `, and ${dur(s.awayMin)} out of view (another app, or the screen locked)` : ""}. This session used ${s.arm === "pomodoro" ? `the <b>fixed ${s.pomo ? `${s.pomo.work}/${s.pomo.brk}` : "25/5"} timer</b>` : "<b>Halftime's timing</b>"}.${joined() ? "" : " No session data was sent: you're not sharing."}</p>${lapLine(s) ? `<p class="fine">${esc(lapLine(s))}</p>` : ""}
+      <p class="lead">${s.minutes > s.planned ? `You went ${dur(s.minutes - s.planned)} past your plan. ` : ""}${plural(s.breaks.filter(isBreak).length, "break")}${s.breaks.some((b) => !isBreak(b)) ? ` (and ${plural(s.breaks.filter((b) => !isBreak(b)).length, "pause")})` : ""}${s.distractMin ? `, ${dur(s.distractMin)} in distractions${appsText(s, s.endAt) ? ` (${appsText(s, s.endAt)})` : ""}, not counted as study` : ""}${s.awayN ? `, and ${dur(s.awayMin)} out of view (another app, or the screen locked)` : ""}. This session used ${s.arm === "pomodoro" ? `the <b>fixed ${s.pomo ? `${s.pomo.work}/${s.pomo.brk}` : "25/5"} timer</b>` : "<b>Halftime's timing</b>"}.${joined() ? "" : " No session data was sent: you're not sharing."}</p>${lapLine(s) ? `<p class="fine">${esc(lapLine(s))}</p>` : ""}
       ${reclassHtml(s)}
       ${dayLine}
       ${insightHtml()}
