@@ -197,12 +197,13 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, WKNaviga
         a{color:var(--ink2)}
         </style></head><body><div class="strip" onmousedown="window.webkit.messageHandlers.halftime.postMessage({type:event.detail===2?'zoom':'drag'})"></div><main>
         <p class="brand"><span class="dot"></span>Halftime for Mac</p>
-        <h1>One thing this app reads from your Mac.</h1>
+        <h1>What this app reads from your Mac.</h1>
         <p class="lead">So Halftime can tell studying from stepping away. It reads only while a session is running.</p>
         <div class="rows"><div><b>How long since you last used the keyboard or trackpad</b><small>A number of seconds. Not which keys, and not what you typed.</small></div>
-        <div><b>When the screen locks or the Mac sleeps</b><small>Only that it happened, and when.</small></div></div>
+        <div><b>When the screen locks or the Mac sleeps</b><small>Only that it happened, and when.</small></div>
+        <div><b>Only if you pick distraction apps or websites</b><small>Which app is in front, and in a browser the front tab's address, checked on this Mac during a session. Never stored or sent; only the minutes are kept.</small></div></div>
         <p class="note"><b>5 minutes away counts as a break.</b> Those minutes aren't study minutes, so the break score starts again when you're back.</p>
-        <p class="fine">Never your screen, websites, files, camera or microphone. If you pick distraction apps, it checks only whether one of them is in front, and keeps that on your Mac. macOS won't ask for Accessibility or Screen Recording.</p>
+        <p class="fine">Never your screen, keystrokes, files, browsing history, camera or microphone. macOS won't ask for Accessibility or Screen Recording.</p>
         <button id="go" onclick="window.webkit.messageHandlers.halftime.postMessage({type:'firstrun',action:'signin'})">Sign in with Google</button>
         <p class="fine c">Opens Google's own sign-in window. Halftime gets your name and email, only to check you're on the team's test list.</p>
         <p class="fine c"><a href="#" onclick="window.webkit.messageHandlers.halftime.postMessage({type:'firstrun',action:'skip'});return false">I'm already signed in</a></p>

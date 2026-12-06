@@ -340,7 +340,7 @@ footer{padding-block:28px 40px;font:400 .875rem/1.5 var(--ui);color:var(--muted)
         <h1>Every long study session needs a <em>halftime.</em></h1>
         <p class="lede"><strong>Two hours into studying, it's hard to tell if you need a break or should push on.</strong> Halftime suggests a short break when one fits, and always shows you why.</p>
         <div class="ctas"><a class="btn dark" href="#join" data-track="hero request access">Request access</a><a class="btn soft" href="/v2" data-track="hero sign in">Sign in</a></div>
-        <p class="fineprint">Runs on your Mac, with a WHOOP or a Fitbit connected.<span class="joinlink"> <a href="/v2?demo=week">See a sample week →</a></span></p>
+        <p class="fineprint">Runs on your Mac, with a WHOOP or a Fitbit connected. <a href="/mac/guide" data-track="hero mac guide">Get it for Mac →</a><span class="joinlink"> <a href="/v2?demo=week">See a sample week →</a></span></p>
       </div>
 
       <div class="stage" id="try" aria-label="Try Halftime" data-attn="landing-demo">
@@ -483,8 +483,8 @@ footer{padding-block:28px 40px;font:400 .875rem/1.5 var(--ui);color:var(--muted)
         <div><h2 id="ask">Want to try it? Ask to join.</h2><p>We're a student team testing Halftime, and anyone interested can join. Leave your email and we'll add you and tell you when you're in. Everything on this page is sample data.</p>
           <p class="lead">Joining means:</p>
           <ul class="checks" id="tr-checks">
-            <li class="ok">Installing Halftime on your Mac with one line, and signing in with Google.</li>
-            <li class="ok">Connecting a WHOOP or Fitbit, or typing your sleep each morning.</li>
+            <li class="ok">Installing Halftime on your Mac (<a href="/mac/guide">the install guide</a>), and signing in with Google.</li>
+            <li class="ok">Connecting a WHOOP or Fitbit. Halftime needs one to time your breaks.</li>
             <li class="ok" data-phone hidden>Adding Halftime to your iPhone's Home Screen, if you want your break on a locked phone.</li>
             <li class="ok">A slow start: at first it mostly says "not enough data yet" while it learns what's usual for you.</li>
             <li class="ok">No cost, and you can stop whenever you want.</li>
@@ -497,7 +497,8 @@ footer{padding-block:28px 40px;font:400 .875rem/1.5 var(--ui);color:var(--muted)
           <input id="rq-email" type="email" inputmode="email" autocomplete="email" placeholder="you@gmail.com" required>
           <p class="hint" id="rq-hint">The one you'll sign in with.</p>
           <p class="fl" id="rq-tl">Your sleep tracker</p>
-          <div class="chips" role="group" aria-labelledby="rq-tl"><button type="button" data-t="whoop" aria-pressed="false">WHOOP</button><button type="button" data-t="fitbit" aria-pressed="false">Fitbit</button><button type="button" data-t="none" aria-pressed="true">None</button></div>
+          <div class="chips" role="group" aria-labelledby="rq-tl"><button type="button" data-t="whoop" aria-pressed="false">WHOOP</button><button type="button" data-t="fitbit" aria-pressed="false">Fitbit</button><button type="button" data-t="none" aria-pressed="true">Neither yet</button></div>
+          <p class="hint" id="rq-none">Halftime needs a WHOOP or a Fitbit to time your breaks. You can request now and connect one before your first session.</p>
           <div id="rq-whoop" hidden><label for="rq-temail">Email on your WHOOP account <span class="rq-opt">if different</span></label><input id="rq-temail" type="email" inputmode="email" autocomplete="off"></div>
           <label for="rq-note">Anything else? <span class="rq-opt">optional</span></label>
           <input id="rq-note" maxlength="300" autocomplete="off" placeholder="e.g. I study late, mostly orgo">
@@ -872,7 +873,7 @@ frame();
   try { const s = JSON.parse(localStorage.getItem("ht2-requested") || "null"); if (s && s.email) done(s.email); } catch {}
   f.querySelectorAll("[data-t]").forEach((b) => b.addEventListener("click", () => {
     tracker = b.dataset.t; f.querySelectorAll("[data-t]").forEach((x) => x.setAttribute("aria-pressed", String(x === b)));
-    $("rq-whoop").hidden = tracker !== "whoop";
+    $("rq-whoop").hidden = tracker !== "whoop"; $("rq-none").hidden = tracker !== "none";
     $("rq-hint").textContent = tracker === "fitbit" ? "The one you'll sign in with. Use the Google account your Fitbit is on." : "The one you'll sign in with.";
   }));
   f.addEventListener("submit", async (e) => {

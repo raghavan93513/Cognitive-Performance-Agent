@@ -305,7 +305,7 @@ final class SelfTest {
         let main0 = "document.querySelector('main').textContent"
         check("it says what the Mac app reads", await waitFor("/Time away from this Mac/.test(\(main0))", 2))
         check("Notifications row: the Mac shows them", await waitFor("/You.ll get a notification/.test(\(main0))", 2))
-        check("where data lives: the server, and this Mac", await waitFor("/Sent to the Halftime team's server/.test(\(main0)) && /Kept only on this Mac/.test(\(main0))", 2))
+        check("where data lives: the server (only when sharing), and this Mac", await waitFor("/Sent to the (Halftime )?team's server/.test(\(main0)) && /Kept only on this Mac/.test(\(main0))", 2))
         check("Settings lists distraction apps from the Mac", await waitFor("/Distraction apps/.test(\(main0)) && /Add another app/.test(\(main0)) && !/Asking the Mac app/.test(\(main0))", 3))
         check("Settings lists distraction websites, off until ticked", await waitFor("/Distraction websites/.test(\(main0)) && /YouTube/.test(\(main0)) && document.getElementById('v-site') && [...document.querySelectorAll('[data-s=\"site-pick\"]')].every((b) => b.getAttribute('aria-checked') === 'false')", 3))
         _ = await js("document.getElementById('v-site').value = 'not a site'; true")
@@ -493,8 +493,8 @@ final class SelfTest {
             check("after a suggested break: two taps", await waitFor("document.querySelector('[data-s=\"fb-focus\"]')", 3))
             _ = await tap("fb-focus", "better"); _ = await tap("fb-rate", "2")
             await snapshot("12-after-break")
-            _ = await tap("fb-done")
-            check("Save the two taps", await toast("Thanks. That helps"))
+            // D3 (Ethan): the second tap saves; no Save button to find. Not sharing here, so it says it stayed on this Mac
+            check("the two taps save themselves", both(await toast("Saved on this Mac"), (await waitFor("!document.querySelector('[data-s=\"fb-focus\"]')", 2))))
         }
 
         // window sizes: the smallest and a large one, on the live screen and with the card's sources

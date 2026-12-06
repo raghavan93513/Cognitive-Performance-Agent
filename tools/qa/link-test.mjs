@@ -58,7 +58,13 @@ const e1 = L.compute({ nights: ns, sessions: one(["2026-11-08"]), now });
 eq("one usual day only → learning, says it waits for a shorter night", [e1.state, e1.progress.missing, e1.pairs.length], ["learning", "short", 1]);
 const e2 = L.compute({ nights: ns, sessions: one(["2026-11-08", "2026-11-10"]), now });
 eq("one day on each side → an early result", [e2.state, e2.early, e2.shorter.n, e2.usualSide.n], ["ready", true, 1, 1]);
-eq("an early result says it could easily be chance", e2.sentence.endsWith("Only 2 days so far (1 after a shorter night, 1 after a usual one), so this could easily be chance."), true);
+// L2 (Ethan, Mac test, 2026-12-07): no percentages until each side has 3 days; the days still show one by one
+eq("1 day on each side: no percentages yet, it says how many days it has", [e2.hidePct, e2.diff, e2.sentence.startsWith("So far: 1 study day after a shorter night and 1 day after a usual one.")], [true, null, true]);
+const e3 = L.compute({ nights: ns, sessions: one(["2026-11-08", "2026-11-09", "2026-11-10", "2026-11-11", "2026-11-12", "2026-11-13", "2026-11-14", "2026-11-16"]), now });
+eq("3 days on each side: the percentages show, still marked early when under the full bar", [e3.shorter.n >= 3, e3.usualSide.n >= 3, !!e3.hidePct, e3.sentence.startsWith("After shorter nights")], [true, true, false, true]);
+eq("the full result shows its percentages", !!r.hidePct, false);
+const ext = L.compute({ nights: ns, sessions: [{ startAt: at("2026-11-08", 15), planned: 240, extended: 60, minutes: 150 }], now });
+eq("Extend doesn't count against the plan: 150 of a 180-minute plan is 83%", [ext.pairs[0].planned, ext.pairs[0].done], [180, 83]);
 eq("no study day yet → asks for one", L.compute({ nights: ns, sessions: [], now }).progress.missing, "any");
 eq("the full result isn't marked early", r.early, false);
 console.log(fails ? `${fails} failed` : "all passed"); process.exit(fails ? 1 : 0);

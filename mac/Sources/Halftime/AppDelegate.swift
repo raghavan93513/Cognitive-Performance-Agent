@@ -197,6 +197,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenu
             if prefs["nudge"] == true && session.state == "live" && away.awaySince == nil {
                 notify(id: "nudge-\(Int(Date().timeIntervalSince1970))", title: body["title"] as? String ?? "In a distraction", body: body["body"] as? String ?? "", category: "nudge", kind: "nudge", sound: false)
             }
+        case "planned-end":
+            // the planned end arrived (D1): one quiet notice, only when the window isn't in view and the person isn't away
+            if session.state == "live" && away.awaySince == nil && !main.isSeen {
+                notify(id: "end-\(session.id)-\(Int(Date().timeIntervalSince1970))", title: body["title"] as? String ?? "Planned end", body: body["body"] as? String ?? "", category: "", kind: "end", sound: false)
+            }
         case "notif-ask":
             // the page asks before the first session (notifications are required, 2026-12-05): ask, or say how it stands
             if rehearsal { break }
