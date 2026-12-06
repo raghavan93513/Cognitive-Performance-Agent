@@ -20,16 +20,16 @@ flowchart TD
     end
 
     subgraph DECIDE["3. Decision engine (plain code, on your Mac)"]
-        SIGNAL["Break score<br/>formula break-v2.1"]
-        POLICY["Break rules<br/>when, how long, how often"]
-        EVIDENCE["Evidence finder<br/>research + your history"]
+        SIGNAL["Break score<br/>plain code · formula break-v2.1"]
+        POLICY["Break rules<br/>plain code · when, how long, how often"]
+        EVIDENCE["Evidence finder<br/>plain code · research + your history"]
     end
 
     subgraph AI["4. AI agents, and the code that checks them"]
-        INSIGHT["Insight Agent<br/>session summary, opt-in"]
-        VALID["Answer checker<br/>plain code: every number and word"]
-        MOD["Moderation Agent<br/>checks each chat message"]
-        REVIEW["Daily Review Agent<br/>reads the day's chat"]
+        INSIGHT["🤖 Insight Agent<br/>AI agent · session summary, opt-in"]
+        VALID["Answer checker<br/>plain code · every number and word"]
+        MOD["🤖 Moderation Agent<br/>AI agent · checks each chat message"]
+        REVIEW["🤖 Daily Review Agent<br/>AI agent · reads the day's chat, acts"]
     end
 
     subgraph LOOP["5. Feedback loop"]
@@ -71,7 +71,14 @@ flowchart TD
     WEBAPP --> SUPPORT
     MOD -.->|sounds like self-harm| SUPPORT
     DB --> ADMIN
+
+    classDef agent fill:#EDE4FF,stroke:#6B3FD4,stroke-width:2px,color:#2A1260
+    classDef code fill:#E3F4EC,stroke:#0F5E46,stroke-width:2px,color:#0B3A2C
+    class INSIGHT,MOD,REVIEW agent
+    class SIGNAL,POLICY,EVIDENCE,VALID code
 ```
+
+**Key:** purple boxes are **AI agents** (they use a language model and act on their own). Green boxes are **plain code** that decides or checks (no AI). Everything else is an input, an app, storage or a feature.
 
 ### What each box does
 
