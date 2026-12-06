@@ -48,7 +48,7 @@
   const esc = (x) => String(x == null ? "" : x).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
   const MIN = 60000;
   // ---------- settings (C3, C8, E): saved on this device at once, and to the profile row when signed in (syncPrefs)
-  const PREF0 = { ai: false, front: false, eye: false, breakDefault: 10 }; // opt-in means off by default
+  const PREF0 = { ai: false, front: false, eye: false, nudge: false, breakDefault: 10 }; // opt-in means off by default
   const prefs = () => ({ ...PREF0, ...store.get("ht2-prefs", {}) });
   const clampN = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
   const SPEED = clampN(+(sget("ht-speed") || 1) || 1, 1, 600); // set by study.js from ?speed=N
@@ -293,7 +293,7 @@
   // ---------- state
   let root, S = null, view = "today", sheet = null, draft = null, tickT = null, booted = false, dead = false;
   let typingUntil = 0, cardOpen = false, whyOpen = false, wrongOpen = false, endAsk = false, breakAsk = false, checkin = null, susA = null, delBusy = false;
-  let notNowAsk = false, editNight = null, settingsFrom = null, apps = null, insight = null, extendAsk = false, notifWait = false;
+  let notNowAsk = false, editNight = null, settingsFrom = null, apps = null, appsWeek = null, sites = null, browsers = [], siteErr = "", insight = null, extendAsk = false, notifWait = false;
   let starting = false, taskRunning = false, drawnAt = 0, lastKey = "", afterConsent = null, sleepDraft = null, hintOpen = false, howOpen = false, rateOpen = false;
   let pushOpen = Qs.get("from") === "push" && /^(suggest|pomo_break)/.test(Qs.get("k") || "");
   const TABS = ["today", "week", "community", "board", "support"];
@@ -444,6 +444,7 @@
     if (S.arm === "pomodoro") pomoTick(now);
     if (view === "live" || view === "break") paintClock();
     eyeTick();
+    nudgeTick(now);
     if (Math.floor(now / 1000) % 10 === 0) save();
     Mac.report();
   }
@@ -454,6 +455,35 @@
     const m = studyMin();
     if (S.eyeNext == null || S.eyeNext < m - 20) S.eyeNext = Math.ceil((m + 1) / 20) * 20;
     if (m >= S.eyeNext) { S.eyeNext += 20; Mac.post("eye", { title: "Eye rest", body: "Look at something about 20 feet away for 20 seconds. Some people find it eases tired eyes." }); sev("eye_rest", "sent", { study: S.id, min: Math.round(m) }); }
+  }
+  // Distraction nudge (2026-12-06, opt-in, both arms): after NUDGE_MIN in a picked app or site, one quiet note per
+  // stretch from the Mac app: "Back to it, or make this your break?" Making it a break counts the stretch as rest from
+  // when it started (so B winds back and the next break comes later), instead of time lost. No score term (ADR-005).
+  const NUDGE_MIN = 5;
+  function nudgeTick(now) {
+    if (!MAC || !S || S.phase !== "live" || S.brk || awayOpen() || !prefs().nudge) return;
+    const d = (S.distract || []).find((x) => !x.endAt);
+    if (!d || d.nudged) return;
+    const m = ((now - d.startAt) * SPEED) / MIN;
+    if (m < NUDGE_MIN) return;
+    d.nudged = true; save();
+    Mac.post("nudge", { title: `${d.app ? d.app.slice(0, 40) : "A distraction"} for ${Math.round(m)} min`, body: "Back to it, or make this your break? A break counts as rest, so your next one comes later." });
+    sev("nudge", "sent", { study: S.id, arm: S.arm, min: Math.round(m) });
+  }
+  // "Make it my break" (from the nudge): the open stretch becomes a break that started when the stretch did
+  function nudgeBreak() {
+    if (!S || S.phase !== "live" || S.brk) return false;
+    const now = Date.now(), d = (S.distract || []).find((x) => !x.endAt);
+    if (!d) return false;
+    const from = d.startAt, len = prefs().breakDefault || 10, sofar = ((now - from) * SPEED) / MIN;
+    S.distract = S.distract.filter((x) => x !== d);
+    startBreak(Math.max(len, Math.ceil(sofar) + 2), "nudge");
+    S.brk.startAt = from; S.brk.endAt = from + (S.brk.min * MIN) / SPEED; S.breaks[S.breaks.length - 1].startAt = from;
+    if (S.bf) replan();
+    const endAt = S.brk.endAt; // the break-over reminder startBreak queued was for a break starting now: move it
+    Promise.resolve(Push.cancel(["break_over"])).catch(() => {}).finally(() => { if (S && S.brk) Push.schedule([{ kind: "break_over", at: new Date(endAt).toISOString(), m: 0 }], false); });
+    sev("nudge", "break", { study: S.id, arm: S.arm, min: Math.round(sofar) });
+    save(); draw(); return true;
   }
   function via(now, at) { if (pushOpen) { pushOpen = false; return "push"; } return (now - at) * SPEED < 20000 && document.visibilityState === "visible" ? "app" : "return"; }
   function showCue(now) {
@@ -733,6 +763,9 @@
         case "start": if (!ME.signedIn) return false; if (S) { go(home()); return true; } if (sheet) closeSheet(); startFlow(); return true;
         case "take": if (!S || S.phase !== "live") return false; if (card()) respond("take"); else if (!S.brk) startBreak(a === 15 ? 15 : S.cue && S.cue.breakMin ? S.cue.breakMin : 10, "manual"); return true;
         case "keep": if (!card()) return false; respond("keep"); return true;
+        case "nudgeBreak": return nudgeBreak();
+        case "appsWeek": appsWeek = { total: Math.max(0, Math.round(+(a && a.total) || 0)), items: Array.isArray(a && a.items) ? a.items.slice(0, 8).map((x) => [String(x.name || "").slice(0, 60), Math.round(+x.min || 0)]).filter(([n, m]) => n && m > 0) : [] }; if (view === "week") draw(); return true;
+        case "nudgeBack": if (S) sev("nudge", "back", { study: S.id, arm: S.arm }); return true;
         case "break": if (!S || S.phase !== "live" || S.brk) return false; startBreak(a === 15 ? 15 : 5, "manual"); return true;
         case "plus5": if (!S || !S.brk || S.brk.plus) return false; S.brk.plus = 5; S.brk.endAt += (5 * MIN) / SPEED; sev("study_break", "plus5", { study: S.id, arm: S.arm, via: "mac" }); save(); toast(`Added 5 minutes. Back by ${clock(S.brk.endAt)}.`); draw(); return true;
         case "breakEnd": if (!S || !S.brk) return false; endBreak("user"); return true;
@@ -745,7 +778,16 @@
         // distraction apps (C7): a picked app came to the front (with the name the person picked), or left it
         case "distractStart": if (!S || S.phase !== "live" || S.brk || awayOpen()) return false; if (!(S.distract || []).some((d) => !d.endAt)) { (S.distract = S.distract || []).push({ startAt: Math.min(Date.now(), +(a && a.from) || Date.now()), endAt: null, ...(a && typeof a.app === "string" && a.app ? { app: a.app.slice(0, 60) } : {}) }); save(); draw(); } return true;
         case "distractEnd": { const d = S && (S.distract || []).find((x) => !x.endAt); if (!d) return false; d.endAt = Math.max(d.startAt, Math.min(Date.now(), +(a && a.to) || Date.now())); if (S.bf) replan(); save(); draw(); return true; }
-        case "apps": apps = Array.isArray(a && a.apps) ? a.apps.slice(0, 60).map((x) => ({ id: String(x.id || ""), name: String(x.name || ""), picked: !!x.picked, todayMin: Math.round(+x.todayMin || 0) })) : []; store.set("ht2-apps-n", apps.filter((x) => x.picked).length); if (view === "apps" || view === "settings") draw(); return true;
+        case "apps": {
+          if (a && typeof a.error === "string") { siteErr = a.error.slice(0, 120); if (view === "apps" || view === "settings") draw(); return true; }
+          const pick = (l) => (Array.isArray(l) ? l.slice(0, 60).map((x) => ({ id: String(x.id || ""), name: String(x.name || ""), picked: !!x.picked, todayMin: Math.round(+x.todayMin || 0) })) : []);
+          apps = pick(a && a.apps);
+          sites = a && Array.isArray(a.sites) ? pick(a.sites) : null; // an older Mac app has no websites
+          browsers = a && Array.isArray(a.browsers) ? a.browsers.slice(0, 8).map((b) => ({ name: String(b.name || "").slice(0, 20), access: String(b.access || "") })) : [];
+          siteErr = "";
+          store.set("ht2-apps-n", pickedN());
+          if (view === "apps" || view === "settings") draw(); return true;
+        }
         default: return false;
       }
     },
@@ -952,6 +994,15 @@
   }
 
   // ---------- Week: seven pairs of halves, the link, your sessions
+  // Week on the Mac (2026-12-06): minutes in distraction apps and sites during sessions, last 7 days, by name. The Mac
+  // app keeps them; this card shows them and nothing sends them anywhere.
+  function weekDistract() {
+    if (!MAC || !appsWeek || (!distractOn() && !appsWeek.total)) return "";
+    const top = appsWeek.items.slice(0, 3).map(([n, m]) => `${esc(n)} ${m} min`).join(", ");
+    return `<section class="card" data-attn="v2-week-distract"><h2>Distractions, last 7 days</h2>
+      <p class="ls">${appsWeek.total ? `<b>${dur(appsWeek.total)}</b> in your distraction apps and websites during sessions${top ? `: ${top}${appsWeek.items.length > 3 ? `, and ${appsWeek.items.length - 3} more` : ""}` : ""}.` : "None during your sessions this week."}</p>
+      <p class="fine">Kept on this Mac only. A pattern to notice, not a cause: it doesn't change your break score. Some apps can be part of studying: untick one in Settings, or tap “was for studying” after a session.</p></section>`;
+  }
   function drawWeek() {
     const all = nights(), log = logList().filter((s) => !s.qa || SPEED !== 1), link = L.compute({ nights: all, sessions: log }), t = todayKey();
     const days = Array.from({ length: 7 }, (_, i) => L.addDays(t, -i));
@@ -984,6 +1035,7 @@
       <section class="card" data-attn="v2-week-link"><h2>How your sleep affects your studying</h2>${linkBlock}${daysBlock}${lapWeek() ? `<p class="fine">${esc(lapWeek())} Laptop minutes are a team test.</p>` : ""}
         <button type="button" class="link sm" data-s="how" aria-expanded="${howOpen}">${howOpen ? "Hide how it's worked out" : "How it's worked out"}</button>
         ${howOpen ? `<div class="how"><p>Plain code compares two numbers. For each day you studied, it takes the minutes you kept on the timer (breaks left out) against the minutes you planned. It splits those days by the night before: <b>shorter</b> (45 min or more under your usual) or <b>usual</b>. Your usual is the middle night of the 28 days before, once there are 7.</p><p>It needs ${L.NEED_NIGHTS} logged nights and ${L.NEED_DAYS} study days after them, with at least 2 on each side, before it says anything, and it always says how many it rests on. An edited night counts as you set it. AI summaries, if you turn them on, only describe these numbers. Method: ${esc(link.v)}.</p></div>` : ""}</section>
+      ${weekDistract()}
       <section class="card" data-attn="v2-week-sessions"><h2>Sessions</h2>${log.length ? `<ul class="log">${sessRows}</ul>` : `<p class="fine">None yet. Start one from Today.</p>`}</section>
       <p class="foot">${typedNights().length || whoopNights().length ? `Nights and sessions are kept on ${here}.` : ""} A wellness tool, not medical advice.</p>`;
   }
@@ -995,7 +1047,7 @@
     return `<div class="where2"><section class="card"><h2>Sent to the Halftime team's server</h2><ul class="clist">
         ${li("Your sessions.", "Start and end, the length you planned, your breaks, and what you tapped on each suggestion (including Busy or Not tired yet).")}
         ${MAC ? li("Time away from this Mac.", "When a session's 5-minute-or-longer breaks away from the keyboard and trackpad start and end, and when the screen locks or the Mac sleeps.") : ""}
-        ${MAC ? li("Distraction-app minutes.", "If you pick distraction apps: the total minutes in them per session. Never which app.") : ""}
+        ${MAC ? li("Distraction minutes.", "If you pick distraction apps or websites: the total minutes in them per session. Never which app or site.") : ""}
         ${PHONE ? li("Out of view.", "How many times, and how long, Halftime was out of view during a session. Never which app.") : ""}
         ${li("Your answers.", "The sleep hours you type, which sleep tracker you have, how tired you say you are, studied-before-Halftime minutes, two taps after a suggested break, your check-in, and a 10-question survey after a few sessions.")}
         ${li("How you use the app.", COMPUTER ? "Screens, clicks, scrolling, time on each screen and rough mouse paths." : "Screens, taps, scrolling, time on each screen and rough finger paths.")}
@@ -1011,7 +1063,7 @@
         ${li("What you're working on.", "The \"Working on\" text.")}
         ${li("A tracker's readings.", `A WHOOP or Fitbit you connect: its nights, HRV and heart rate stay on ${here}. Halftime's server passes them from WHOOP or Google to you and keeps nothing; a session notes only that sleep came from a tracker.`)}
         ${li("Your nights and edits.", "The nights you type or edit in Week.")}
-        ${MAC ? li("Which apps distract you.", "The apps you pick and the minutes in each one.") : ""}
+        ${MAC ? li("Which apps and websites distract you.", "The apps and sites you pick and the minutes in each one. To spot a picked site, the front tab's address is checked during a session and not kept.") : ""}
         ${li("The insights after each session.", "")}</ul>
       <p class="fine">Never collected anywhere: your keystrokes, screen, websites, messages, photos, contacts, Screen Time or location.</p></section></div>
       <section class="card"><h2>Good to know</h2><ul class="clist">
@@ -1527,9 +1579,33 @@
     return `<p class="kick">Session ${s.n} saved</p><h1 class="title">${s.minutes} of ${s.planned} min studied${s.awayN ? ` · out of view ${s.awayN === 1 ? "once" : s.awayN + " times"}` : ""}</h1>
       <div class="keptbar" role="img" aria-label="${pct}% of your planned time kept"><i style="width:${pct}%"></i></div>
       <p class="lead">${s.minutes > s.planned ? `You went ${dur(s.minutes - s.planned)} past your plan. ` : ""}${plural(s.breaks.filter(isBreak).length, "break")}${s.breaks.some((b) => !isBreak(b)) ? ` (and ${plural(s.breaks.filter((b) => !isBreak(b)).length, "pause")})` : ""}${s.distractMin ? `, ${dur(s.distractMin)} in your distraction apps${appsText(s, s.endAt) ? ` (${appsText(s, s.endAt)})` : ""}, not counted as study` : ""}${s.awayN ? `, and ${dur(s.awayMin)} out of view (another app, or the screen locked)` : ""}. This session used ${s.arm === "pomodoro" ? `the <b>fixed ${s.pomo ? `${s.pomo.work}/${s.pomo.brk}` : "25/5"} timer</b>` : "<b>Halftime's timing</b>"}.${joined() ? "" : " Nothing was sent: you're not sharing data."}</p>${lapLine(s) ? `<p class="fine">${esc(lapLine(s))}</p>` : ""}
+      ${reclassHtml(s)}
       ${dayLine}
       ${insightHtml()}
       <div class="col">${btn("Done", "done", "big")}</div>`;
+  }
+  // "That was for studying" (2026-12-06): Discord can be the study group. One tap per app or site moves its minutes in
+  // this session back to study, on this device and in the server's total (a minutes-only event, never the name).
+  function reclassHtml(s) {
+    const names = distractApps(s, s.endAt).filter(([a]) => a !== "Other");
+    const moved = s.reclassed || [];
+    if (!names.length && !moved.length) return "";
+    return `<p class="fine" id="v-reclass">${moved.length ? `Counted as study: ${moved.map(([a, m]) => `${esc(a)} (${m} min)`).join(", ")}. ` : ""}${names.length ? `Was one of these part of your studying? ${names.map(([a, m]) => `<button type="button" class="link sm" data-s="reclass" data-v="${esc(a)}">${esc(a)} was for studying (${m} min)</button>`).join(" ")}` : ""}</p>`;
+  }
+  function reclass(name) {
+    const s = checkin && checkin.done; if (!s || !name) return;
+    const ms = (s.distract || []).filter((d) => d.app === name).reduce((a, d) => a + Math.max(0, (d.endAt || s.endAt) - d.startAt), 0);
+    const min = Math.round((ms * (s.speed || 1)) / MIN); if (!(ms > 0)) return;
+    const endAt = s.endAt || Date.now();
+    s.distract = (s.distract || []).filter((d) => d.app !== name);
+    s.minutes += min; s.distractMin = Math.max(0, (s.distractMin || 0) - min);
+    (s.reclassed = s.reclassed || []).push([name, min]);
+    const log = logList(), e = log.find((x) => x.id === s.id);
+    if (e) { e.minutes = s.minutes; e.distractMin = s.distractMin; store.set("ht2-log", log); }
+    if (distractOn()) sev("study_reclass", s.arm, { study: s.id, arm: s.arm, min, distract_min: s.distractMin, minutes: s.minutes });
+    if (MAC) Mac.post("apps-reclass", { app: name, min, at: endAt });
+    if (insight && insight.by === "code") { insight.inputs = insightInputs(s, checkin.place); insight.text = window.HalftimeInsight ? HalftimeInsight.template(insight.inputs) : insight.text; }
+    draw();
   }
   const SUS = ["I think that I would like to use Halftime frequently.", "I found Halftime unnecessarily complex.", "I thought Halftime was easy to use.", "I think that I would need the support of a technical person to be able to use Halftime.", "I found the various functions in Halftime were well integrated.", "I thought there was too much inconsistency in Halftime.", "I would imagine that most people would learn to use Halftime very quickly.", "I found Halftime very cumbersome to use.", "I felt very confident using Halftime.", "I needed to learn a lot of things before I could get going with Halftime."];
   function drawSus() {
@@ -1551,6 +1627,12 @@
   // ---------- Settings (E, 2026-12-01): replaces the Sources & privacy sheet. Changes save on this device at once and
   // go to the profile row when signed in (syncPrefs).
   const distractOn = () => MAC && store.get("ht2-apps-n", 0) > 0;
+  const pickedN = () => (apps || []).filter((x) => x.picked).length + (sites || []).filter((x) => x.picked).length; // apps and websites
+  // Settings and first run: the websites (Mac app 2026-12-06+), and whether each browser lets Halftime see its front tab
+  const ACCESS = { on: "allowed", ask: "not asked yet", denied: "refused (tap to open System Settings)", closed: "asks the first time it's open" };
+  const siteRows = (role) => (sites || []).map((a) => `<button type="button" class="srow" role="${role}" aria-checked="${a.picked}" data-s="site-pick" data-v="${esc(a.id)}"><span><b>${esc(a.name)}</b><small>${role === "switch" ? (a.todayMin ? `${a.todayMin} min today during sessions` : esc(a.id)) : esc(a.id)}</small></span>${role === "switch" ? `<i class="tg"></i>` : `<i class="ck" aria-hidden="true">${a.picked ? "✓" : ""}</i>`}</button>`).join("");
+  const siteAdd = () => `<p class="typed"><label for="v-site">Add a site</label> <input id="v-site" class="input" maxlength="100" autocomplete="off" autocapitalize="off" spellcheck="false" autocorrect="off" placeholder="e.g. espn.com" enterkeyhint="done" aria-label="A website that pulls you away"> <button type="button" class="btn ghost sm" data-s="site-add">Add</button></p>${siteErr ? `<p class="fine err" role="alert">${esc(siteErr)}</p>` : ""}`;
+  const SITES_HOW = "Off until you tick one. During a session only, when Safari, Chrome, Arc, Brave, Edge or Vivaldi is in front, Halftime asks that browser for the front tab's address every few seconds, checks it against this list on this Mac and keeps nothing else. macOS asks you once per browser. Private windows are skipped in Chrome-family browsers; Safari doesn't say which windows are private. Firefox isn't covered.";
   function setPref(k, v) {
     store.set("ht2-prefs", { ...store.get("ht2-prefs", {}), [k]: v });
     Mac.post("prefs", prefs()); syncPrefs(); sev("setting", k, { on: v });
@@ -1578,10 +1660,10 @@
   function openSettings(anchor) { if (sheet) closeSheet(); settingsFrom = view === "settings" ? settingsFrom : view; go("settings"); if (MAC) Mac.post("apps-list"); if (anchor) setTimeout(() => { const el = document.getElementById("set-" + anchor); if (el) el.scrollIntoView({ block: "start" }); }, 0); }
   // the two-column "where your data lives" summary (C1): the short form of the consent screen's lists
   const whereSummary = () => `<div class="where2 small"><div><p class="il">Sent to the Halftime team's server</p><ul class="clist">
-      <li>Sessions, breaks and your taps</li>${MAC ? "<li>When you were away from the Mac (5+ min)</li>" : ""}${MAC ? "<li>Distraction-app minutes, as one total</li>" : ""}
+      <li>Sessions, breaks and your taps</li>${MAC ? "<li>When you were away from the Mac (5+ min)</li>" : ""}${MAC ? "<li>Distraction minutes (apps and websites), as one total</li>" : ""}
       <li>Your answers and typed sleep</li><li>How you use the app, and problems</li><li>Device and IP address (spam limits only)</li>
       <li>Your name, email, consent and settings (your profile)</li><li>Your username; your daily study minutes and points (leaderboard); your community messages</li>${prefs().ai ? "<li>Each session's numbers, to OpenAI for the AI summary</li>" : ""}</ul></div>
-    <div><p class="il">Kept only on ${here}</p><ul class="clist"><li>"Working on" text</li><li>Tracker readings (sleep, HRV, heart rate)</li><li>Nights you typed or edited</li>${MAC ? "<li>Which apps distract you, and minutes in each</li>" : ""}<li>Session insights</li></ul></div></div>`;
+    <div><p class="il">Kept only on ${here}</p><ul class="clist"><li>"Working on" text</li><li>Tracker readings (sleep, HRV, heart rate)</li><li>Nights you typed or edited</li>${MAC ? "<li>Which apps and websites distract you, and minutes in each</li>" : ""}<li>Session insights</li></ul></div></div>`;
   function drawSettings() {
     const c = consent(), b = band(), pf = prefs();
     const row = (title, sub, s, right, v) => `<button type="button" class="srow" data-s="${s}"${v != null ? ` data-v="${esc(v)}"` : ""}><span><b>${title}</b><small>${sub}</small></span><em>${right || "›"}</em></button>`;
@@ -1602,10 +1684,13 @@
         ${row("Sleep tracker", b && b !== "none" ? esc(bandName()) : "Not connected: needed to start a session", "band-change")}
         ${cloud() ? (cloudOn() ? row(`Disconnect ${cloud().name}`, `Stops Halftime reading it, and cancels the access at ${cloud().via}`, "cloud-disconnect", "") : row(`Connect ${cloud().name}`, cs().reason === "reconnect" ? `The connection expired. Sign in with ${cloud().via} again` : `Sign in with ${cloud().via} to read ${cloud().reads}`, "cloud-connect")) : ""}
         ${MAC ? `<div class="srow static"><span><b>Time away from this Mac</b><small>During a session only: seconds since your last keyboard or trackpad input, and screen lock or sleep. 5 minutes away is a break. Needs no permission.</small></span></div>` : ""}</div>
-      ${MAC ? `<p class="sh-l" id="set-apps">Distraction apps</p><p class="fine">Minutes with one of these in front don't count as study. Apps, not websites: Netflix in Safari or Chrome counts as the browser. App names and minutes stay on this Mac; only a session's total is sent.</p>
+      ${MAC ? `<p class="sh-l" id="set-apps">Distraction apps</p><p class="fine">Minutes with one of these in front don't count as study, and they don't count as a break either. Names and minutes stay on this Mac; only a session's total is sent.</p>
         <div class="rows">${appRows}${row("Add another app", "Pick any app in Applications", "app-add")}</div>` : ""}
+      ${MAC && sites ? `<p class="sh-l" id="set-sites">Distraction websites</p><p class="fine">${SITES_HOW}</p>
+        <div class="rows">${siteRows("switch")}${sites.some((x) => x.picked) && browsers.length ? row("Browser access", browsers.map((b) => `${esc(b.name)}: ${ACCESS[b.access] || "unknown"}`).join(" · "), "sites-allow") : ""}</div>${siteAdd()}` : ""}
       <p class="sh-l" id="set-reminders">Reminders &amp; AI</p>
       <div class="rows">${MAC ? sw("Bring Halftime to the front for a break", "When a break is suggested, show the window without taking your keyboard. Off: a notification, as now.", "front", pf.front) : ""}
+        ${MAC ? sw("Nudge me in a distraction", `After ${NUDGE_MIN} minutes in one of your distraction apps or sites, a quiet note: back to it, or make it your break? A break counts as rest, so the next one comes later.`, "nudge", pf.nudge) : ""}
         ${MAC ? sw("20-20-20 eye reminder", "Every 20 minutes of study, a quiet note to look about 20 feet away for 20 seconds. Not a break; it doesn't change your score.", "eye", pf.eye) : ""}
         ${sw("AI session summary", "After a session, its numbers (never your name, email or notes) go to OpenAI to write your insights. Off: insights built in code.", "ai", pf.ai)}</div>
       <p class="sh-l" id="set-study">Study</p>
@@ -1622,8 +1707,9 @@
     const list = apps == null ? `<p class="fine">Looking at this Mac's apps… If nothing shows, your Halftime for Mac is older than this feature: skip for now and install the latest.</p>` : `<div class="rows">${apps.map((a) => `<button type="button" class="srow" role="checkbox" aria-checked="${a.picked}" data-s="app-pick" data-v="${esc(a.id)}"><span><b>${esc(a.name)}</b></span><i class="ck" aria-hidden="true">${a.picked ? "✓" : ""}</i></button>`).join("")}<button type="button" class="srow" data-s="app-add"><span><b>Add another app</b><small>Pick any app in Applications</small></span><em>›</em></button></div>`;
     return `<header class="sub"><button type="button" class="back" data-s="apps-skip">‹ Skip</button><span>Optional</span></header>
       <h1 class="title">Which apps pull you away?</h1>
-      <p class="lead">Minutes with these in front won't count as study. Apps, not websites. Their names and your minutes in each stay on this Mac; only a session's total is sent.</p>
+      <p class="lead">Minutes with these in front won't count as study. Their names and your minutes in each stay on this Mac; only a session's total is sent.</p>
       ${list}
+      ${sites ? `<p class="sh-l">Websites</p><p class="fine">${SITES_HOW}</p><div class="rows">${siteRows("checkbox")}</div>${siteAdd()}` : ""}
       <div class="stick">${btn("Continue", "apps-done", "big")}${btn("Skip", "apps-skip", "ghost")}</div>`;
   }
   // Week → tap a night (C5): set or change its sleep. An edited night wins over a tracker's and is marked "edited".
@@ -1797,6 +1883,7 @@
   }
   function go(v, keepScroll) {
     const changed = view !== v; view = v;
+    if (v === "week" && changed && MAC) Mac.post("apps-week"); // the Mac's own per-app minutes, for the card below
     if (v === "live" || v === "break") { if (!tickT) tickT = setInterval(tick, 1000); } else if (!S || S.phase === "checkin") { clearInterval(tickT); tickT = null; }
     draw();
     if (changed || v === "live") screen(v + (v === "live" && S && S.cue && S.cue.shownAt && !S.cue.done && cardOpen ? "_suggest" : ""));
@@ -1865,12 +1952,15 @@
     if (k === "privacy") return openSettings();
     if (k === "settings-back") { const to = settingsFrom && settingsFrom !== "settings" && VIEWS[settingsFrom] ? settingsFrom : S ? home() : "today"; settingsFrom = null; return go(to); }
     if (k === "pref") { setPref(v, !prefs()[v]); toast(prefs()[v] ? "On." : "Off."); return draw(); }
-    if (k === "app-pick") { if (apps) { const a = apps.find((x) => x.id === v); if (a) a.picked = !a.picked; } Mac.post("apps-pick", { id: v }); store.set("ht2-apps-n", (apps || []).filter((x) => x.picked).length); return draw(); }
+    if (k === "app-pick") { if (apps) { const a = apps.find((x) => x.id === v); if (a) a.picked = !a.picked; } Mac.post("apps-pick", { id: v }); store.set("ht2-apps-n", pickedN()); return draw(); }
     if (k === "app-add") return Mac.post("apps-add");
+    if (k === "site-pick") { if (sites) { const a = sites.find((x) => x.id === v); if (a) a.picked = !a.picked; } Mac.post("sites-pick", { id: v }); store.set("ht2-apps-n", pickedN()); return draw(); }
+    if (k === "site-add") { const el = document.getElementById("v-site"), t = el ? el.value.trim() : ""; if (!t) { siteErr = "Type a website first, like youtube.com."; return draw(); } Mac.post("sites-add", { site: t.slice(0, 100) }); if (el) el.value = ""; return; }
+    if (k === "sites-allow") return Mac.post("sites-allow");
     if (k === "mac-update-check") { if (UPD.state === "checking" || UPD.state === "installing" || UPD.state === "restarting") return; UPD.state = "checking"; draw(); Mac.post("update-check");
       clearTimeout(UPD.timer); UPD.timer = setTimeout(() => { if (UPD.state === "checking") { UPD.state = "old"; if (view === "settings") draw(); } }, 15000); return; }
     if (k === "mac-update-install") { if (S && S.phase === "live") return toast("Finish your session first, then update."); UPD.state = "installing"; draw(); Mac.post("update-install"); return; }
-    if (k === "apps-done" || k === "apps-skip") { store.set("ht2-apps-asked", true); sev("apps_step", k === "apps-done" ? "done" : "skip", { picked: (apps || []).filter((x) => x.picked).length }); return startFlow(); }
+    if (k === "apps-done" || k === "apps-skip") { store.set("ht2-apps-asked", true); sev("apps_step", k === "apps-done" ? "done" : "skip", { picked: (apps || []).filter((x) => x.picked).length, sites: (sites || []).filter((x) => x.picked).length }); return startFlow(); }
     if (k === "sprior-inc" || k === "sprior-dec") { setPrior(priorToday() + (k === "sprior-inc" ? 15 : -15)); if (S && S.bf && isTimed()) { S.bf.inp = bfInputs(S.bf.rating); replan(); save(); } return draw(); }
     if (k === "set-timer") { store.set("ht2-last", { ...store.get("ht2-last", {}), timer: v }); return draw(); }
     if (k === "night-edit") { const n = nights().find((x) => x.date === v); editNight = { key: v, min: n ? Math.round(n.sleepMin) : lastTyped() }; return openSheet("night"); }
@@ -1950,6 +2040,7 @@
     if (k === "begin") { b.disabled = true; b.textContent = "Starting…"; return begin(); }
     if (k === "hist-hide" || k === "hist-week") { store.set("ht2-hist-seen", true); return k === "hist-week" ? go("week") : draw(); }
     if (k === "timer" && draft) { draft.timer = v; return draw(); }
+    if (k === "reclass") return reclass(v); // the summary, after the session ended (S is gone by then)
     if (!S && !["done", "done-week", "sus", "sus-back", "sus-start", "del-yes", "del-cancel"].includes(k)) return;
     // session
     if (k === "card-open") { cardOpen = true; return go("live"); }
@@ -2047,6 +2138,7 @@
       if (v.length >= 16) { await new Promise((res) => setTimeout(res, 1500)); await call().catch(() => {}); }
       clearInterval(tickT); tickT = null; S = null;
       if (window.HalftimeNight) await HalftimeNight.forget().catch(() => {});
+      if (MAC) Mac.post("apps-forget"); // the Mac app's own copy: picked apps and websites, and two weeks of minutes in each
       try { Object.keys(localStorage).filter((k) => k.startsWith("ht") && k !== "ht-optout").forEach((k) => localStorage.removeItem(k)); sessionStorage.clear(); } catch {}
       dead = true; const tb = document.getElementById("tabs"); if (tb) tb.hidden = true;
       root.innerHTML = `<h1 class="title">Deleted.</h1><p class="lead">Everything saved for ${here} is gone from the server, and Halftime on ${here} is cleared. Sharing is off.</p><div class="col"><a class="btn big" href="/v2">Start over</a></div>`;

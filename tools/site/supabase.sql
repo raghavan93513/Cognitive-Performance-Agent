@@ -561,7 +561,7 @@ begin
   if u is null then return jsonb_build_object('error', 'auth'); end if;
   with ev as (
     select * from halftime.events where received_at >= since and (tests or not test)
-      and event in ('study_start', 'study_suggest', 'study_response', 'study_break', 'study_end', 'study_checkin', 'study_sus', 'consent_study', 'push_status', 'data_deleted')),
+      and event in ('study_start', 'study_suggest', 'study_response', 'study_break', 'study_end', 'study_reclass', 'study_checkin', 'study_sus', 'consent_study', 'push_status', 'data_deleted')),
   s as (
     select extra->>'study' sid, visitor, (array_agg(name order by received_at desc) filter (where name is not null))[1] nm,
       max(extra->>'arm') arm, bool_or(extra->>'qa' = 'true') qa,
@@ -572,8 +572,13 @@ begin
       max(extra->>'sleep_src') filter (where event = 'study_start') sleep_src,
       max(extra->>'push') filter (where event = 'study_start') push,
       bool_or(event = 'study_end') ended,
-      max(halftime._num(extra->'minutes')) filter (where event = 'study_end') minutes,
+      -- "that was for studying" (2026-12-06): minutes moved back from distraction to study after the session ended
+      max(halftime._num(extra->'minutes')) filter (where event = 'study_end') + coalesce(sum(halftime._num(extra->'min')) filter (where event = 'study_reclass'), 0) minutes,
+      coalesce(sum(halftime._num(extra->'min')) filter (where event = 'study_reclass'), 0) reclass_min,
       max(halftime._num(extra->'break_min')) filter (where event = 'study_end') break_min,
+      -- Mac, only with distraction apps or sites picked (ADR-005); null = not measured (greatest() would turn null into 0)
+      case when max(halftime._num(extra->'distract_min')) filter (where event = 'study_end') is not null then
+        greatest(0, max(halftime._num(extra->'distract_min')) filter (where event = 'study_end') - coalesce(sum(halftime._num(extra->'min')) filter (where event = 'study_reclass'), 0)) end distract_min,
       count(*) filter (where event = 'study_suggest') suggested,
       count(*) filter (where event = 'study_suggest' and extra->>'via' = 'push') via_push,
       count(*) filter (where event = 'study_response' and value = 'take') taken,
@@ -599,14 +604,18 @@ begin
       'timing_n', count(timing), 'timing_avg', round(avg(timing)::numeric, 2), 'timing_soon', count(*) filter (where timing <= -0.2),
       'timing_spot', count(*) filter (where timing > -0.2 and timing < 0.2), 'timing_late', count(*) filter (where timing >= 0.2),
       'wrong_no', count(*) filter (where wrong = 'no'), 'wrong_timing', count(*) filter (where wrong = 'timing'), 'wrong_reason', count(*) filter (where wrong = 'reason'), 'wrong_none', count(*) filter (where wrong = 'none'),
-      'score_n', count(score), 'score_avg', round(avg(score)::numeric, 1), 'score_sd', round(stddev_samp(score)::numeric, 1)) a
+      'score_n', count(score), 'score_avg', round(avg(score)::numeric, 1), 'score_sd', round(stddev_samp(score)::numeric, 1),
+      -- 2026-12-06: distraction minutes by arm (sessions that measured them: the Mac app, with something picked)
+      'distract_n', count(distract_min), 'distract_any', count(*) filter (where distract_min > 0), 'distract_avg', round(avg(distract_min)::numeric, 1),
+      'distract_share', round(avg(distract_min / nullif(minutes + distract_min, 0))::numeric, 3),
+      'reclass_n', count(*) filter (where reclass_min > 0), 'reclass_min', sum(reclass_min)) a
     from ok group by arm)
   select jsonb_build_object(
     'arms', coalesce((select jsonb_agg(a order by arm) from arms), '[]'),
     'people', (select count(distinct visitor) from ok),
     'both_arms', (select count(*) from (select visitor from ok group by visitor having count(distinct arm) = 2) t),
     'sessions', coalesce((select jsonb_agg(x order by x->>'started' desc) from (select jsonb_build_object('study', sid, 'visitor', visitor, 'name', coalesce(nm, left(visitor, 6)), 'arm', arm, 'qa', coalesce(qa, false),
-        'n', n, 'started', started, 'planned', planned, 'minutes', minutes, 'break_min', break_min, 'ended', ended, 'sleep_h', sleep_h, 'sleep_src', sleep_src, 'push', push,
+        'n', n, 'started', started, 'planned', planned, 'minutes', minutes, 'break_min', break_min, 'distract_min', distract_min, 'ended', ended, 'sleep_h', sleep_h, 'sleep_src', sleep_src, 'push', push,
         'suggested', suggested, 'via_push', via_push, 'taken', taken, 'kept', kept, 'snoozed', snoozed, 'checked', checked, 'finished', finished, 'place', place, 'timing', timing, 'wrong', wrong, 'task', task_id, 'score', score) x
       from ok order by started desc limit 300) t), '[]'),
     'sus', coalesce((select jsonb_agg(jsonb_build_object('visitor', visitor, 'name', coalesce(name, left(visitor, 6)), 'at', received_at, 'score', halftime._num(to_jsonb(value)), 'answers', extra->'answers', 'sessions', extra->'sessions') order by received_at desc)
