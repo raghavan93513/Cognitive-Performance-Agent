@@ -306,10 +306,15 @@
   const sessMin = (at = Date.now()) => ((at - S.startAt) * SPEED) / MIN;
   const realAt = (min) => S.startAt + (min * MIN) / SPEED;
   const breakMs = (at = Date.now()) => (S.breaks || []).reduce((a, b) => a + (Math.min(b.endAt || at, at) - b.startAt), 0);
-  // minutes with a distraction app in front (C7, Mac app): not study, and not a break either. Never which app.
+  // minutes with a distraction app in front (C7, Mac app): not study, and not a break either. The Mac app says which
+  // app by the name the person picked (Raghavan, 2026-12-06); the name stays on this Mac and is never sent.
   const distractMs = (at = Date.now()) => (S.distract || []).reduce((a, d) => a + Math.max(0, Math.min(d.endAt || at, at) - d.startAt), 0);
   const distractMin = (at = Date.now()) => (S ? (distractMs(at) * SPEED) / MIN : 0);
   const offMs = (at = Date.now()) => breakMs(at) + distractMs(at);
+  // minutes in each distraction app, most first: "Discord 8 min, Spotify 3 min" (an older Mac app sends no name)
+  const distractApps = (s, at = Date.now()) => { const m = new Map(); for (const d of (s && s.distract) || []) { const k = d.app || "Other"; m.set(k, (m.get(k) || 0) + Math.max(0, Math.min(d.endAt || at, at) - d.startAt)); }
+    return [...m].map(([app, ms]) => [app, Math.round((ms * ((s && s.speed) || SPEED)) / MIN)]).filter(([, n]) => n > 0).sort((a, z) => z[1] - a[1]); };
+  const appsText = (s, at) => { const l = distractApps(s, at); return l.length && !(l.length === 1 && l[0][0] === "Other") ? l.slice(0, 3).map(([a, n]) => `${esc(a)} ${n} min`).join(", ") + (l.length > 3 ? `, ${l.length - 3} more` : "") : ""; };
   const studyMin = (at = Date.now()) => Math.max(0, ((at - S.startAt - offMs(at)) * SPEED) / MIN);
   const awayMin = (at = Date.now()) => { if (!S) return 0; let ms = (S.away || []).reduce((a, w) => a + w.ms, 0); if (S.hidAt) ms += Math.max(0, at - S.hidAt); return (ms * SPEED) / MIN; };
 
@@ -737,8 +742,8 @@
         case "settings": openSettings(); return true;
         case "update": UPD.state = String((a && a.state) || ""); UPD.latest = String((a && a.latest) || ""); UPD.note = String((a && a.note) || ""); clearTimeout(UPD.timer); if (view === "settings") draw(); return true;
         case "reads": openSettings("privacy"); return true;
-        // distraction apps (C7): a picked app came to the front, or left it. Never which app.
-        case "distractStart": if (!S || S.phase !== "live" || S.brk || awayOpen()) return false; if (!(S.distract || []).some((d) => !d.endAt)) { (S.distract = S.distract || []).push({ startAt: Math.min(Date.now(), +(a && a.from) || Date.now()), endAt: null }); save(); draw(); } return true;
+        // distraction apps (C7): a picked app came to the front (with the name the person picked), or left it
+        case "distractStart": if (!S || S.phase !== "live" || S.brk || awayOpen()) return false; if (!(S.distract || []).some((d) => !d.endAt)) { (S.distract = S.distract || []).push({ startAt: Math.min(Date.now(), +(a && a.from) || Date.now()), endAt: null, ...(a && typeof a.app === "string" && a.app ? { app: a.app.slice(0, 60) } : {}) }); save(); draw(); } return true;
         case "distractEnd": { const d = S && (S.distract || []).find((x) => !x.endAt); if (!d) return false; d.endAt = Math.max(d.startAt, Math.min(Date.now(), +(a && a.to) || Date.now())); if (S.bf) replan(); save(); draw(); return true; }
         case "apps": apps = Array.isArray(a && a.apps) ? a.apps.slice(0, 60).map((x) => ({ id: String(x.id || ""), name: String(x.name || ""), picked: !!x.picked, todayMin: Math.round(+x.todayMin || 0) })) : []; store.set("ht2-apps-n", apps.filter((x) => x.picked).length); if (view === "apps" || view === "settings") draw(); return true;
         default: return false;
@@ -1156,7 +1161,7 @@
     const now = Date.now(), endAt = realAt(Math.max(S.endMin, sessMin(now) + 1)), span = endAt - S.startAt, pct = (t) => clampN(((t - S.startAt) / span) * 100, 0, 100);
     const slots = [];
     (S.breaks || []).forEach((b) => slots.push(`<span class="fill${isBreak(b) ? "" : " paused"}" style="left:${pct(b.startAt)}%;width:${Math.max(1.2, pct(b.endAt || now) - pct(b.startAt))}%"></span>`));
-    (S.distract || []).forEach((d) => slots.push(`<span class="dis" style="left:${pct(d.startAt)}%;width:${Math.max(1.2, pct(d.endAt || now) - pct(d.startAt))}%"></span>`));
+    (S.distract || []).forEach((d) => slots.push(`<span class="dis"${d.app ? ` title="${esc(d.app)}"` : ""} style="left:${pct(d.startAt)}%;width:${Math.max(1.2, pct(d.endAt || now) - pct(d.startAt))}%"></span>`));
     if (S.arm === "pomodoro") for (let c = 0; c * PC() + PW() < S.endMin; c++) slots.push(`<span class="slot" style="left:${pct(realAt(c * PC() + PW()))}%;width:${Math.max(1.5, pct(realAt(c * PC() + PC())) - pct(realAt(c * PC() + PW())))}%"></span>`);
     if (S.arm === "halftime" && S.cue && S.cue.shownAt && !S.cue.done && S.cue.kind !== "keep") slots.push(`<span class="slot" style="left:${pct(now)}%;width:${Math.max(2, pct(now + (S.cue.breakMin * MIN) / SPEED) - pct(now))}%"></span>`);
     const over = sessMin(now) > S.endMin;
@@ -1232,7 +1237,7 @@
     const ev = (k, v, m) => `<div class="ev"><span class="k">${k}</span><span class="v">${v}</span><span class="m">${m}</span></div>`;
     const dm = Math.round(distractMin());
     rows.push(ev("1 · Active study minutes since your last break", `${Math.round(t)} min`,
-      `${MAC ? "this Mac · pauses under 5 min still count" : `${here}'s timer`}${dm ? ` · ${dm} min in your distraction apps left out` : ""}${S.bfWound ? ` · wound back by your ${S.bfWound}-min break` : ""} · ${Math.round(t)} ÷ ${Math.round(p.k)} = D* ${D.value.toFixed(3)} × 0.60 = ${D.adds.toFixed(3)}`));
+      `${MAC ? "this Mac · pauses under 5 min still count" : `${here}'s timer`}${dm ? ` · ${dm} min in your distraction apps left out${appsText(S) ? ` (${appsText(S)})` : ""}` : ""}${S.bfWound ? ` · wound back by your ${S.bfWound}-min break` : ""} · ${Math.round(t)} ÷ ${Math.round(p.k)} = D* ${D.value.toFixed(3)} × 0.60 = ${D.adds.toFixed(3)}`));
     const sleepBaseNote = sl.cappedAtFloor ? " (7 h healthy floor)" : sl.ownUsual ? "" : " (7 h until 5 more nights are logged)";
     const sleepSource = sl.from === "last" ? "from last night" : sl.from === "prior" ? `carried from prior ${sl.nights} nights` : `accumulated over ${sl.nights} nights`;
     const sleepWhy = i.S == null ? (S.bf.skip ? "left out" : "no nights logged")
@@ -1388,7 +1393,7 @@
       ${tile("Focus stretch", `${Math.round(real)}<small> min</small>`, `since ${S.bfFrom ? "your last break" : "you started"} · longest ${Math.round(longest)} min`)}
       ${tile("Of your plan", `${pct}<small>%</small>`, `${Math.round(sm)} of ${S.planned} min${S.extended ? ` (+${S.extended} added)` : ""}`)}
       ${(() => { const t = Math.round(todayActiveMin(now)); return tile("Studied today", t >= 60 ? `${Math.floor(t / 60)}<small>h</small> ${t % 60}<small>m</small>` : `${t}<small> min</small>`, priorToday() ? `with ${hm(priorToday())} outside Halftime` : "all sessions today"); })()}
-      ${tile("Breaks", `${(S.breaks || []).filter((b) => b.endAt && isBreak(b)).length}`, `${Math.round(breakMin)} min resting${distractOn() ? ` · ${Math.round(dm)} min in distraction apps` : ""}`)}
+      ${tile("Breaks", `${(S.breaks || []).filter((b) => b.endAt && isBreak(b)).length}`, `${Math.round(breakMin)} min resting${distractOn() ? ` · ${Math.round(dm)} min in distraction apps${appsText(S, now) ? ` (${appsText(S, now)})` : ""}` : ""}`)}
     </div></section>`;
   }
   function feedbackHtml() {
@@ -1521,7 +1526,7 @@
     const dayLine = tp ? `<p class="fine">Today counts toward how your sleep affects your studying: after a ${tp.short ? "shorter" : "usual"} night (${sleepShort(tp.sleepMin)}), you've studied ${tt.kept} of ${tt.planned} planned min today. <button type="button" class="link sm" data-s="done-week">See your days ›</button></p>` : "";
     return `<p class="kick">Session ${s.n} saved</p><h1 class="title">${s.minutes} of ${s.planned} min studied${s.awayN ? ` · out of view ${s.awayN === 1 ? "once" : s.awayN + " times"}` : ""}</h1>
       <div class="keptbar" role="img" aria-label="${pct}% of your planned time kept"><i style="width:${pct}%"></i></div>
-      <p class="lead">${s.minutes > s.planned ? `You went ${dur(s.minutes - s.planned)} past your plan. ` : ""}${plural(s.breaks.filter(isBreak).length, "break")}${s.breaks.some((b) => !isBreak(b)) ? ` (and ${plural(s.breaks.filter((b) => !isBreak(b)).length, "pause")})` : ""}${s.distractMin ? `, ${dur(s.distractMin)} in your distraction apps (not counted as study)` : ""}${s.awayN ? `, and ${dur(s.awayMin)} out of view (another app, or the screen locked)` : ""}. This session used ${s.arm === "pomodoro" ? `the <b>fixed ${s.pomo ? `${s.pomo.work}/${s.pomo.brk}` : "25/5"} timer</b>` : "<b>Halftime's timing</b>"}.${joined() ? "" : " Nothing was sent: you're not sharing data."}</p>${lapLine(s) ? `<p class="fine">${esc(lapLine(s))}</p>` : ""}
+      <p class="lead">${s.minutes > s.planned ? `You went ${dur(s.minutes - s.planned)} past your plan. ` : ""}${plural(s.breaks.filter(isBreak).length, "break")}${s.breaks.some((b) => !isBreak(b)) ? ` (and ${plural(s.breaks.filter((b) => !isBreak(b)).length, "pause")})` : ""}${s.distractMin ? `, ${dur(s.distractMin)} in your distraction apps${appsText(s, s.endAt) ? ` (${appsText(s, s.endAt)})` : ""}, not counted as study` : ""}${s.awayN ? `, and ${dur(s.awayMin)} out of view (another app, or the screen locked)` : ""}. This session used ${s.arm === "pomodoro" ? `the <b>fixed ${s.pomo ? `${s.pomo.work}/${s.pomo.brk}` : "25/5"} timer</b>` : "<b>Halftime's timing</b>"}.${joined() ? "" : " Nothing was sent: you're not sharing data."}</p>${lapLine(s) ? `<p class="fine">${esc(lapLine(s))}</p>` : ""}
       ${dayLine}
       ${insightHtml()}
       <div class="col">${btn("Done", "done", "big")}</div>`;
