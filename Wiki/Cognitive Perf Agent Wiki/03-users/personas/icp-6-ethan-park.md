@@ -9,7 +9,7 @@ lifecycle: draft
 lifecycle_changed: 2026-11-14
 tier: supporting
 created: 2026-11-14T21:30:00Z
-updated: 2026-12-07T01:30:00Z
+updated: 2026-12-07T05:30:00Z
 ---
 
 # ICP_6 — Ethan Park (he/him)
@@ -30,6 +30,7 @@ updated: 2026-12-07T01:30:00Z
 | 2026-11-15 | [[25-journal/2026-11-15-icp-three-problems]] Three-problem reframe: free wearable view + device-use tracking + sleep-to-device link (concept, no screens) | MEH | 6 · 5 · n/a · 4 · 5 · n/a · 3 | 5 (+1) | 0.25 · 0.15 · 0.45 | Put morning training into the sleep→focus link, with n shown |
 | 2026-12-07 | Mac app, 4 simulated days as a new user (sign-up → 50/10 + distractions → deadline night → delete); repo 7aee38b, test copy | MEH | Clarity 6 · Trust 4 · Timing 5 · Useful 4 · Control 7 · Feel 6 · Come back 3 | 5 (0) | week 0.25 · recommend 0.10 · consent 0.70 | one "usual sleep" number everywhere + calendar-aware stop |
 | 2026-12-07 | Mac app re-test, same 4 simulated days on repo 2a3685b (all three fix batches), test copy | MEH | Clarity 7 · Trust 6 · Timing 6 · Useful 5 · Control 8 · Feel 7 · Come back 4 | 6 (+1) | week 0.40 · recommend 0.20 · consent 0.75 | calendar + morning workout in the stop-for-tonight call |
+| 2026-12-07 | Mac re-test 2 on repo c8bbebc: sign-up and first run, every reachable button, the same 4 simulated days, test copy | MEH | Clarity 7 · Trust 6 · Timing 6 · Useful 6 · Control 7 · Feel 7 · Come back 4 | 6 (0) | week 0.40 · recommend 0.20 · consent 0.75 | 50/10 gives the full 10 min from the tap and restarts after any break; then the calendar stop |
 
 ## Open asks
 1. A stop-for-tonight call from tomorrow's first calendar event ("Practice at 6:00. Stop by 10:45 for 7 h").
@@ -64,6 +65,12 @@ Marked at the Mac re-test (2026-12-07, simulated, repo 2a3685b; report: Claude a
 - 🆕 new: the guide promises a "did you finish" check-in question the app never asks (from the W1 rewrite); carry-over says "you marked not finished" when he never could; setup's outside-Halftime stepper still 15 min; two plan totals on one Done screen; "1 times"; after Disconnect Today still offers a break estimate
 
 Fixes after the re-test (2026-12-07, Heramb, in code; not re-tested): all seven new findings (N1–N7), and the partly-fixed L1, L10, L12, L13, U2. Still open for the team: L6/L7, D7, calendar stop, P5 data, signed download.
+
+Marked at Mac re-test 2 (2026-12-07, simulated, repo c8bbebc; report: Claude artifact "Ethan's Halftime days, re-test 2"). Of 20 fixes since re-test 1: 17 ✅ · 3 ◐ (N6, L1, U2). Of 9 older: 4 ◐ · 5 ⬜ · 0 worse.
+
+- ◐ partly: N6 the planned-end card's third reason doesn't match See why's row 3; L1 "usual" still three numbers (Today/Week 6 h 15, Done insight 6 h 17 / 6 h 23 from `L.usual().mid`); U2 the timeline legend still says "Distraction apps"; calendar stop; typed sleep offered without a tracker; focus stretch counts YouTube minutes in "longest"
+- ⬜ not fixed: L6/L7 50/10 on the wall clock (team call); D7 morning workout; L2 "try planning closer to the 19 minutes" after a call; P1b two descriptions of Delete my data
+- 🆕 new: N8 (major) a late tap on the 50/10 card clips the break to the clock's slot (90 s); N9 (major) no way to study with notifications off while Today says you can (Raghavan's rule, team call); N10 Back from Username, Share, Sleep tracker and Delete lands on Today; N11 Agree and join turns sharing on before a username exists, "left column" in a one-column window; N12 stale "check it off at the end" / "marked finished" copy; N13 the sample week in the Mac app has no exit and says the browser can't notify; N14 "3 days" vs "at least 2" for the comparison; N15 request form preselects "Neither yet", blank email says "doesn't look right"; N16 "Spot on" says breaks will change; N17 small targets (first-run link 16 px, 988/911, source links, length chips, slider); N18 a sweep of nits
 
 ## Related
 - [[03-users/personas/icp-personas|The ICP panel]] · `ICP testing/` (round reports)
