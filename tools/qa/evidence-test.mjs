@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Checks for the Evidence agent (site/assets/evidence.js): every finding traces back to a checked row and link on the
+// Checks for the evidence finder (site/assets/evidence.js): every finding traces back to a checked row and link on the
 // evidence page, and "your history" says only what the numbers say.   node tools/qa/evidence-test.mjs
 import { readFileSync } from "node:fs";
 import vm from "node:vm";

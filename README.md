@@ -1,6 +1,6 @@
 # Halftime (Cognitive Performance Agent)
 
-Halftime answers one question for students and athletes: **"Should I keep going, or take a break?"** It times your study on your Mac, reads last night's sleep from your WHOOP or Fitbit, and suggests a break with its reasons. A team of agents does the work: plain-code agents make every decision, and AI agents only explain and moderate, always checked by code. A BINF 4070 project, Columbia, fall 2026. A wellness tool, not medical advice.
+Halftime answers one question for students and athletes: **"Should I keep going, or take a break?"** It times your study on your Mac, reads last night's sleep from your WHOOP or Fitbit, and suggests a break with its reasons. Plain code makes every decision; three AI agents explain and moderate, and code checks what they produce. A BINF 4070 project, Columbia, fall 2026. A wellness tool, not medical advice.
 
 ## System design
 
@@ -19,15 +19,15 @@ flowchart TD
         CHROME["Halftime for Chrome<br/>optional, off by default"]
     end
 
-    subgraph DECIDE["3. Decision agents (plain code, on your Mac)"]
-        SIGNAL["Signal Agent<br/>break-v2.1 score"]
-        POLICY["Policy Agent<br/>when, how long, how often"]
-        EVIDENCE["Evidence Agent<br/>research + your history"]
+    subgraph DECIDE["3. Decision engine (plain code, on your Mac)"]
+        SIGNAL["Break score<br/>formula break-v2.1"]
+        POLICY["Break rules<br/>when, how long, how often"]
+        EVIDENCE["Evidence finder<br/>research + your history"]
     end
 
-    subgraph AI["4. AI agents (checked by code)"]
+    subgraph AI["4. AI agents, and the code that checks them"]
         INSIGHT["Insight Agent<br/>session summary, opt-in"]
-        VALID["Validation Agent<br/>checks every number and word"]
+        VALID["Answer checker<br/>plain code: every number and word"]
         MOD["Moderation Agent<br/>checks each chat message"]
         REVIEW["Daily Review Agent<br/>reads the day's chat"]
     end
@@ -86,14 +86,14 @@ flowchart TD
 - **Halftime screens (`/v2`):** every screen, inside the Mac app: Today, the live session with a colour key and live stats, Week, Settings, Community, Board and Support.
 - **Halftime for Chrome:** splits browser time into social, video and chat for a team test. Off unless turned on.
 
-**3. Decision agents** (plain code in `site/assets/break.js`, `v2.js` and `evidence.js`; no AI decides anything)
-- **Signal Agent:** turns your inputs into one break score: 0.60 × study clock + 0.15 × sleep pressure + 0.10 × tiredness + 0.10 × studied today + 0.05 × HRV drop (formula `break-v2.1`, from the research in the wiki).
-- **Policy Agent:** turns the score into action. Suggest a break when the score reaches your threshold, never before 15 minutes, ask again once, "Busy" asks in 10 minutes, Stop for tonight late at night, length 10, 15 or 20 minutes, and time away rests less than a real break.
-- **Evidence Agent:** adds "Why it helps" to the card: one research finding for the card's main reason, linked to the study and taken from a checked list (it can't invent a source), plus your own history ("2 of 3 times after a suggested break, your focus was better"). "See why" lists every input and what it adds.
+**3. Decision engine** (plain code in `site/assets/break.js`, `v2.js` and `evidence.js`; no AI decides anything)
+- **Break score:** turns your inputs into one break score: 0.60 × study clock + 0.15 × sleep pressure + 0.10 × tiredness + 0.10 × studied today + 0.05 × HRV drop (formula `break-v2.1`, from the research in the wiki).
+- **Break rules:** turn the score into action. Suggest a break when the score reaches your threshold, never before 15 minutes, ask again once, "Busy" asks in 10 minutes, Stop for tonight late at night, length 10, 15 or 20 minutes, and time away rests less than a real break.
+- **Evidence finder:** adds "Why it helps" to the card: one research finding for the card's main reason, linked to the study and taken from a checked list (it can't invent a source), plus your own history ("2 of 3 times after a suggested break, your focus was better"). "See why" lists every input and what it adds.
 
-**4. AI agents** (OpenAI; code checks everything before anyone sees it)
+**4. AI agents** (OpenAI; plain code checks their output before anyone sees it)
 - **Insight Agent:** opt-in. Gets a session's numbers only (never your name, email or notes) and writes "what went well / what to try".
-- **Validation Agent:** rejects the Insight Agent's text if any number isn't from the session, if it uses medical words, or if it mentions anything not sent. A code-built summary shows instead.
+- **Answer checker** (plain code, not an agent): rejects the Insight Agent's text if any number isn't from the session, if it uses medical words, or if it mentions anything not sent. A code-built summary shows instead.
 - **Moderation Agent:** checks every community message and username before it appears. Self-harm wording isn't posted; you're shown support instead.
 - **Daily Review Agent:** once a day, reads the last 24 hours of chat as a conversation. It hides targeting and spam (never deletes) and reports to the team in `/admin`.
 

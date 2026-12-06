@@ -1,4 +1,4 @@
-/* Halftime: the Evidence agent (2026-12-05, Raghavan: "build it"). Plain code, no AI.
+/* Halftime: the evidence finder (2026-12-05, Raghavan: "build it"). Plain code, no AI.
  * It finds the facts behind a break suggestion and attaches them, with sources. It never decides anything: the break
  * score (break.js) and the policy rules (v2.js) decide; this only explains.
  *   1. Research: one approved finding for the card's main reason, from a fixed list. Every line is in our own words and

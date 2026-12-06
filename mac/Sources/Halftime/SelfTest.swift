@@ -402,7 +402,7 @@ final class SelfTest {
             _ = await tap("why")
             check("See why opens the five rows, the research and how it was picked", await waitFor("document.querySelectorAll('.evs .ev').length === 7 && /Research behind it/.test(document.querySelector('.evs').textContent)", 2))
             check("See why: sleep pressure has its own row (v2)", await waitFor("/2 · Sleep pressure/.test(document.querySelector('.evs').textContent) && /Formula break-v2/.test(document.querySelector('.evs').textContent)", 1))
-            check("the card shows research behind it, with a source (Evidence agent)", await waitFor("!!document.querySelector(\".scard .evd a[href^='https://doi.org/']\")", 2))
+            check("the card shows research behind it, with a source (evidence finder)", await waitFor("!!document.querySelector(\".scard .evd a[href^='https://doi.org/']\")", 2))
             if lateNight { check("late at night the card offers Stop for tonight first", await waitFor("!!document.querySelector(\"[data-s='stop-tonight']\")", 2)) } else {
             check("the card suggests a break length you can change", await waitFor("document.querySelectorAll('[data-s=\"len-pick\"]').length === 4 && !!document.querySelector('[data-s=\"len-pick\"][aria-pressed=\"true\"]')", 2))
             }

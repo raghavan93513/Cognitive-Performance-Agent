@@ -1275,7 +1275,7 @@
     rows.push(`<div class="ev"><span class="k">How the moment was picked</span><span class="v">rule ${RULE.version}</span><span class="m">${steps}. The same rule for everyone, in plain code.</span></div>`);
     return `<div class="evs">${rows.join("")}</div>`;
   }
-  // the Evidence agent's part of the card: one approved research finding for the main reason, with its source, and
+  // the evidence finder's part of the card: one approved research finding for the main reason, with its source, and
   // what happened after your own past breaks (evidence.js; plain code, it can't invent a study)
   function evidenceHtml(reason) {
     const E = window.HalftimeEvidence; if (!E) return "";
@@ -1301,7 +1301,7 @@
       <p class="why">This session uses a <b>fixed timer</b>${S.timer && S.timer !== "pick" && S.timer !== "qa" ? " you picked" : ""}, not Halftime's own timing: a break every ${PW()} minutes, whatever your night was.</p>
       <div class="acts"><button type="button" class="a yes" data-s="take">Start break</button><button type="button" class="a no" data-s="keep">Skip it</button></div>
       <div class="links"><button type="button" data-s="wrong-open">Looks wrong</button>${talk}</div>`;
-    let evReason = "time"; // the card's main reason, for the Evidence agent (evidence.js)
+    let evReason = "time"; // the card's main reason, for the evidence finder (evidence.js)
     if (c.kind === "consider") {
       const i = S.bf.inp, sinceC = dur(c.since != null ? c.since : sinceBreakMin()), bits = [];
       if (isTimed()) { // break-v1/v2: X active min, then only the parts that apply (numbers match the See why rows)

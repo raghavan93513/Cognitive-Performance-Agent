@@ -583,6 +583,8 @@ begin
       count(*) filter (where event = 'study_break' and value = 'manual') manual_breaks,
       bool_or(event = 'study_checkin') checked,
       max(extra->>'finished') filter (where event = 'study_checkin') finished,
+      max(extra->>'place') filter (where event = 'study_checkin') place, -- 2026-12-06: "better place to study?" yes / no / unsure
+      max(halftime._num(extra->'timing')) filter (where event = 'study_checkin') timing, -- break timing: −1 too soon … 0 spot on … +1 too late
       max(extra->>'wrong') filter (where event = 'study_checkin') wrong,
       max(extra->'task'->>'id') filter (where event = 'study_checkin') task_id,
       max(halftime._num(extra->'task'->'score')) filter (where event = 'study_checkin') score
@@ -593,6 +595,9 @@ begin
       'avg_min', round(avg(minutes)::numeric, 1), 'median_min', round((percentile_cont(0.5) within group (order by minutes))::numeric, 1), 'avg_planned', round(avg(planned)::numeric, 1),
       'suggested', sum(suggested), 'via_push', sum(via_push), 'taken', sum(taken), 'kept', sum(kept), 'snoozed', sum(snoozed), 'wrong_taps', sum(wrong_taps), 'manual_breaks', sum(manual_breaks),
       'fin_yes', count(*) filter (where finished = 'yes'), 'fin_mostly', count(*) filter (where finished = 'mostly'), 'fin_no', count(*) filter (where finished = 'no'),
+      'place_yes', count(*) filter (where place = 'yes'), 'place_no', count(*) filter (where place = 'no'), 'place_unsure', count(*) filter (where place = 'unsure'),
+      'timing_n', count(timing), 'timing_avg', round(avg(timing)::numeric, 2), 'timing_soon', count(*) filter (where timing <= -0.2),
+      'timing_spot', count(*) filter (where timing > -0.2 and timing < 0.2), 'timing_late', count(*) filter (where timing >= 0.2),
       'wrong_no', count(*) filter (where wrong = 'no'), 'wrong_timing', count(*) filter (where wrong = 'timing'), 'wrong_reason', count(*) filter (where wrong = 'reason'), 'wrong_none', count(*) filter (where wrong = 'none'),
       'score_n', count(score), 'score_avg', round(avg(score)::numeric, 1), 'score_sd', round(stddev_samp(score)::numeric, 1)) a
     from ok group by arm)
@@ -602,7 +607,7 @@ begin
     'both_arms', (select count(*) from (select visitor from ok group by visitor having count(distinct arm) = 2) t),
     'sessions', coalesce((select jsonb_agg(x order by x->>'started' desc) from (select jsonb_build_object('study', sid, 'visitor', visitor, 'name', coalesce(nm, left(visitor, 6)), 'arm', arm, 'qa', coalesce(qa, false),
         'n', n, 'started', started, 'planned', planned, 'minutes', minutes, 'break_min', break_min, 'ended', ended, 'sleep_h', sleep_h, 'sleep_src', sleep_src, 'push', push,
-        'suggested', suggested, 'via_push', via_push, 'taken', taken, 'kept', kept, 'snoozed', snoozed, 'checked', checked, 'finished', finished, 'wrong', wrong, 'task', task_id, 'score', score) x
+        'suggested', suggested, 'via_push', via_push, 'taken', taken, 'kept', kept, 'snoozed', snoozed, 'checked', checked, 'finished', finished, 'place', place, 'timing', timing, 'wrong', wrong, 'task', task_id, 'score', score) x
       from ok order by started desc limit 300) t), '[]'),
     'sus', coalesce((select jsonb_agg(jsonb_build_object('visitor', visitor, 'name', coalesce(name, left(visitor, 6)), 'at', received_at, 'score', halftime._num(to_jsonb(value)), 'answers', extra->'answers', 'sessions', extra->'sessions') order by received_at desc)
       from ev where event = 'study_sus' and (tests or extra->>'qa' is distinct from 'true')), '[]'),
