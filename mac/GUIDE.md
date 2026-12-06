@@ -82,7 +82,7 @@ To change any of this, open **Sources & privacy** (top right of the window). You
 | *"Can't reach Halftime"* | Check your internet. Halftime reopens by itself when you're back online. |
 | *"Couldn't download Halftime"* | Check your internet and paste the line again. |
 
-**Update:** the screens update by themselves. If the team asks you to update the app, paste the install line again.
+**Update:** the screens update by themselves. If the team asks you to update the app, open Settings → **Check for updates** and press Update. A copy installed before December 6 can't do that yet: paste the install line again once.
 
 **Remove:** quit Halftime (click the menu-bar icon → **Quit Halftime**), then drag Halftime from Applications to the Trash.
 

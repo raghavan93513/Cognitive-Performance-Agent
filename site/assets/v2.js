@@ -735,6 +735,7 @@
         case "why": if (!card()) return false; cardOpen = true; whyOpen = true; go("live"); return true;
         case "go": if (S && S.phase === "live") { go(home()); return true; } if (TABS.includes(a)) { if (tabView()) go(a); return true; } return false;
         case "settings": openSettings(); return true;
+        case "update": UPD.state = String((a && a.state) || ""); UPD.latest = String((a && a.latest) || ""); UPD.note = String((a && a.note) || ""); clearTimeout(UPD.timer); if (view === "settings") draw(); return true;
         case "reads": openSettings("privacy"); return true;
         // distraction apps (C7): a picked app came to the front, or left it. Never which app.
         case "distractStart": if (!S || S.phase !== "live" || S.brk || awayOpen()) return false; if (!(S.distract || []).some((d) => !d.endAt)) { (S.distract = S.distract || []).push({ startAt: Math.min(Date.now(), +(a && a.from) || Date.now()), endAt: null }); save(); draw(); } return true;
@@ -1557,6 +1558,18 @@
     const op = joined() ? "settings" : "unshare";
     fetch(`/api/me?op=${op}`, { method: "POST", credentials: "same-origin", headers: { "content-type": "application/json", "x-halftime": "1" }, body: JSON.stringify(joined() ? { settings, consent: consent() } : {}) }).catch(() => {});
   }
+  // Check for updates (Settings → Halftime for Mac): the app compares its build with /mac/version.json and can swap
+  // itself for the newer download (mac/Sources/Halftime/Updater.swift). An app built before this never answers.
+  const UPD = { state: "", latest: "", note: "", timer: 0 };
+  const macBuild = () => { try { return String((window.halftimeMac && window.halftimeMac.build) || ""); } catch { return ""; } };
+  function updateRow(row) {
+    const b = esc(macBuild()), l = esc(UPD.latest);
+    if (UPD.state === "available") return row("Update Halftime", `Build ${l} is ready. You have ${b}. Halftime closes and reopens by itself.`, "mac-update-install", "Update");
+    const sub = { checking: "Checking…", current: `You have the latest (build ${b}).`, restarting: "Installing… Halftime will reopen in a few seconds.",
+      installing: "Downloading the update…", error: esc(UPD.note || "That didn't work. Try again."),
+      old: "This copy of Halftime can't update itself. Install the latest once with the line from the team's download page; after that, this button does it." }[UPD.state] || `Version ${esc((window.halftimeMac && window.halftimeMac.version) || "1.0")} (build ${b})`;
+    return row("Check for updates", sub, "mac-update-check", UPD.state === "checking" || UPD.state === "installing" || UPD.state === "restarting" ? "…" : "");
+  }
   function openSettings(anchor) { if (sheet) closeSheet(); settingsFrom = view === "settings" ? settingsFrom : view; go("settings"); if (MAC) Mac.post("apps-list"); if (anchor) setTimeout(() => { const el = document.getElementById("set-" + anchor); if (el) el.scrollIntoView({ block: "start" }); }, 0); }
   // the two-column "where your data lives" summary (C1): the short form of the consent screen's lists
   const whereSummary = () => `<div class="where2 small"><div><p class="il">Sent to the Halftime team's server</p><ul class="clist">
@@ -1594,6 +1607,7 @@
       <div class="card flat"><p class="fl">Studied already today, before Halftime</p>
         <div class="stepper"><button type="button" data-repeat data-s="sprior-dec" aria-label="15 minutes less">−</button><p class="val" aria-live="polite">${priorToday() ? hm(priorToday()) : "None"}</p><button type="button" data-repeat data-s="sprior-inc" aria-label="15 minutes more">+</button></div>
         <p class="fl">Break timing for new sessions</p><div class="row wrap">${TIMERS.map(([v, l]) => chip(l, "set-timer", tm === v, v)).join("")}</div></div>
+      ${MAC ? `<p class="sh-l" id="set-mac">Halftime for Mac</p><div class="rows">${updateRow(row)}</div>` : ""}
       <p class="sh-l" id="set-help">Help</p>
       <div class="rows">${row("Report a problem", "Something broke, looked wrong or confused you", "report-open")}</div>
       <p class="fine">How long the team keeps data isn't set yet. It's used for the BINF 4070 course report. A wellness tool, not medical advice.</p>`;
@@ -1846,6 +1860,9 @@
     if (k === "pref") { setPref(v, !prefs()[v]); toast(prefs()[v] ? "On." : "Off."); return draw(); }
     if (k === "app-pick") { if (apps) { const a = apps.find((x) => x.id === v); if (a) a.picked = !a.picked; } Mac.post("apps-pick", { id: v }); store.set("ht2-apps-n", (apps || []).filter((x) => x.picked).length); return draw(); }
     if (k === "app-add") return Mac.post("apps-add");
+    if (k === "mac-update-check") { if (UPD.state === "checking" || UPD.state === "installing" || UPD.state === "restarting") return; UPD.state = "checking"; draw(); Mac.post("update-check");
+      clearTimeout(UPD.timer); UPD.timer = setTimeout(() => { if (UPD.state === "checking") { UPD.state = "old"; if (view === "settings") draw(); } }, 15000); return; }
+    if (k === "mac-update-install") { if (S && S.phase === "live") return toast("Finish your session first, then update."); UPD.state = "installing"; draw(); Mac.post("update-install"); return; }
     if (k === "apps-done" || k === "apps-skip") { store.set("ht2-apps-asked", true); sev("apps_step", k === "apps-done" ? "done" : "skip", { picked: (apps || []).filter((x) => x.picked).length }); return startFlow(); }
     if (k === "sprior-inc" || k === "sprior-dec") { setPrior(priorToday() + (k === "sprior-inc" ? 15 : -15)); if (S && S.bf && isTimed()) { S.bf.inp = bfInputs(S.bf.rating); replan(); save(); } return draw(); }
     if (k === "set-timer") { store.set("ht2-last", { ...store.get("ht2-last", {}), timer: v }); return draw(); }
