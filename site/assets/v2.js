@@ -1706,8 +1706,10 @@
     if (COMM.off) return head + offNote + rules;
     const b = COMM.board;
     if (!b) return head + `<p class="fine">Loading…</p>` + rules;
-    const you = b.you ? `<div class="tiles"><div class="tile"><span class="tl">Your rank</span><b>${b.you.rank}</b><span class="ts">of ${b.rows.length >= 50 ? "50+" : b.rows.length}</span></div><div class="tile"><span class="tl">This week</span><b>${b.you.week}</b><span class="ts">points</span></div><div class="tile"><span class="tl">Streak</span><b>${b.you.streak}<small> days</small></b><span class="ts">${b.you.streak >= 2 ? `×${Math.min(2, 1 + 0.1 * (b.you.streak - 1)).toFixed(1)} on today's points` : "study 25+ min to keep it"}</span></div><div class="tile"><span class="tl">All time</span><b>${b.you.total}</b><span class="ts">points</span></div></div>` : `<p class="lead">Finish a Halftime session to get on the board.</p>`;
-    const table = b.rows.length ? `<table class="lb"><thead><tr><th class="n">#</th><th>Username</th><th class="n">This week</th><th class="n">Streak</th><th class="n">All time</th></tr></thead><tbody>${b.rows.map((r) => `<tr class="${r.you ? "me" : ""}"><td class="n">${r.rank}</td><td>${esc(r.username)}</td><td class="n">${r.week}</td><td class="n">${r.streak}</td><td class="n">${r.total}</td></tr>`).join("")}</tbody></table>` : `<p class="fine">Nobody has points yet this week.</p>`;
+    const you = b.you ? `<div class="tiles"><div class="tile"><span class="tl">Your rank</span><b>${b.you.rank}</b><span class="ts">of ${b.rows.length >= 50 ? "50+" : b.rows.length}</span></div><div class="tile"><span class="tl">This week</span><b>${b.you.week}</b><span class="ts">points</span></div><div class="tile"><span class="tl">Streak</span><b>${b.you.streak}<small> ${b.you.streak === 1 ? "day" : "days"}</small></b><span class="ts">${b.you.streak >= 2 ? `×${Math.min(2, 1 + 0.1 * (b.you.streak - 1)).toFixed(1)} on today's points` : "study 25+ min to keep it"}</span></div><div class="tile"><span class="tl">All time</span><b>${b.you.total}</b><span class="ts">points</span></div></div>` : `<p class="lead">Finish a Halftime session to get on the board.</p>`;
+    // a ranked list, not a table: the table's "n" cells picked up the dark count-badge style and hid the numbers (2026-12-06)
+    const row = (r) => `<li class="${r.rank <= 3 ? "r" + r.rank : ""}${r.you ? " me" : ""}"><span class="rk" aria-label="Rank ${r.rank}">${r.rank}</span><span class="who"><b>${esc(r.username)}${r.you ? " (you)" : ""}</b><small>${r.streak >= 1 ? `<em>${r.streak}-day streak</em> · ` : ""}${r.total} all time</small></span><span class="pts">${r.week}<small>this week</small></span></li>`;
+    const table = b.rows.length ? `<ol class="lb" aria-label="This week's ranking">${b.rows.map(row).join("")}</ol>` : `<p class="fine">Nobody has points yet this week.</p>`;
     return `${head}${you}<section class="card">${table}</section>${rules}`;
   }
   // Human support (2026-12-05): Columbia's Counseling and Psychological Services. Number and hours checked on
@@ -2073,6 +2075,7 @@
     document.addEventListener("pointerdown", () => { fingerDown = true; setTimeout(up, 1500); }, true); // never stuck: a lost pointerup lets go after 1.5 s
     document.addEventListener("pointerup", up, true); document.addEventListener("pointercancel", up, true);
     root.addEventListener("input", onInput);
+    document.getElementById("sheet").addEventListener("input", onInput); // the sheets (Week → a night, last night's sleep) sit outside root
     document.getElementById("scrim").addEventListener("click", closeSheet);
     addEventListener("keydown", (e) => { if (e.target && /^(INPUT|TEXTAREA)$/.test(e.target.tagName) && e.key !== "Enter") typingUntil = Date.now() + 1200; if (e.key === "Escape" && sheet) closeSheet(); else if ((e.key === "Enter" || e.key === " ") && e.target && e.target.id === "v-clock") { e.preventDefault(); e.target.click(); } });
     S = DEMO ? null : store.get("ht2-session", null);
