@@ -785,12 +785,18 @@
       ["Finished what they planned (before Dec 6): yes / mostly / no", of3(H, ["fin_yes", "fin_mostly", "fin_no"]), of3(P, ["fin_yes", "fin_mostly", "fin_no"])],
       ["Felt wrong: no / timing / reason", of3(H, ["wrong_no", "wrong_timing", "wrong_reason"]), of3(P, ["wrong_no", "wrong_timing", "wrong_reason"])],
       ["Study-task score (main outcome)", score(H), score(P)],
+      // distraction apps and sites (Mac only, and only once something is picked): minutes left out of study (ADR-005)
+      ["Sessions that measured distraction (Mac, something picked)", fmt(H.distract_n), fmt(P.distract_n)],
+      ["… with any distraction minutes", n0(H.distract_n) ? `${fmt(H.distract_any)} (${pct(H.distract_any, H.distract_n)})` : "—", n0(P.distract_n) ? `${fmt(P.distract_any)} (${pct(P.distract_any, P.distract_n)})` : "—"],
+      ["Distraction minutes per session, average", n0(H.distract_n) ? fmt(H.distract_avg, 1) + " min" : "—", n0(P.distract_n) ? fmt(P.distract_avg, 1) + " min" : "—"],
+      ["… moved back to study (“was for studying”): sessions, minutes", n0(H.reclass_n) ? `${fmt(H.reclass_n)}, ${fmt(H.reclass_min)} min` : "—", n0(P.reclass_n) ? `${fmt(P.reclass_n)}, ${fmt(P.reclass_min)} min` : "—"],
+      ["… as a share of study + distraction", H.distract_share == null ? "—" : fmt(100 * num(H.distract_share), 1) + "%", P.distract_share == null ? "—" : fmt(100 * num(P.distract_share), 1) + "%"],
     ];
     const armT = table([{ h: "" }, { h: "Halftime timing", n: true }, { h: "Fixed 25/5 timer", n: true }], rows.map((r) => [esc(r[0]), esc(r[1]), esc(r[2])]), { empty: "No sessions yet." });
     const armTag = (a) => `<span class="tag${a === "halftime" ? " m" : ""}">${a === "halftime" ? "Halftime" : "Fixed 25/5"}</span>`;
     const sesT = table([{ h: "Started" }, { h: "Who" }, { h: "#", n: true }, { h: "Arm" }, { h: "Planned", n: true }, { h: "Studied", n: true }, { h: "Suggested", n: true }, { h: "Taken", n: true }, { h: "Sleep" }, { h: "Notified" }, { h: "Check-in" }, { h: "Felt wrong" }, { h: "Score", n: true }],
       sessions.map((r) => [`<span style="white-space:nowrap">${esc(when(r.started))}</span>`, esc(who(r.name, r.visitor)) + (r.qa ? ' <span class="tag w">test speed</span>' : ""), esc(fmt(r.n)), armTag(r.arm),
-        esc(r.planned == null ? "—" : fmt(r.planned) + " min"), esc(r.minutes == null ? (r.ended ? "—" : "running or left") : fmt(r.minutes) + " min"), esc(fmt(r.suggested)), esc(fmt(r.taken)),
+        esc(r.planned == null ? "—" : fmt(r.planned) + " min"), esc(r.minutes == null ? (r.ended ? "—" : "running or left") : fmt(r.minutes) + " min" + (n0(r.distract_min) ? ` · ${fmt(r.distract_min)} distracted` : "")), esc(fmt(r.suggested)), esc(fmt(r.taken)),
         esc(r.sleep_h == null ? (r.sleep_src === "wearable" ? "from a watch · not saved" : "left out") : fmt(r.sleep_h, 1) + " h · " + ({ wearable_sample: "sample", self: "typed" }[r.sleep_src] || "")), esc(r.push === "on" ? (n0(r.via_push) ? "opened it" : "on") : "no"),
         esc(!r.checked ? "no check-in" : r.place || r.timing != null ? [r.place ? { yes: "better place", no: "not better", unsure: "can't say" }[r.place] : "", r.timing == null ? "" : r.timing <= -0.2 ? "breaks too soon" : r.timing >= 0.2 ? "breaks too late" : "timing spot on"].filter(Boolean).join(" · ") : r.finished ? `finished: ${r.finished}` : "—"), esc(r.wrong || "—"), esc(r.score == null ? "—" : fmt(r.score, 1))]), { empty: `No real sessions ${RANGE_WORDS[S.range]} yet.` });
     const susAvg = sus.length ? sus.reduce((a, r) => a + n0(r.score), 0) / sus.length : null;

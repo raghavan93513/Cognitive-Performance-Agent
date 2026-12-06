@@ -58,6 +58,7 @@ cat > "$APP/Contents/Info.plist" <<PLIST
   <key>NSHighResolutionCapable</key><true/>
   <key>NSSupportsAutomaticGraphicsSwitching</key><true/>
   <key>NSAppTransportSecurity</key><dict><key>NSAllowsArbitraryLoads</key><false/><key>NSAllowsLocalNetworking</key><true/></dict>
+  <key>NSAppleEventsUsageDescription</key><string>Only if you pick distraction websites: during a study session, Halftime checks whether the front tab is one of them. The address is compared on this Mac and not kept.</string>
   <key>NSHumanReadableCopyright</key><string>Halftime, a class project (BINF 4070)</string>
 </dict></plist>
 PLIST

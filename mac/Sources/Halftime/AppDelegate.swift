@@ -93,7 +93,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenu
         away.onStart = { [weak self] from, why in self?.main.run("awayStart", ["from": from.timeIntervalSince1970 * 1000, "why": why]) }
         away.onEnd = { [weak self] to in self?.main.run("awayEnd", ["to": to.timeIntervalSince1970 * 1000]) }
         // distraction apps (C7): the self-test uses its own fake front app and its own defaults, so a real setup is untouched
-        distraction = DistractionWatcher(source: testing ? FakeFrontmost() : SystemFrontmost(), defaults: testing ? (UserDefaults(suiteName: "HalftimeSelfTest") ?? .standard) : .standard)
+        distraction = DistractionWatcher(source: testing ? FakeFrontmost() : SystemFrontmost(), sites: testing ? FakeSites() : SystemSites(), defaults: testing ? (UserDefaults(suiteName: "HalftimeSelfTest") ?? .standard) : .standard)
         distraction.onStart = { [weak self] from, name in self?.main.run("distractStart", ["from": from.timeIntervalSince1970 * 1000, "app": name]) }
         distraction.onEnd = { [weak self] to in self?.main.run("distractEnd", ["to": to.timeIntervalSince1970 * 1000]) }
         laptop.report = { [weak self] cmd, arg in self?.main.run(cmd, arg) }
@@ -155,11 +155,16 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenu
             session = Session(body)
             sessionChanged(from: before)
         case "prefs":
-            prefs = ["front": body["front"] as? Bool ?? false, "eye": body["eye"] as? Bool ?? false]
+            prefs = ["front": body["front"] as? Bool ?? false, "eye": body["eye"] as? Bool ?? false, "nudge": body["nudge"] as? Bool ?? false]
         case "eye":
             // 20-20-20 (C8): a quiet note, never a break; only when the person turned it on and isn't away
             if prefs["eye"] == true && session.state == "live" && away.awaySince == nil {
                 notify(id: "eye-\(Int(Date().timeIntervalSince1970))", title: body["title"] as? String ?? "Eye rest", body: body["body"] as? String ?? "", category: "", kind: "eye", sound: false)
+            }
+        case "nudge":
+            // a few minutes in a distraction app or site (opt-in): back to it, or make it the break. Quiet, no sound.
+            if prefs["nudge"] == true && session.state == "live" && away.awaySince == nil {
+                notify(id: "nudge-\(Int(Date().timeIntervalSince1970))", title: body["title"] as? String ?? "In a distraction", body: body["body"] as? String ?? "", category: "nudge", kind: "nudge", sound: false)
             }
         case "notif-ask":
             // the page asks before the first session (notifications are required, 2026-12-05): ask, or say how it stands
@@ -182,6 +187,36 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenu
             sendApps()
         case "apps-add":
             addApp()
+        case "sites-pick": // a website in the list, ticked or unticked
+            if let id = body["id"] as? String, !id.isEmpty {
+                var p = distraction.pickedSites
+                if p[id] != nil { p[id] = nil } else if let a = distraction.siteList().first(where: { $0.id == id }) { p[id] = a.name }
+                let first = distraction.pickedSites.isEmpty && !p.isEmpty
+                distraction.pickedSites = p
+                if first { askSiteAccess() } // the first site: macOS asks for each open browser now, not mid-session
+            }
+            sendApps()
+        case "sites-add": // a site the person typed: kept only as a bare host name
+            if let raw = body["site"] as? String, let h = Browsers.validSite(raw) {
+                var p = distraction.pickedSites
+                let first = p.isEmpty
+                p[h] = h
+                distraction.pickedSites = p
+                if first { askSiteAccess() }
+                sendApps()
+            } else { main.run("apps", ["error": "That doesn't look like a website. Try something like youtube.com."]) }
+        case "apps-reclass": // "That was for studying" on the summary: the Mac's per-app minutes follow
+            if let name = body["app"] as? String, let min = body["min"] as? Double, min > 0, min < 1000 {
+                distraction.reclass(name: name, minutes: min, at: (body["at"] as? Double).map { Date(timeIntervalSince1970: $0 / 1000) } ?? Date())
+            }
+        case "apps-week": // Week: the last seven days per app or site, names on this Mac only
+            let w = distraction.week()
+            main.run("appsWeek", ["total": Int(w.reduce(0) { $0 + $1.min }.rounded()), "items": w.prefix(8).map { ["name": $0.name, "min": Int($0.min.rounded())] }])
+        case "apps-forget": // Delete my data: the picks and the minutes kept on this Mac go too
+            distraction.forget()
+            sendApps()
+        case "sites-allow": // Settings → Browser access
+            askSiteAccess(openSettings: true)
         case "notification-settings":
             let id = Bundle.main.bundleIdentifier ?? "study.halftime.mac"
             if let url = URL(string: "x-apple.systempreferences:com.apple.Notifications-Settings.extension?id=\(id)") { NSWorkspace.shared.open(url) }
@@ -262,9 +297,29 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenu
     // MARK: Distraction apps (C7): the checklist goes to /v2 (names stay on this Mac; the page never sends them on)
 
     private func sendApps() {
-        let picked = distraction.picked, mins = distraction.todayMinutes()
+        let picked = distraction.picked, sitesPicked = distraction.pickedSites, mins = distraction.todayMinutes()
         let list: [[String: Any]] = distraction.checklist().map { ["id": $0.id, "name": $0.name, "picked": picked[$0.id] != nil, "todayMin": Int((mins[$0.id] ?? 0).rounded())] }
-        main.run("apps", ["apps": list])
+        let sites: [[String: Any]] = distraction.siteList().map { ["id": $0.id, "name": $0.name, "picked": sitesPicked[$0.id] != nil, "todayMin": Int((mins["site:" + $0.id] ?? 0).rounded())] }
+        let browsers: [[String: Any]] = Browsers.installed().map { ["name": Browsers.name($0), "access": distraction.sites.access(of: $0, prompt: false)] }
+        main.run("apps", ["apps": list, "sites": sites, "browsers": browsers])
+    }
+
+    /// Ask macOS for permission to read the front tab, for each supported browser that's open (macOS can only ask a
+    /// running app; a closed one is asked the first time it's in front with a site picked). Off the main thread: the
+    /// call waits while the person answers. A browser already refused is only changeable in System Settings.
+    private func askSiteAccess(openSettings: Bool = false) {
+        if rehearsal { return }
+        let open = Set(NSWorkspace.shared.runningApplications.compactMap(\.bundleIdentifier))
+        let ids = Browsers.installed().filter { open.contains($0) }
+        let sites = distraction.sites
+        DispatchQueue.global(qos: .userInitiated).async { [weak self] in
+            let states = ids.map { sites.access(of: $0, prompt: true) }
+            DispatchQueue.main.async {
+                if openSettings, states.contains("denied") || ids.isEmpty,
+                   let url = URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_Automation") { NSWorkspace.shared.open(url) }
+                self?.sendApps()
+            }
+        }
     }
 
     private func addApp() {
@@ -289,7 +344,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenu
     private func registerCategories() {
         let take = UNNotificationAction(identifier: "take", title: "Start break", options: [])
         let keep = UNNotificationAction(identifier: "keep", title: "Not now", options: [])
-        UNUserNotificationCenter.current().setNotificationCategories([UNNotificationCategory(identifier: "cue", actions: [take, keep], intentIdentifiers: [], options: [])])
+        let brk = UNNotificationAction(identifier: "nudge-break", title: "Make it my break", options: [])
+        let back = UNNotificationAction(identifier: "nudge-back", title: "Back to studying", options: [])
+        UNUserNotificationCenter.current().setNotificationCategories([UNNotificationCategory(identifier: "cue", actions: [take, keep], intentIdentifiers: [], options: []),
+                                                                     UNNotificationCategory(identifier: "nudge", actions: [brk, back], intentIdentifiers: [], options: [])])
     }
 
     func notify(id: String, title: String, body: String, category: String, kind kindIn: String? = nil, sound: Bool = true) {
@@ -333,8 +391,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenu
 
     func userNotificationCenter(_ center: UNUserNotificationCenter, didReceive response: UNNotificationResponse, withCompletionHandler done: @escaping () -> Void) {
         let a = response.actionIdentifier
-        main.run("notifyClick", ["action": a == "take" || a == "keep" ? a : a == UNNotificationDefaultActionIdentifier ? "open" : "other",
-                                 "kind": response.notification.request.content.categoryIdentifier == "cue" ? "cue" : "break_over"])
+        let cat = response.notification.request.content.categoryIdentifier
+        main.run("notifyClick", ["action": ["take", "keep", "nudge-break", "nudge-back"].contains(a) ? a : a == UNNotificationDefaultActionIdentifier ? "open" : "other",
+                                 "kind": cat == "cue" || cat == "nudge" ? cat : "break_over"])
         handleNotificationAction(a)
         done()
     }
@@ -343,6 +402,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenu
         switch action {
         case "take": main.run("take")
         case "keep": main.run("keep")
+        case "nudge-break": main.run("nudgeBreak")
+        case "nudge-back": main.run("nudgeBack")
         default: main.show(); main.run("go")
         }
     }

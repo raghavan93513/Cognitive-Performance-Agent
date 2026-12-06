@@ -144,17 +144,37 @@ final class SelfTest {
         // distraction apps (C7), with a fake front app: minutes in a picked app don't count as study, names stay here
         check("the distraction watcher is on during a session", app.distraction.active)
         app.distraction.picked = ["com.example.distract": "Distract"]
+        let before = (await js("((JSON.parse(localStorage.getItem('ht2-session')) || {}).distract || []).length") as? Int) ?? -1
         fakeFront.bundleID = "com.example.distract"; app.distraction.check()
-        check("a picked app in front: the page stops the study clock", await waitFor("(JSON.parse(localStorage.getItem('ht2-session')) || {}).distract.some((d) => !d.endAt)", 3))
+        await sleep(0.15) // a glance: back before the 30 s grace (0.5 s at test speed)
+        fakeFront.bundleID = "com.apple.Terminal"; app.distraction.check()
+        await sleep(0.7)
+        check("a glance at a picked app doesn't count", (await js("((JSON.parse(localStorage.getItem('ht2-session')) || {}).distract || []).length") as? Int) == before)
+        _ = await js("localStorage.setItem('ht2-apps-n', '1'); true") // the stats show distraction minutes once apps are picked (set before the stretch, which redraws)
+        fakeFront.bundleID = "com.example.distract"; app.distraction.check()
+        check("a picked app in front past the grace: the page stops the study clock, from when it came to the front", await waitFor("(JSON.parse(localStorage.getItem('ht2-session')) || {}).distract.some((d) => !d.endAt)", 3))
         await sleep(1.2)
         fakeFront.bundleID = "com.apple.Terminal"; app.distraction.check()
         check("back to work: the distraction stretch ends", await waitFor("(JSON.parse(localStorage.getItem('ht2-session')) || {}).distract.every((d) => d.endAt)", 3))
         check("per-app minutes are kept on this Mac", (app.distraction.todayMinutes()["com.example.distract"] ?? 0) > 0, app.distraction.todayMinutes())
         check("the page knows the app by the name picked, never its bundle id", (await js("JSON.parse(localStorage.getItem('ht2-session')).distract.some((d) => d.app === 'Distract') && !JSON.stringify(localStorage).includes('com.example.distract')") as? Bool) == true)
-        _ = await js("localStorage.setItem('ht2-apps-n', '1'); true") // the stats line shows distraction minutes once apps are picked
         check("the live stats say which app", await waitFor("/Distract \\d+ min/.test(document.body.innerText)", 4), await js("document.querySelector('[data-attn=\"v2-stats\"]')?.innerText") ?? "")
-        _ = await js("localStorage.removeItem('ht2-apps-n'); true")
+        // distraction websites (2026-12-06): a browser showing a picked site counts like a picked app, after the same grace;
+        // the page hears only the name picked, never an address
+        let fakeSites = app.distraction.sites as! FakeSites
         app.distraction.picked = [:]
+        app.distraction.pickedSites = ["example-video.com": "VideoSite"]
+        fakeSites.host = "m.example-video.com" // a subdomain of a picked site counts
+        fakeFront.bundleID = "com.apple.Safari"; app.distraction.check()
+        check("a picked website in the front tab, past the grace: counted like an app", await waitFor("(JSON.parse(localStorage.getItem('ht2-session')) || {}).distract.some((d) => !d.endAt && d.app === 'VideoSite')", 3))
+        await sleep(1.2)
+        fakeSites.host = "docs.example.org"; app.distraction.poll() // another tab: no notification, the next look sees it
+        check("another tab: the website stretch ends", await waitFor("(JSON.parse(localStorage.getItem('ht2-session')) || {}).distract.every((d) => d.endAt)", 3))
+        check("website minutes are kept on this Mac", (app.distraction.todayMinutes()["site:example-video.com"] ?? 0) > 0, app.distraction.todayMinutes())
+        check("the page never sees a web address", (await js("!JSON.stringify(localStorage).includes('example-video.com') && !JSON.stringify(localStorage).includes('example.org')") as? Bool) == true)
+        fakeFront.bundleID = "com.apple.Terminal"; app.distraction.check()
+        app.distraction.pickedSites = [:]
+        _ = await js("localStorage.removeItem('ht2-apps-n'); true")
         await snapshot("03-live")
 
         // stepping away: 3 idle "minutes" is still studying; 8 is a break, back-dated
@@ -267,6 +287,11 @@ final class SelfTest {
         _ = await tap("ck-save")
         check("check-in answered: session saved", await viewIs("done"))
         check("Insights: what went well first, then what to try", await waitFor("(() => { const t = document.querySelector('main').textContent; return /Insights/.test(t) && t.indexOf('What went well') < t.indexOf('To try next time') && /Built in code/.test(t); })()", 3))
+        // "that was for studying" (2026-12-06): the summary offers each app or site by name; one tap moves its minutes back
+        let mins0 = (await js("JSON.parse(localStorage.getItem('ht2-log'))[0].minutes") as? Int) ?? -1
+        check("the summary asks which distraction was for studying", await waitFor("!!document.querySelector('[data-s=\"reclass\"][data-v=\"Distract\"]') && !!document.querySelector('[data-s=\"reclass\"][data-v=\"VideoSite\"]')", 3))
+        _ = await tap("reclass", "Distract")
+        check("Distract was for studying: its minutes count as study, here and in the log", await waitFor("/Counted as study: Distract/.test(document.querySelector('main').textContent) && JSON.parse(localStorage.getItem('ht2-log'))[0].minutes > \(mins0) && !document.querySelector('[data-s=\"reclass\"][data-v=\"Distract\"]')", 3))
         await snapshot("07-done")
         _ = await tap("done")
         check("Done → Today", await viewIs("today"))
@@ -282,11 +307,22 @@ final class SelfTest {
         check("Notifications row: the Mac shows them", await waitFor("/You.ll get a notification/.test(\(main0))", 2))
         check("where data lives: the server, and this Mac", await waitFor("/Sent to the Halftime team's server/.test(\(main0)) && /Kept only on this Mac/.test(\(main0))", 2))
         check("Settings lists distraction apps from the Mac", await waitFor("/Distraction apps/.test(\(main0)) && /Add another app/.test(\(main0)) && !/Asking the Mac app/.test(\(main0))", 3))
-        check("every opt-in is off at first", await waitFor("[...document.querySelectorAll('[data-s=\"pref\"]')].length === 3 && [...document.querySelectorAll('[data-s=\"pref\"]')].every((b) => b.getAttribute('aria-checked') === 'false')", 2))
+        check("Settings lists distraction websites, off until ticked", await waitFor("/Distraction websites/.test(\(main0)) && /YouTube/.test(\(main0)) && document.getElementById('v-site') && [...document.querySelectorAll('[data-s=\"site-pick\"]')].every((b) => b.getAttribute('aria-checked') === 'false')", 3))
+        _ = await js("document.getElementById('v-site').value = 'not a site'; true")
+        _ = await tap("site-add")
+        check("Add a site: a typo is refused, in words", await waitFor("/doesn.t look like a website/.test(\(main0))", 3))
+        _ = await js("document.getElementById('v-site').value = 'https://www.Example-Study.com/some/page'; true")
+        _ = await tap("site-add")
+        check("Add a site: kept as a bare host, ticked", await waitFor("[...document.querySelectorAll('[data-s=\"site-pick\"]')].some((b) => b.dataset.v === 'example-study.com' && b.getAttribute('aria-checked') === 'true')", 3) && app.distraction.pickedSites["example-study.com"] != nil, app.distraction.pickedSites)
+        _ = await tap("site-pick", "example-study.com")
+        check("untick it: no website picked, so no browser is asked", app.distraction.pickedSites.isEmpty, app.distraction.pickedSites)
+        check("every opt-in is off at first", await waitFor("[...document.querySelectorAll('[data-s=\"pref\"]')].length === 4 && [...document.querySelectorAll('[data-s=\"pref\"]')].every((b) => b.getAttribute('aria-checked') === 'false')", 2))
         check("and the app hears them off", app.prefs["front"] != true && app.prefs["eye"] != true, app.prefs)
         check("Settings: Check for updates, with this build", await waitFor("/Check for updates/.test(\(main0)) && \(main0).includes('build ' + window.halftimeMac.build)", 2))
         _ = await tap("mac-update-check")
         check("Check for updates: the app answers from /mac/version.json", await waitFor("/You have the latest|is ready\\. You have/.test(\(main0))", 12), await js("[...document.querySelectorAll('[data-s=\"mac-update-check\"],[data-s=\"mac-update-install\"]')].map((b) => b.innerText).join(' | ')") ?? "")
+        _ = await tap("pref", "nudge")
+        check("distraction nudge on: saved, and the app hears it", both((await js("JSON.parse(localStorage.getItem('ht2-prefs')).nudge === true") as? Bool) == true, (await until(3) { self.app.prefs["nudge"] == true })))
         _ = await tap("pref", "eye")
         check("20-20-20 on: saved, and the app hears it", both((await js("JSON.parse(localStorage.getItem('ht2-prefs')).eye === true") as? Bool) == true, (await until(3) { self.app.prefs["eye"] == true })))
         await snapshot("08-settings")
@@ -328,6 +364,7 @@ final class SelfTest {
         }
         app.goWeek()
         check("Week", await viewIs("week"))
+        check("Week on the Mac: this week's distraction minutes, kept here", await waitFor("/Distractions, last 7 days/.test(document.querySelector('main').textContent) && /\\d+ min in your distraction apps and websites/.test(document.querySelector('main').textContent)", 3))
         if await tap("how") { check("How it's worked out opens", await waitFor("document.querySelector('.how')", 2)) }
         await noOverflow("Week at 600 wide")
         app.goToday()
@@ -367,6 +404,17 @@ final class SelfTest {
         check("paused: the menu bar says Paused and offers Resume", app.statusTitle == "Paused" && menuTitles().contains("Resume"), app.statusTitle)
         check("Resume", both(await tap("break-end"), (await until(4) { self.state == "live" })))
         check("a pause isn't counted as a break", await waitFor("/No break yet/.test(document.querySelector('main').textContent)", 2))
+        // the distraction nudge (opt-in, on above): 5 minutes in a picked app → a quiet note; "Make it my break" turns
+        // the stretch into a break that started when it did
+        app.distraction.picked = ["com.example.distract": "Distract"]
+        fakeFront.bundleID = "com.example.distract"; app.distraction.check()
+        check("5 min in a distraction: the nudge comes, quietly", await until(12) { self.app.notificationLog.contains { $0.id.hasPrefix("nudge-") && $0.title.hasPrefix("Distract for") } }, app.notificationLog.map { $0.title })
+        app.handleNotificationAction("nudge-break")
+        check("Make it my break: a break from when the stretch started, not distraction", await waitFor("(() => { const S = JSON.parse(localStorage.getItem('ht2-session')); const b = S.breaks[S.breaks.length - 1]; return !!S.brk && S.brk.from === 'nudge' && !b.endAt && Date.now() - b.startAt > 4000 && S.distract.every((d) => d.endAt); })()", 3))
+        fakeFront.bundleID = "com.apple.Terminal"; app.distraction.check()
+        app.distraction.picked = [:]
+        app.endBreak()
+        check("back from the nudge break", await until(5) { self.state == "live" })
         check("live: the colour key and the session at a glance", await waitFor("document.querySelector('.key') && document.querySelectorAll('.stats .tile').length >= 4 && document.querySelector('#v-meter')", 2))
         check("steppers are marked as repeatable, not rage taps", (await js("[...document.querySelectorAll('[data-s=\"prior-inc\"],[data-s=\"sleep-inc\"]')].every((b) => b.hasAttribute('data-repeat'))") as? Bool) ?? false)
         _ = await tap("break-ask")
@@ -466,6 +514,11 @@ final class SelfTest {
         // no page errors anywhere, then sign out and the first-run page
         let errs = await js("JSON.stringify(window.__errs || [])") as? String ?? "?"
         check("no page errors", errs == "[]", errs)
+        // Delete my data reaches the Mac app (2026-12-06): picks and minutes kept here go too (the page posts apps-forget)
+        app.distraction.picked = ["com.example.distract": "Distract"]
+        _ = await js("window.webkit.messageHandlers.halftime.postMessage({ type: 'apps-forget' }); true")
+        await sleep(0.3)
+        check("Delete my data clears the Mac's distraction picks and minutes", app.distraction.picked.isEmpty && app.distraction.pickedSites.isEmpty && app.distraction.todayMinutes().isEmpty, app.distraction.todayMinutes())
         _ = await tap("privacy")
         _ = await tap("signout")
         check("Sign out → the sign-in screen", await viewIs("signin"))

@@ -506,7 +506,12 @@ Decided by Raghavan with the team; decision records `20-decisions/adr-002` to `a
   `/admin` shows names and emails next to coded ids.
 - **Distraction apps** (C7, Mac app): the frontmost app only (`NSWorkspace`, no permission); names and per-app
   minutes stay on the Mac; `/v2` hears only start/stop and sends the session's total (`study_end.distract_min`).
-- **Reminders** (C8, Mac app, opt-in): bring the window forward for a break; the 20-20-20 eye note.
+  2026-12-06 (ADR-005 update): a 30 s grace before a stretch counts; opt-in **websites** (`Sites.swift`: the front
+  tab's host from Safari or a Chrome-family browser via Apple Events, compared with the picked list on the Mac and
+  dropped); "was for studying" on the summary sends `study_reclass` (`min`, never a name), which `halftime_admin_study`
+  adds back to study; an opt-in nudge (`nudge` events: sent / break / back); Week shows the Mac's 7-day per-app minutes
+  (never sent); Delete my data clears the Mac's picks and minutes (`apps-forget`).
+- **Reminders** (C8, Mac app, opt-in): bring the window forward for a break; the 20-20-20 eye note; the distraction nudge.
 - **Week**: a divider between Night and Studied; tap a night to edit it (marked "edited", wins over a tracker).
 - **"Studied already today"** at setup and in Settings, today only; it adds to Studied today and the day's load.
 
