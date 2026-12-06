@@ -864,7 +864,9 @@
     if (!pid) return "—";
     if (pid.startsWith("v:")) return `Browser ${String(pid).slice(2, 8)}`;
     const p = PROFILES.get(pid), code = `Person ${String(pid).slice(2, 8)}`;
-    return p && (p.name || p.email) ? `${p.name || p.email}${p.email && p.name ? ` (${p.email})` : ""} · ${code}` : code;
+    if (!p) return code;
+    const who = p.name || p.email ? `${p.name || p.email}${p.email && p.name ? ` (${p.email})` : ""}` : "";
+    return [who, p.username ? `@${p.username}` : "", code].filter(Boolean).join(" · ");
   };
   const clientLabel = (c) => !c ? "—" : c === "web" ? "Browser" : c === "pwa" ? "Home Screen app" : c === "server" ? "Server" : c.startsWith("mac ") ? `Mac app ${c.slice(4)}` : c;
   const screenLabel = (s) => String(s || "").replace(/^v2_/, "").replace(/^sheet_/, "sheet: ").replace(/_/g, " ") || "—";

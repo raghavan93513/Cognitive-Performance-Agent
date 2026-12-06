@@ -951,3 +951,131 @@ revoke all on function public.halftime_server_key_set(text), public.halftime_pro
 grant execute on function public.halftime_profile_save(text, jsonb), public.halftime_profile_get(text, text), public.halftime_profile_delete(text, text),
   public.halftime_admin_profiles(text), public.halftime_forget(text, text) to anon;
 -- (halftime_server_key_set stays callable only from the SQL editor)
+
+
+-- ================================================================ 2026-12-05 · community (run this section once)
+-- Usernames, the community chat and the leaderboard (Raghavan's system design; 20-decisions/adr-007). Every function
+-- checks the server key (halftime._server_ok, from the 2026-12-01 section), so only Halftime's server can use them.
+
+-- ---------------------------------------------------------------- usernames
+create table if not exists halftime.members (
+  person     text primary key check (person ~ '^p_[0-9a-f]{20}$'),
+  username   text not null check (username ~ '^[a-z0-9_]{3,20}$'),
+  created_at timestamptz not null default now()
+);
+create unique index if not exists members_username on halftime.members (lower(username));
+alter table halftime.members enable row level security;
+
+create or replace function public.halftime_member_get(p_key text, p_person text) returns jsonb
+language sql stable security definer set search_path = halftime, public, extensions as $$
+  select case when not halftime._server_ok(p_key) then jsonb_build_object('ok', false, 'error', 'key')
+    else jsonb_build_object('ok', true, 'username', (select username from halftime.members where person = p_person)) end $$;
+
+create or replace function public.halftime_member_set(p_key text, p_person text, p_username text) returns jsonb
+language plpgsql security definer set search_path = halftime, public, extensions as $$
+begin
+  if not halftime._server_ok(p_key) then return jsonb_build_object('ok', false, 'error', 'key'); end if;
+  if p_person !~ '^p_[0-9a-f]{20}$' or p_username !~ '^[a-z0-9_]{3,20}$' then return jsonb_build_object('ok', false, 'error', 'format'); end if;
+  if exists (select 1 from halftime.members where lower(username) = lower(p_username) and person <> p_person) then
+    return jsonb_build_object('ok', false, 'error', 'taken'); end if;
+  insert into halftime.members (person, username) values (p_person, p_username)
+    on conflict (person) do update set username = excluded.username;
+  update halftime.chat set username = p_username where person = p_person; -- your old messages follow your new name
+  return jsonb_build_object('ok', true);
+end $$;
+
+-- ---------------------------------------------------------------- community chat: kept, one message an hour
+create table if not exists halftime.chat (
+  id         bigint generated always as identity primary key,
+  person     text not null,
+  username   text not null,
+  body       text not null check (length(body) between 1 and 500),
+  created_at timestamptz not null default now()
+);
+create index if not exists chat_time on halftime.chat (created_at desc);
+create index if not exists chat_person on halftime.chat (person, created_at desc);
+alter table halftime.chat enable row level security;
+
+create or replace function public.halftime_chat_list(p_key text, p_limit int default 150) returns jsonb
+language sql stable security definer set search_path = halftime, public, extensions as $$
+  select case when not halftime._server_ok(p_key) then jsonb_build_object('ok', false, 'error', 'key')
+    else jsonb_build_object('ok', true, 'messages', coalesce((select jsonb_agg(jsonb_build_object('id', id, 'username', username, 'body', body, 'at', created_at) order by id)
+      from (select * from halftime.chat order by id desc limit least(greatest(p_limit, 1), 300)) t), '[]')) end $$;
+
+-- seconds until this person may post again (0 = now)
+create or replace function public.halftime_chat_wait(p_key text, p_person text) returns jsonb
+language sql stable security definer set search_path = halftime, public, extensions as $$
+  select case when not halftime._server_ok(p_key) then jsonb_build_object('ok', false, 'error', 'key')
+    when not exists (select 1 from halftime.members where person = p_person) then jsonb_build_object('ok', false, 'error', 'no_username')
+    else jsonb_build_object('ok', true, 'wait', greatest(0, ceil(extract(epoch from (
+      (select max(created_at) from halftime.chat where person = p_person) + interval '1 hour' - now())))::int)) end $$;
+
+create or replace function public.halftime_chat_post(p_key text, p_person text, p_body text) returns jsonb
+language plpgsql security definer set search_path = halftime, public, extensions as $$
+declare u text; last timestamptz;
+begin
+  if not halftime._server_ok(p_key) then return jsonb_build_object('ok', false, 'error', 'key'); end if;
+  select username into u from halftime.members where person = p_person;
+  if u is null then return jsonb_build_object('ok', false, 'error', 'no_username'); end if;
+  perform pg_advisory_xact_lock(hashtext('halftime_chat:' || p_person)); -- two posts at once can't both slip through
+  select max(created_at) into last from halftime.chat where person = p_person;
+  if last is not null and last > now() - interval '1 hour' then
+    return jsonb_build_object('ok', false, 'error', 'wait', 'wait', ceil(extract(epoch from (last + interval '1 hour' - now())))::int); end if;
+  insert into halftime.chat (person, username, body) values (p_person, u, left(p_body, 500));
+  return jsonb_build_object('ok', true);
+end $$;
+
+-- ---------------------------------------------------------------- leaderboard: study per person and New York day
+-- From study_end events of people who share (only they send events) and have a username; test and sped-up runs left
+-- out. Halftime sessions only: minutes typed as "studied outside Halftime" are never in study_end.
+create or replace function public.halftime_board_days(p_key text) returns jsonb
+language sql stable security definer set search_path = halftime, public, extensions as $$
+  select case when not halftime._server_ok(p_key) then jsonb_build_object('ok', false, 'error', 'key')
+    else jsonb_build_object('ok', true, 'rows', coalesce((select jsonb_agg(jsonb_build_object('person', person, 'username', username, 'day', day, 'minutes', minutes, 'taken', taken)) from (
+      select e.person, m.username, to_char(e.received_at at time zone 'America/New_York', 'YYYY-MM-DD') day,
+             sum(least(greatest(coalesce(halftime._num(e.extra->'minutes'), 0), 0), 600)) minutes,
+             sum(least(greatest(coalesce(halftime._num(e.extra->'taken'), 0), 0), 20)) taken
+      from halftime.events e join halftime.members m on m.person = e.person
+      where e.event = 'study_end' and not e.test and coalesce(e.extra->>'qa', 'false') <> 'true' and coalesce(e.extra->>'ended', '') <> 'discard'
+        and e.received_at > now() - interval '400 days'
+      group by 1, 2, 3) t), '[]')) end $$;
+
+-- "Delete my data" also removes your username and your messages
+create or replace function public.halftime_forget(p_visitor text, p_person text default null) returns jsonb
+language plpgsql security definer set search_path = halftime, public, extensions as $$
+declare n int; np int := 0;
+begin
+  if p_visitor is null or length(p_visitor) < 16 then return jsonb_build_object('ok', false, 'error', 'bad'); end if;
+  if p_person is not null and p_person !~ '^p_[0-9a-f]{20}$' then p_person := null; end if;
+  delete from halftime.push_jobs where visitor = p_visitor;
+  delete from halftime.push_subs where visitor = p_visitor;
+  delete from halftime.events where visitor = p_visitor or (p_person is not null and person = p_person);
+  get diagnostics n = row_count;
+  if p_person is not null then
+    delete from halftime.profiles where person = p_person; get diagnostics np = row_count;
+    delete from halftime.chat where person = p_person;
+    delete from halftime.members where person = p_person;
+  end if;
+  delete from halftime.issues where kind = 'report' and people <@ array_remove(array[p_visitor, p_person], null);
+  update halftime.issues set people = array_remove(array_remove(people, p_visitor), p_person)
+    where people && array_remove(array[p_visitor, p_person], null);
+  if n + np > 0 then insert into halftime.events (visitor, event, value) values ('deleted', 'data_deleted', (n + np)::text); end if;
+  return jsonb_build_object('ok', true, 'deleted', n, 'profile', np > 0);
+end $$;
+
+-- /admin: usernames next to names (admins only)
+create or replace function public.halftime_admin_profiles(p_token text) returns jsonb
+language plpgsql stable security definer set search_path = halftime, public, extensions as $$
+begin
+  if halftime._who(p_token) is null then return jsonb_build_object('error', 'auth'); end if;
+  return jsonb_build_object('rows', coalesce((select jsonb_agg(jsonb_build_object('person', coalesce(p.person, m.person), 'name', p.name, 'email', p.email, 'username', m.username,
+      'created', coalesce(p.created_at, m.created_at), 'consent_v', p.consent_v, 'consent', p.consent) order by coalesce(p.created_at, m.created_at) desc)
+    from halftime.profiles p full join halftime.members m on m.person = p.person), '[]'));
+end $$;
+
+revoke all on function public.halftime_member_get(text, text), public.halftime_member_set(text, text, text), public.halftime_chat_list(text, int),
+  public.halftime_chat_wait(text, text), public.halftime_chat_post(text, text, text), public.halftime_board_days(text),
+  public.halftime_forget(text, text), public.halftime_admin_profiles(text) from public, anon, authenticated;
+grant execute on function public.halftime_member_get(text, text), public.halftime_member_set(text, text, text), public.halftime_chat_list(text, int),
+  public.halftime_chat_wait(text, text), public.halftime_chat_post(text, text, text), public.halftime_board_days(text),
+  public.halftime_forget(text, text), public.halftime_admin_profiles(text) to anon;

@@ -16,7 +16,7 @@ updated: 2026-12-01T22:00:00Z
 
 > **Answers:** What we decided, why, and when to revisit.
 
-**Status (2026-12-01):** 6 decisions accepted. Open questions live in [[24-synthesis/open-decisions|Open decisions]] until they are decided.
+**Status (2026-12-01):** 7 decisions accepted. Open questions live in [[24-synthesis/open-decisions|Open decisions]] until they are decided.
 
 ## Pages
 
@@ -26,6 +26,7 @@ updated: 2026-12-01T22:00:00Z
 - [[20-decisions/adr-004-accounts-in-supabase|ADR-004 — Keep a profile (name and email) for signed-in people]] — accepted 2026-12-01
 - [[20-decisions/adr-005-distraction-apps|ADR-005 — Count minutes in picked distraction apps (Mac)]] — accepted 2026-12-01
 - [[20-decisions/adr-006-require-tracker-and-notifications|ADR-006 — Require a connected tracker and Mac notifications]] — accepted 2026-12-05 (team to confirm)
+- [[20-decisions/adr-007-community-leaderboard-support|ADR-007 — Usernames, community chat, leaderboard and human support]] — accepted 2026-12-05 (team to confirm)
 - [[24-synthesis/open-decisions|Open decisions]] — The queue of decisions waiting to be made
 
 ## Planned pages

@@ -82,7 +82,7 @@
   const visitor = () => { try { return localStorage.getItem("ht-visitor") || ""; } catch { return ""; } };
 
   // ---------- consent (v2 adds out-of-view time and the phone-pull answer) and analytics
-  const CONSENT_V = 5; // v5 (2026-12-01): no location; name and email in a profile; AI summaries (opt-in); distraction-app totals; v3 (2026-11-30): the optional tiredness rating and the after-break answers; v4 (2026-12-01): a coded login id links your devices, and problems (errors, failed requests) are recorded
+  const CONSENT_V = 6; // v6 (2026-12-05): a username for everyone; for people who share, the leaderboard and community chat (messages checked by OpenAI moderation); v5 v5 (2026-12-01): no location; name and email in a profile; AI summaries (opt-in); distraction-app totals; v3 (2026-11-30): the optional tiredness rating and the after-break answers; v4 (2026-12-01): a coded login id links your devices, and problems (errors, failed requests) are recorded
   let reportSent = false; // the "Report a problem" sheet has sent its message
   const consent = () => store.get("ht2-consent", null); // { choice: "agree" | "decline", at, v }
   // a choice made on an older consent version counts as not chosen yet: the new "What's saved" is asked first (v5)
@@ -296,7 +296,8 @@
   let notNowAsk = false, editNight = null, settingsFrom = null, apps = null, insight = null, extendAsk = false, notifWait = false;
   let starting = false, taskRunning = false, drawnAt = 0, lastKey = "", afterConsent = null, sleepDraft = null, hintOpen = false, howOpen = false, rateOpen = false;
   let pushOpen = Qs.get("from") === "push" && /^(suggest|pomo_break)/.test(Qs.get("k") || "");
-  const tabView = () => (view === "today" || view === "week");
+  const TABS = ["today", "week", "community", "board", "support"];
+  const tabView = () => TABS.includes(view);
   const home = () => (!S ? "today" : S.phase === "checkin" ? "checkin" : S.brk ? "break" : "live");
   const toast = (m) => { const t = document.getElementById("toast"); if (!t) return; t.textContent = m; t.classList.add("on"); clearTimeout(toast.t); toast.t = setTimeout(() => t.classList.remove("on"), 3600); };
   const save = () => { if (S) store.set("ht2-session", S); else store.del("ht2-session"); };
@@ -732,7 +733,7 @@
         case "breakEnd": if (!S || !S.brk) return false; endBreak("user"); return true;
         case "end": if (!S || S.phase !== "live") return false; if (S.brk) endBreak("user"); if (S.fb) finishFeedback(true); cardOpen = false; endAsk = true; breakAsk = false; go("live"); return true;
         case "why": if (!card()) return false; cardOpen = true; whyOpen = true; go("live"); return true;
-        case "go": if (S && S.phase === "live") { go(home()); return true; } if (a === "week" || a === "today") { if (tabView()) go(a); return true; } return false;
+        case "go": if (S && S.phase === "live") { go(home()); return true; } if (TABS.includes(a)) { if (tabView()) go(a); return true; } return false;
         case "settings": openSettings(); return true;
         case "reads": openSettings("privacy"); return true;
         // distraction apps (C7): a picked app came to the front, or left it. Never which app.
@@ -992,6 +993,9 @@
         ${li("Your device and IP address.", "The IP address is used only to limit spam and abuse. No location.")}
         ${li("When something goes wrong.", "Error messages, failed requests and repeated taps, so the team can fix them, and anything you send with Report a problem.")}
         ${li("Your account.", "Your name and email from Google sign-in, when you joined, your consent choice and your settings, in a profile only Halftime's server can read. Events carry a coded number for you instead of your email.")}
+        ${li("Your username.", "Kept on the server for everyone, so no two people share one. It's what others see instead of your name.")}
+        ${li("The leaderboard.", "Your username, your study minutes per day in Halftime sessions and the points they earn, shown to other Halftime users.")}
+        ${li("Community messages.", "What you post in the community chat, with your username: kept and shown to all Halftime users. Each message is checked by OpenAI's moderation model first (only the text is sent). Delete my data removes your messages.")}
         ${li("If you turn on AI session summaries:", "after each session, its numbers (minutes, breaks, sleep hours, your taps; never your name, email or notes) go to OpenAI to write the summary. Off unless you turn it on.")}
         ${li("If you turn on notifications:", `a push address for ${here}, used only to send your break.`)}</ul></section>
       <section class="card"><h2>Kept only on ${here}</h2><ul class="clist">
@@ -1089,7 +1093,7 @@
     const c = consent();
     return `<header class="sub"><button type="button" class="back" data-s="consent-back">‹ Back</button><span>Class project · BINF 4070</span></header>
       <h1 class="title">${consentOld() ? "What's saved has changed" : c ? "What's collected" : "Before your first session"}</h1>
-      <p class="lead">${consentOld() ? "Since you last chose, Halftime stopped saving location and added a profile with your name and email, distraction-app totals and an optional AI summary. Please choose again." : "Halftime is a student prototype, and this is a class test of it. If you join, this is everything it saves."}</p>
+      <p class="lead">${consentOld() ? "Since you last chose, Halftime added usernames, a leaderboard and a community chat (checked by AI for anything unkind). Please choose again." : "Halftime is a student prototype, and this is a class test of it. If you join, this is everything it saves."}</p>
       ${consentList()}
       <div class="stick">${btn(c && c.choice === "agree" && !consentOld() ? "Keep sharing" : "Agree and join", "consent-yes", c && !consentOld() ? "big ghost" : "big")}${btn(c && c.choice === "decline" && !consentOld() ? "Keep not sharing" : "Use it without sharing", "consent-no", "ghost")}</div>`;
   }
@@ -1526,7 +1530,7 @@
   const whereSummary = () => `<div class="where2 small"><div><p class="il">Sent to the Halftime team's server</p><ul class="clist">
       <li>Sessions, breaks and your taps</li>${MAC ? "<li>When you were away from the Mac (5+ min)</li>" : ""}${MAC ? "<li>Distraction-app minutes, as one total</li>" : ""}
       <li>Your answers and typed sleep</li><li>How you use the app, and problems</li><li>Device and IP address (spam limits only)</li>
-      <li>Your name, email, consent and settings (your profile)</li>${prefs().ai ? "<li>Each session's numbers, to OpenAI for the AI summary</li>" : ""}</ul></div>
+      <li>Your name, email, consent and settings (your profile)</li><li>Your username; your daily study minutes and points (leaderboard); your community messages</li>${prefs().ai ? "<li>Each session's numbers, to OpenAI for the AI summary</li>" : ""}</ul></div>
     <div><p class="il">Kept only on ${here}</p><ul class="clist"><li>"Working on" text</li><li>Tracker readings (sleep, HRV, heart rate)</li><li>Nights you typed or edited</li>${MAC ? "<li>Which apps distract you, and minutes in each</li>" : ""}<li>Session insights</li></ul></div></div>`;
   function drawSettings() {
     const c = consent(), b = band(), pf = prefs();
@@ -1537,7 +1541,7 @@
     return `<header class="sub"><button type="button" class="back" data-s="settings-back">‹ Back</button><span></span></header>
       <h1 class="title">Settings</h1>
       <p class="sh-l" id="set-account">Account</p>
-      <div class="rows">${ME.signedIn && !DEMO ? `<div class="srow static"><span><b>${esc(ME.name || "Signed in")}</b><small>${esc(ME.email)} · signed in with Google</small></span></div>${row("Sign out", `Of Halftime on ${here}`, "signout", "")}` : row("Not signed in", "Sign in with Google", "signin")}
+      <div class="rows">${ME.signedIn && !DEMO ? `<div class="srow static"><span><b>${esc(ME.name || "Signed in")}</b><small>${esc(ME.email)} · signed in with Google</small></span></div>${row("Username", COMM.username ? `${esc(COMM.username)} · shown on the leaderboard and in the community` : "Not picked yet", "name-open")}${row("Sign out", `Of Halftime on ${here}`, "signout", "")}` : row("Not signed in", "Sign in with Google", "signin")}
         ${row("Delete my data", `Everything on the server, including your profile, and on ${here}. Can't be undone.`, "delete", "")}</div>
       <p class="sh-l" id="set-privacy">Data &amp; privacy</p>
       ${whereSummary()}
@@ -1580,6 +1584,100 @@
       <div class="col">${btn("Save", "en-save", "big")}${ed ? btn(tr ? `Use the ${esc(srcName(tr.src) || "tracker")}'s number again` : "Remove it", "en-del", "ghost") : ""}${btn("Cancel", "sheet-close", "ghost")}</div>`;
   }
 
+  // ---------- community, leaderboard and human support (2026-12-05, Raghavan's system design; adr-007). The server
+  // (/api/community) keeps usernames, the chat and the points; this page only shows them. Locally (no team database)
+  // the server says "off" and these screens say so.
+  const COMM = { known: false, off: false, username: store.get("ht2-username", ""), messages: null, board: null, text: "", busy: false, note: "", wait: 0, err: "", nameDraft: "" };
+  const cfetch = async (op, body) => { const r = await fetch(`/api/community?op=${op}`, body ? { method: "POST", credentials: "same-origin", headers: { "content-type": "application/json", "x-halftime": "1" }, body: JSON.stringify(body) } : { cache: "no-store", credentials: "same-origin" }); return r.json().catch(() => ({ ok: false, why: "server" })); };
+  async function commMe() {
+    if (DEMO || !ME.signedIn) return;
+    try { const r = await cfetch("me"); COMM.known = true; COMM.off = !!r.off; if (r.ok) { COMM.username = r.username || ""; if (COMM.username) store.set("ht2-username", COMM.username); else store.del("ht2-username"); } } catch { COMM.known = true; }
+  }
+  // everyone picks a username before their first session (the leaderboard and chat use it); test speed and a local
+  // run with no team database skip it
+  const usernameOk = () => SPEED !== 1 || DEMO || COMM.off || !!COMM.username;
+  const NAME_WHY = { format: "Use 3 to 20 letters, numbers or _ (no spaces).", taken: "That one's taken. Try another.", not_allowed: "That name isn't allowed. Try another.", unchecked: "Couldn't check the name just now. Try again in a minute.", server: "That didn't save. Try again in a minute.", signin: "Sign in first." };
+  function drawUsername() {
+    return `<header class="sub"><button type="button" class="back" data-s="name-back">‹ Today</button><span>One step</span></header>
+      <h1 class="title">Pick a username</h1>
+      <p class="lead">It's how others see you on the leaderboard and in the community chat, instead of your name. You can change it later in Settings.</p>
+      <label class="fl" for="v-name">Username</label>
+      <input id="v-name" class="input" maxlength="20" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="e.g. orgo_owl" value="${esc(COMM.nameDraft || COMM.username)}">
+      <p class="fine">3 to 20 letters, numbers or _. Checked by AI so it's kind to everyone.</p>
+      ${COMM.err ? `<p class="fine qa" role="alert">${esc(COMM.err)}</p>` : ""}
+      <div class="stick">${btn(COMM.busy ? "Saving…" : "Save", "name-save", "big")}</div>`;
+  }
+  async function saveName() {
+    const name = (COMM.nameDraft || "").trim().toLowerCase();
+    if (!/^[a-z0-9_]{3,20}$/.test(name)) { COMM.err = NAME_WHY.format; return draw(); }
+    COMM.busy = true; COMM.err = ""; draw();
+    const r = await cfetch("username", { username: name }).catch(() => ({ ok: false, why: "server" }));
+    COMM.busy = false;
+    if (r.ok) { COMM.username = name; store.set("ht2-username", name); COMM.nameDraft = ""; sev("username", "set"); toast(`You're ${name}.`); return view === "username" ? startFlow() : draw(); }
+    if (r.off) { COMM.off = true; return startFlow(); }
+    COMM.err = NAME_WHY[r.why] || NAME_WHY.server; draw();
+  }
+  const ago2 = (iso) => { const m = Math.round((Date.now() - Date.parse(iso)) / 60000); return m < 1 ? "now" : m < 60 ? `${m} min ago` : m < 1440 ? `${Math.round(m / 60)} h ago` : new Date(iso).toLocaleDateString("en-US", { month: "short", day: "numeric" }); };
+  async function loadChat() { if (DEMO || !ME.signedIn) return; const r = await cfetch("chat").catch(() => null); if (r && r.off) COMM.off = true; if (r && r.ok) COMM.messages = r.messages; if (view === "community") { draw(); const c = document.querySelector(".chat"); if (c) c.scrollTop = c.scrollHeight; } }
+  async function loadBoard() { if (DEMO || !ME.signedIn) return; const r = await cfetch("board").catch(() => null); if (r && r.off) COMM.off = true; if (r && r.ok) COMM.board = r; if (view === "board") draw(); }
+  const notShared = (what) => `<section class="note"><h2>For people who share with the team</h2><p>${what} uses what you share. You chose to use Halftime without sharing, so nothing about you leaves ${here}. To join, turn on <b>Share with the team</b> in Settings.</p><div class="row">${btn("Open Settings", "privacy", "ghost sm")}</div></section>`;
+  const offNote = `<section class="note"><h2>Not connected here</h2><p>This copy of Halftime isn't connected to the team's database, so the community and leaderboard are empty.</p></section>`;
+  function drawCommunity() {
+    const head = `${topbar("One room for everyone")}<h1 class="title">Community</h1>
+      <p class="fine">One message an hour each. Messages stay. No notifications. Every message is checked by AI for anything unkind before it's posted.</p>`;
+    if (DEMO) return head + `<p class="lead">The community is live for signed-in testers, not in the sample week.</p>`;
+    if (!joined()) return head + notShared("The community");
+    if (COMM.off) return head + offNote;
+    if (!COMM.username) return head + `<section class="note"><h2>Pick a username first</h2><p>Others see your username, not your name.</p><div class="row">${btn("Pick a username", "name-open", "ghost sm")}</div></section>`;
+    const list = COMM.messages == null ? `<p class="fine">Loading…</p>` : COMM.messages.length ? `<ul class="chat" aria-label="Messages">${COMM.messages.map((m) => `<li class="${m.username === COMM.username ? "me" : ""}"><div class="who"><span>${esc(m.username)}</span><time>${esc(ago2(m.at))}</time></div><p>${esc(m.body)}</p></li>`).join("")}</ul>` : `<p class="fine">No messages yet. Say hi.</p>`;
+    const support = COMM.note === "support" ? `<section class="note care"><h2>That wasn't posted</h2><p>It sounded like you might be going through something hard. Columbia's counseling team answers any time: <a href="tel:2128542878">212-854-2878</a>. You can also call or text <a href="tel:988">988</a>.</p><div class="row">${btn("See support options", "tab", "ghost sm", "support")}</div></section>` : "";
+    const why = { toxic: "That wasn't posted: the AI check found it unkind. Try saying it another way.", unchecked: "Couldn't check your message just now, so it wasn't posted. Try again in a minute.", length: "Messages can be up to 500 characters.", no_username: "Pick a username first.", server: "That didn't send. Try again in a minute." };
+    const waitLine = COMM.wait > 0 ? `You can post again in about ${Math.ceil(COMM.wait / 60)} min.` : "";
+    return `${head}${list}${support}
+      <section class="compose card"><label class="sr" for="v-chat">Message</label><textarea id="v-chat" class="input" maxlength="500" placeholder="Say something to everyone (one message an hour)">${esc(COMM.text)}</textarea>
+        ${COMM.note && COMM.note !== "support" ? `<p class="fine qa" role="alert">${esc(why[COMM.note] || why.server)}</p>` : ""}${waitLine ? `<p class="fine">${waitLine}</p>` : ""}
+        <div class="row">${btn(COMM.busy ? "Checking…" : `Post as ${esc(COMM.username)}`, "chat-send", "")}</div></section>`;
+  }
+  async function sendChat() {
+    const el = document.getElementById("v-chat"), text = ((el && el.value) || COMM.text).trim();
+    if (!text || COMM.busy) return;
+    COMM.text = text; COMM.busy = true; COMM.note = ""; draw();
+    const r = await cfetch("chat", { text }).catch(() => ({ ok: false, why: "server" }));
+    COMM.busy = false;
+    if (r.ok) { COMM.text = ""; COMM.wait = 3600; sev("chat_post", "ok"); toast("Posted."); return loadChat(); }
+    COMM.note = r.why === "wait" ? "" : r.why || "server"; if (r.wait) COMM.wait = r.wait;
+    sev("chat_post", r.why || "server"); draw();
+  }
+  function drawBoard() {
+    const head = `${topbar("Points for studying with Halftime")}<h1 class="title">Leaderboard</h1>`;
+    const rules = `<details class="card"><summary><b>How points work</b></summary><ul class="clist">
+      <li><b>1 point per 12 minutes</b> you study in a Halftime session, up to <b>10 a day</b> (2 hours). Study outside Halftime doesn't count.</li>
+      <li><b>+2</b> on a day you take a break Halftime suggests.</li>
+      <li><b>Streaks:</b> a day with 25+ minutes keeps your streak. Each day in a row adds 10% to that day's points, up to <b>double</b> from day 11. Missing a day ends the streak, not your points.</li>
+      <li>Ranked by <b>this week</b> (Monday to Sunday). Only usernames are shown.</li></ul></details>`;
+    if (DEMO) return head + `<p class="lead">The leaderboard is live for signed-in testers, not in the sample week.</p>` + rules;
+    if (!joined()) return head + notShared("The leaderboard") + rules;
+    if (COMM.off) return head + offNote + rules;
+    const b = COMM.board;
+    if (!b) return head + `<p class="fine">Loading…</p>` + rules;
+    const you = b.you ? `<div class="tiles"><div class="tile"><span class="tl">Your rank</span><b>${b.you.rank}</b><span class="ts">of ${b.rows.length >= 50 ? "50+" : b.rows.length}</span></div><div class="tile"><span class="tl">This week</span><b>${b.you.week}</b><span class="ts">points</span></div><div class="tile"><span class="tl">Streak</span><b>${b.you.streak}<small> days</small></b><span class="ts">${b.you.streak >= 2 ? `×${Math.min(2, 1 + 0.1 * (b.you.streak - 1)).toFixed(1)} on today's points` : "study 25+ min to keep it"}</span></div><div class="tile"><span class="tl">All time</span><b>${b.you.total}</b><span class="ts">points</span></div></div>` : `<p class="lead">Finish a Halftime session to get on the board.</p>`;
+    const table = b.rows.length ? `<table class="lb"><thead><tr><th class="n">#</th><th>Username</th><th class="n">This week</th><th class="n">Streak</th><th class="n">All time</th></tr></thead><tbody>${b.rows.map((r) => `<tr class="${r.you ? "me" : ""}"><td class="n">${r.rank}</td><td>${esc(r.username)}</td><td class="n">${r.week}</td><td class="n">${r.streak}</td><td class="n">${r.total}</td></tr>`).join("")}</tbody></table>` : `<p class="fine">Nobody has points yet this week.</p>`;
+    return `${head}${you}<section class="card">${table}</section>${rules}`;
+  }
+  // Human support (2026-12-05): Columbia's Counseling and Psychological Services. Number and hours checked on
+  // health.columbia.edu/content/hours-and-locations on 2026-12-05.
+  function drawSupport() {
+    return `${topbar("Talk to a person")}<h1 class="title">Support</h1>
+      <p class="lead">Halftime is a study timer, not a counselor. If stress, low mood or tiredness keep coming back, talking to a person helps more than any app.</p>
+      <section class="card"><h2>Columbia's mental health team</h2>
+        <p class="fine">Counseling and Psychological Services (CPS) is Columbia's own counseling team for students. Calling connects you to them. It's answered <b>24 hours a day, 7 days a week</b>, and there's no charge to call.</p>
+        <a class="callbig" href="tel:2128542878">212-854-2878</a>
+        <ul class="clist"><li><b>In person:</b> Lerner Hall, 8th floor. Monday–Thursday 8 a.m.–7 p.m., Friday 8 a.m.–5 p.m.</li>
+          <li><b>Urgent drop-in:</b> Lerner 502, Monday–Thursday 5:30–8 p.m.</li></ul></section>
+      <section class="card"><h2>In a crisis</h2><ul class="clist"><li><b>Call or text <a href="tel:988">988</a></b>: the Suicide &amp; Crisis Lifeline, any time.</li><li><b>Emergency:</b> call <a href="tel:911">911</a>.</li></ul></section>
+      <p class="fine">Halftime never contacts anyone for you. A wellness tool, not medical advice.</p>`;
+  }
+
   // ---------- sheets: last night's sleep, a past night, Report a problem, Done for tonight
   function sheetHtml() {
     if (sheet === "night" && editNight) return nightSheet();
@@ -1620,7 +1718,7 @@
   function closeSheet() { sheet = null; paintSheet(); }
 
   // ---------- draw
-  const VIEWS = { maconly: drawMacOnly, laptoponly: drawLaptopOnly, signin: drawSignin, today: drawToday, week: drawWeek, consent: drawConsent, band: drawBand, setup: drawSetup, settings: drawSettings, apps: drawApps, notif: drawNotif, live: drawLive, break: drawBreak, stale: drawStale, checkin: drawCheckin, done: drawDone, sus: drawSus, delete: drawDelete };
+  const VIEWS = { maconly: drawMacOnly, laptoponly: drawLaptopOnly, signin: drawSignin, today: drawToday, week: drawWeek, consent: drawConsent, band: drawBand, setup: drawSetup, settings: drawSettings, apps: drawApps, notif: drawNotif, username: drawUsername, community: drawCommunity, board: drawBoard, support: drawSupport, live: drawLive, break: drawBreak, stale: drawStale, checkin: drawCheckin, done: drawDone, sus: drawSus, delete: drawDelete };
   // a redraw that lands between a finger going down and coming up would swallow the tap: wait for the finger
   let fingerDown = false, drawLater = false;
   function draw() {
@@ -1664,6 +1762,7 @@
     if (DEMO) { toast("This is the sample fortnight. Open /v2 without ?demo to study for real."); return; }
     if (S) return go(home());
     if (!consent() || consentOld()) { afterConsent = "start"; return go("consent"); }
+    if (!usernameOk()) { COMM.err = ""; return go("username"); }
     if (!trackerOk()) return go("band");
     if (!notifOk()) {
       Mac.post("notif-ask"); notifWait = true;
@@ -1700,7 +1799,7 @@
     if (Date.now() - drawnAt < 280 && /^(break-ask|end-ask|sus|sus-start|fin|pull|task-skip|start|done|take|keep|band|consent-yes|consent-no|begin)$/.test(lastKey)) return; // the second half of a double tap
     drawnAt = Date.now(); lastKey = k;
     // tabs and sheets
-    if (k === "tab") { if (!tabView()) return; howOpen = false; return go(v); }
+    if (k === "tab") { if (!tabView() && v !== "support") return; howOpen = false; COMM.note = ""; if (v === "community") loadChat(); if (v === "board") loadBoard(); return go(v); }
     if (k === "rq-tracker") { REQ.tracker = v; return draw(); }
     if (k === "rq-send") return sendRequest(MAC ? "app" : "signin");
     if (k === "rq-again") { store.del("ht2-requested"); return draw(); }
@@ -1767,6 +1866,10 @@
       return go(home());
     }
     if (k === "band-back") return go("today");
+    if (k === "name-back") return go("today");
+    if (k === "name-open") { COMM.err = ""; return go("username"); }
+    if (k === "name-save") return void saveName();
+    if (k === "chat-send") return void sendChat();
     if (k === "notif-back") { notifWait = false; return go("today"); }
     if (k === "notif-ask") { notifWait = true; Mac.post("notif-ask"); return draw(); }
     if (k === "notif-check") { notifWait = false; if (notifOk()) return startFlow(); Mac.post("notif-status"); return toast("Still off. Turn them on in System Settings, then check again."); }
@@ -1856,6 +1959,8 @@
   function onInput(e) {
     const id = e.target.id;
     if (id === "v-plan" && draft) draft.plan = e.target.value;
+    else if (id === "v-name") COMM.nameDraft = e.target.value;
+    else if (id === "v-chat") COMM.text = e.target.value;
     else if (id === "v-own" && draft) draft.own = clampN(Math.round(+e.target.value || 40), 10, 120);
     else if (/^v-(sleep|sl|en)-[hm]$/.test(id)) { // typed sleep: keep the number, show it, no redraw while typing
       const pre = id.slice(0, -2), min = typedMin(pre), v = document.querySelector(`[data-val="${pre}"]`);
@@ -1938,7 +2043,7 @@
       else if (view === "signin") { view = wanted === "signin" ? "today" : wanted; draw(); if (S && (view === "live" || view === "break") && !tickT) { tickT = setInterval(tick, 1000); tick(); } }
       const msg = { ok: ME.signedIn ? `Signed in${firstName() ? ` as ${firstName()}` : ""}.` : "", denied: "You didn't sign in.", not_invited: "That Google account isn't in the test yet. Ask to join below, and the team will add you.", needed: "Sign in first, then connect your tracker.", error: "Sign-in didn't work. Please try again.", off: "Sign-in isn't switched on here yet." }[si] || "";
       if (msg) toast(msg);
-      if (ME.signedIn) cloudSync(false);
+      if (ME.signedIn) { cloudSync(false); commMe().then(() => { if (tabView()) draw(); }); }
     });
     if (S && (view === "live" || view === "break")) { tickT = setInterval(tick, 1000); tick(); } // (not while the sign-in screen is up)
     pushOpen = false;
@@ -1958,6 +2063,7 @@
     // a WHOOP sync in this browser (laptop): Today and setup follow it
     addEventListener("halftime:night", () => { if (tabView() || view === "setup") draw(); });
     Push.init();
+    setInterval(() => { if (document.visibilityState !== "visible") return; if (view === "community") loadChat(); else if (view === "board") loadBoard(); }, 60000); // no notifications: only while you look
     // back from Google or WHOOP (/api/fitbit-callback → /v2?fitbit=…, /api/whoop-callback → /v2?whoop=…): say what happened,
     // read the nights, tidy the address bar
     let justConnected = false;

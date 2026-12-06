@@ -521,3 +521,9 @@ Decided by Raghavan with the team; decision records `20-decisions/adr-002` to `a
 ### Supabase (SQL editor, once)
 Run the section of `tools/site/supabase.sql` headed `2026-12-01 · raghavan-feedback`, then the key line above.
 
+
+## Community, leaderboard and support (2026-12-05, ADR-007)
+- `site/api/community.js`: usernames, the chat and the leaderboard. Needs `HALFTIME_DB_KEY` (already set for profiles) and `OPENAI_API_KEY` (moderation). Without them it answers `off` and the app says the community isn't connected.
+- Points: `site/api/_points.js` (tests: `node tools/qa/community-test.mjs`). Moderation: `site/api/_moderate.js` (OpenAI `omni-moderation-latest`; refuses to post if the check can't run).
+- **Supabase (SQL editor, once):** run the section of `tools/site/supabase.sql` headed `2026-12-05 · community`.
+- Consent is version 6: everyone is asked again.

@@ -9,6 +9,8 @@ updated: 2026-12-03T12:15:00Z
 
 ## Recent Activity
 
+- [2026-12-05] **Community, leaderboard and support (ADR-007), on main.** Usernames for everyone; a moderated global chat and a points leaderboard for people who share; a Support tab with Columbia CPS (24/7). Alexa's PR #2 merged as `break-v2.1`, with the time-away rule kept. Pause, Extend, typed sleep, live stats and a colour key while studying; a tracker and Mac notifications are now required (ADR-006). **Waiting:** the 2026-12-05 SQL section in Supabase; Heramb to redeploy and rebuild the Mac download.
+
 - [2026-12-03] **Formula audit & revision of `break-v2`** (`site/assets/break.js`, `site/assets/v2.js`, `site/index.html`, `tools/qa/break-test.mjs`, `research/algo/ALG-01-break-v2/`). Fixed 7 defects against peer-reviewed sleep/cognitive/HRV evidence while keeping `v0`/`v1` untouched for historical replay and preserving `SelfTest.swift` invariants:
   - **Chronic sleep floor + cumulative debt:** personal baseline floored at `420` min (7 h AASM/SRS), recency-weighted 3-night accumulation (`lastShort + max(0, 0.45·priorShort − 0.50·lastSurplus)`) with partial recovery.
   - **Two-Process sleep pressure:** `P = 1 − (1−S)(1−W)(1−0.35·C)` with `C` biological night (`23:00–06:00`), compounding sleep debt, wake duration, and circadian low.

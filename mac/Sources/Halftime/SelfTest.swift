@@ -94,7 +94,7 @@ final class SelfTest {
             _ = await waitFor("location.pathname === '/v2'", 20)
         }
         // test speed, Halftime's timing in every session, a lower threshold so the suggestion comes sooner
-        _ = await js("localStorage.setItem('ht2-consent', JSON.stringify({ choice: 'decline', at: Date.now(), v: 5 })); localStorage.setItem('ht2-band', JSON.stringify('none')); localStorage.setItem('ht2-arms', JSON.stringify(Array(12).fill('halftime'))); localStorage.setItem('ht2-T', '0.25'); localStorage.setItem('ht2-apps-asked', 'true'); localStorage.removeItem('ht2-prefs'); true")
+        _ = await js("localStorage.setItem('ht2-consent', JSON.stringify({ choice: 'decline', at: Date.now(), v: 6 })); localStorage.setItem('ht2-band', JSON.stringify('none')); localStorage.setItem('ht2-arms', JSON.stringify(Array(12).fill('halftime'))); localStorage.setItem('ht2-T', '0.25'); localStorage.setItem('ht2-apps-asked', 'true'); localStorage.removeItem('ht2-prefs'); true")
         main.loadHome("/v2?speed=60")
         let ready = await until(25) { self.main.pageReady && self.app.session.signedIn }
         report["launchToReadySeconds"] = Date().timeIntervalSince(t0)
@@ -293,6 +293,13 @@ final class SelfTest {
         _ = await tap("privacy")
         _ = await tap("settings-back")
         check("Settings ‹ Back", await viewIs("today"))
+        // the community, the leaderboard and support (2026-12-05)
+        check("Community tab: for people who share", both(await tap("tab", "community"), (await waitFor("/For people who share with the team/.test(document.querySelector('main').textContent)", 3))))
+        check("Board tab: explains the points", both(await tap("tab", "board"), (await waitFor("/1 point per 12 minutes/.test(document.querySelector('main').textContent)", 3))))
+        check("Support tab: Columbia's 24/7 line", both(await tap("tab", "support"), (await waitFor("/212-854-2878/.test(document.querySelector('main').textContent) && /24 hours a day/.test(document.querySelector('main').textContent)", 3))))
+        await snapshot("08b-support")
+        await noOverflow("support tab")
+        _ = await tap("tab", "today")
         // the first-run step "Which apps pull you away?" (skippable)
         _ = await js("localStorage.removeItem('ht2-apps-asked'); true")
         app.startStudying()
