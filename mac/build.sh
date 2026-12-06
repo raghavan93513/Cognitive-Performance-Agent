@@ -11,9 +11,15 @@ BUILD="$(date -u +%y%m%d%H%M)"
 # UNIVERSAL=1 builds for Apple silicon and Intel in one app (release.sh uses it for the download). Each chip is built
 # on its own and joined with lipo, so it works with only the Command Line Tools (`swift build --arch a --arch b` needs Xcode).
 if [ "${UNIVERSAL:-}" = "1" ]; then
-  for A in arm64 x86_64; do swift build -c release --triple "$A-apple-macosx13.0" >/dev/null; done
+  # copy each chip's binary out as soon as it's built: newer SwiftPM puts both triples in one Products folder, so the
+  # second build would overwrite the first (lipo then sees x86_64 twice)
   BIN="$HERE/.build/universal/$EXE"; mkdir -p "$(dirname "$BIN")"
-  lipo -create -output "$BIN" "$(swift build -c release --triple arm64-apple-macosx13.0 --show-bin-path)/$EXE" "$(swift build -c release --triple x86_64-apple-macosx13.0 --show-bin-path)/$EXE"
+  for A in arm64 x86_64; do
+    swift build -c release --triple "$A-apple-macosx13.0" >/dev/null
+    cp "$(swift build -c release --triple "$A-apple-macosx13.0" --show-bin-path)/$EXE" "$BIN-$A"
+    lipo "$BIN-$A" -verify_arch "$A" || { echo "build: the $A build came out as $(lipo -archs "$BIN-$A")" >&2; exit 1; }
+  done
+  lipo -create -output "$BIN" "$BIN-arm64" "$BIN-x86_64"
 else
   swift build -c release
   BIN="$(swift build -c release --show-bin-path)/$EXE"
