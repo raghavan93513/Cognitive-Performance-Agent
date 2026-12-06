@@ -154,6 +154,12 @@ near("v2 a 5-minute break you take winds 60 back to 30", W2.afterBreak(60, 5), 3
 eq("v2 a 10-minute break you take is a full reset", W2.afterBreak(60, 10), 0);
 eq("v1 away time is unchanged (5 min winds 60 back to 40)", Math.round(V.afterBreak(60, 5, "away")), 40);
 eq("new sessions are labelled break-v2.1", W2.version, "break-v2.1");
+// the after-session slider: too soon (−1) → breaks later; too late (+1) → sooner; spot on (0) → no change
+eq("timing: too soon moves T up 0.04", B.adaptTiming(0.40, -1), 0.44);
+eq("timing: too late moves T down 0.04", B.adaptTiming(0.40, 1), 0.36);
+eq("timing: spot on leaves T alone", B.adaptTiming(0.40, 0), 0.4);
+eq("timing: halfway too soon moves T up 0.02", B.adaptTiming(0.40, -0.5), 0.42);
+eq("timing: T stays within 0.25–0.60", [B.adaptTiming(0.59, -1), B.adaptTiming(0.26, 1)], [0.6, 0.25]);
 eq("v1 numbers are unchanged (2 h last night: 44 min)", Math.round(V.fireMin(V.inputs({ nights: nightsOf([420, 420, 120]), key: K, nowMs: at2(14) }), 0.40)), 44);
 
 console.log(fails ? `\n${fails} FAILED` : "\nall passed");

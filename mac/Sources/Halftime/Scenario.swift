@@ -134,7 +134,7 @@ final class Scenario {
         _ = await until(4) { self.app.session.state == "live" }
         await tap("fb-skip")
         app.endSession()
-        await tap("end-yes"); await tap("fin", "yes"); await tap("done")
+        await tap("end-yes"); await tap("place", "yes"); await tap("ck-save"); await tap("done")
         await sleep(0.6)
         await shot("\(day)-5-today-after")
         report["todayAfter\(day)"] = await text()

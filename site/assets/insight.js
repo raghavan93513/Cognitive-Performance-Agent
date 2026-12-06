@@ -19,6 +19,7 @@
     if (i.distraction_min === 0 && studied >= 15) good.push("No time in your distraction apps this session.");
     if (i.busy > 0 && good.length < 2) good.push("You told Halftime when you were busy, so it asked again later instead.");
     if (i.focus_better > 0 && good.length < 2) good.push("Your focus felt better after the break.");
+    if (i.better_place === "yes" && good.length < 2) good.push("You said you were in a better place to study this session.");
     if (!good.length) good.push(studied > 0 ? `You started, and studied ${studied} minutes. Starting is the hard part.` : "You started a session. Starting is the hard part.");
 
     // one or two things to try

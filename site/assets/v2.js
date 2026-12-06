@@ -3,7 +3,7 @@
  * Four screens and a sheet:
  *   Today     "the two halves": last night on the left, today's studying on the right, one button (Start studying)
  *   Session   the timer and the one suggestion card (reasons, sources, how sure)
- *   Check-in  finished what you planned? (+ "how much did your phone pull you away?" when PHONE is on; + the study task once chosen)
+ *   Check-in  were you in a better place to study? + did the breaks come at the right time (a slider)? (2026-12-05; + the study task once chosen)
  *   Week      seven pairs of halves, the link sentence once there's enough, and your sessions
  *   Settings (2026-12-01, was the Sources & privacy sheet): account, where data lives, permissions, apps, reminders
  * First run: Today (labelled sample) → consent → "have a band?" → length → Start: 5 taps to a running timer.
@@ -780,7 +780,7 @@
       ...(S.distractMin != null && distractOn() ? { distract_min: S.distractMin } : {}),
       ...(S.bf ? { rule: S.bf.v, bf_t: S.bf.T, bf_t_after: S.bf.Tafter, bf_not_now: S.bf.dismissed, bf_self_early: S.bf.selfEarly, ...(S.bf.notNow ? { bf_busy: S.bf.notNow.busy, bf_not_tired: S.bf.notNow.not_tired, bf_skip: S.bf.notNow.skip } : {}) } : {}) });
     sflush(); endAsk = false;
-    checkin = { step: task().run ? "task" : "finished", task: null, finished: null, pull: null }; S.ck = checkin; save(); go("checkin");
+    checkin = { step: task().run ? "task" : "place", task: null, place: null, timing: null, pull: null }; S.ck = checkin; save(); go("checkin");
   }
   // a new tiredness rating (1–5) moves F, so the next break moves too (a card already on screen stays)
   function setRating(r, where) {
@@ -801,19 +801,22 @@
   }
   const task = () => TASKS[store.get("ht-task", "placeholder")] || TASKS.placeholder;
   function finishCheckin() {
-    sev("study_checkin", S.arm, { study: S.id, arm: S.arm, task: checkin.task || { id: task().id, score: null }, finished: checkin.finished, pull: checkin.pull });
+    const timing = checkin.timing == null ? null : Math.round(clampN(checkin.timing, -1, 1) * 100) / 100;
+    // the timing answer is the clearest signal for the threshold: when given, it replaces the indirect guess (break.js)
+    if (S.bf && timing != null && S.arm === "halftime") { S.bf.Tafter = BF.adaptTiming(S.bf.T, timing); S.bf.byTiming = true; if (SPEED === 1 && !DEMO) store.set("ht2-T", S.bf.Tafter); }
+    sev("study_checkin", S.arm, { study: S.id, arm: S.arm, task: checkin.task || { id: task().id, score: null }, place: checkin.place, timing, ...(checkin.needed ? { needed: checkin.needed } : {}), pull: checkin.pull, ...(S.bf ? { bf_t_after: S.bf.Tafter, by_timing: !!S.bf.byTiming } : {}) });
     sflush();
-    // not finished: the next session opens with the same work filled in (it stays on this device, never sent)
-    if (SPEED === 1) { if (S.plan && (checkin.finished === "no" || checkin.finished === "mostly")) store.set("ht2-carry", { plan: S.plan, at: Date.now(), finished: checkin.finished }); else store.del("ht2-carry"); }
+    // stopped well short of the plan: the next session opens with the same work filled in (it stays on this device, never sent)
+    if (SPEED === 1) { if (S.plan && S.minutes < S.planned * 0.9) store.set("ht2-carry", { plan: S.plan, at: Date.now(), finished: "no" }); else store.del("ht2-carry"); }
     const log = logList();
     // the longest stretch of study between breaks (Anika: "longest stretch" showed the whole session)
     const stretch = (() => { let from = S.startAt, best = 0; for (const b of [...(S.breaks || [])].sort((a, z) => a.startAt - z.startAt)) { best = Math.max(best, b.startAt - from); from = Math.max(from, b.endAt || b.startAt); } return Math.round((Math.max(best, (S.endAt || Date.now()) - from) * SPEED) / MIN); })();
     log.unshift({ id: S.id, n: S.n, arm: S.arm, startAt: S.startAt, minutes: S.minutes, stretch, planned: S.planned, extended: S.extended || 0, plan: S.plan, breaks: S.breaks.filter(isBreak).length, pauses: S.breaks.filter((b) => !isBreak(b)).length, awayN: S.awayN, awayMin: S.awayMin, distractMin: S.distractMin,
-      cue: S.cue ? { kind: S.cue.kind, response: S.cue.response || (S.cue.shownAt ? "seen" : "none") } : null, cues: S.cues, taken: S.taken, finished: checkin.finished, pull: checkin.pull, qa: SPEED !== 1,
-      ...(S.bf ? { bf: { v: S.bf.v, T: S.bf.T, Tafter: S.bf.Tafter, notNow: S.bf.dismissed, answers: S.bf.notNow, selfEarly: S.bf.selfEarly, rating: S.bf.rating, ratingStart: S.bf.ratingStart, fb: S.bf.fb } } : {}), ...(S.laptop ? { laptop: S.laptop } : {}) });
+      cue: S.cue ? { kind: S.cue.kind, response: S.cue.response || (S.cue.shownAt ? "seen" : "none") } : null, cues: S.cues, taken: S.taken, place: checkin.place, timing, pull: checkin.pull, qa: SPEED !== 1,
+      ...(S.bf ? { bf: { v: S.bf.v, T: S.bf.T, Tafter: S.bf.Tafter, notNow: S.bf.dismissed, answers: S.bf.notNow, selfEarly: S.bf.selfEarly, byTiming: !!S.bf.byTiming, rating: S.bf.rating, ratingStart: S.bf.ratingStart, fb: S.bf.fb } } : {}), ...(S.laptop ? { laptop: S.laptop } : {}) });
     store.set("ht2-log", log.slice(0, 120));
     const done = S; S = null; save(); checkin.done = done;
-    insight = { inputs: insightInputs(done, checkin.finished), text: null, by: "code", busy: false };
+    insight = { inputs: insightInputs(done, checkin.place), text: null, by: "code", busy: false };
     insight.text = window.HalftimeInsight ? HalftimeInsight.template(insight.inputs) : null;
     if (prefs().ai && ME.signedIn && !DEMO) askInsight(insight);
     go("done");
@@ -1456,6 +1459,21 @@
     const head = (k, title) => `<p class="kick">Check-in · ${n(k)} of ${total}</p><h1 class="title">${title}</h1>`;
     if (c.step === "task") return `${head(1, esc(T.title))}<p class="lead">${esc(T.intro)}</p><div id="v-task"></div>
       <div class="col">${T.run ? btn("Start", "task-run", "big") + btn("Skip this", "task-skip", "ghost") : btn("Continue", "task-skip", "big")}</div>`;
+    if (c.step === "place") {
+      const fixed = S.arm === "pomodoro", noBreak = !fixed && !(S.cues > 0) && !(S.taken > 0), v = c.timing == null ? 0 : Math.round(c.timing * 100);
+      const word = (x) => (x <= -60 ? "Too soon" : x <= -20 ? "A bit too soon" : x < 20 ? "Spot on" : x < 60 ? "A bit too late" : "Too late");
+      const q2 = S.minutes < 10 ? "" : noBreak
+        ? `<section class="card"><h2>No break was suggested. Should one have come?</h2><div class="row">${[["no", "No, I was fine"], ["yes", "Yes, I needed one"]].map(([k, l]) => `<button type="button" class="chip" data-s="needed" data-v="${k}" aria-pressed="${c.needed === k}">${l}</button>`).join("")}</div></section>`
+        : `<section class="card"><h2>Did the breaks come at the right time?</h2>
+          <input id="v-timing" class="slider" type="range" min="-100" max="100" step="5" value="${v}" aria-label="Break timing, from too soon to too late" aria-valuetext="${word(v)}">
+          <div class="sl-l"><span>Too soon</span><span>Spot on</span><span>Too late</span></div>
+          <p class="fine" id="v-timing-w">${c.timing == null ? "Slide to answer, or leave it." : `${word(v)}. ${fixed ? "Thanks: it helps compare fixed timers with Halftime's timing." : "Halftime will adjust your breaks next time."}`}</p></section>`;
+      return `${head(2, "How did this session go?")}
+        <section class="card"><h2>Were you in a better place to study in this session?</h2><div class="row">${[["yes", "Yes"], ["no", "No"], ["unsure", "Can't say"]].map(([k, l]) => `<button type="button" class="chip" data-s="place" data-v="${k}" aria-pressed="${c.place === k}">${l}</button>`).join("")}</div>
+          <p class="fine">Compared with how you usually study.</p></section>
+        ${q2}
+        <div class="col">${btn("Save", "ck-save", "big")}${btn("Skip", "ck-skip", "ghost")}</div>`;
+    }
     if (c.step === "finished") return `${head(2, "Did you finish what you planned?")}<p class="lead">${S.plan ? `You planned: <b>${esc(S.plan)}</b>. ` : ""}${S.minutes > S.planned ? `You studied ${dur(S.minutes)}, past the ${dur(S.planned)} you planned.` : `You studied ${dur(S.minutes)} of the ${dur(S.planned)} you planned.`}</p>
       <div class="col">${[["yes", "Yes"], ["mostly", "Mostly"], ["no", "No"]].map(([v, l]) => `<button type="button" class="btn pick" data-s="fin" data-v="${v}">${l}</button>`).join("")}</div>`;
     return `${head(3, "How much did your phone pull you away?")}<p class="lead">Your honest guess. Halftime can't see other apps, so this is the part only you know.</p>
@@ -1463,10 +1481,10 @@
   }
   // ---------- insights after a session (C3): built in code; reworded by AI only if "AI session summary" is on
   // The inputs are derived numbers only (never the name, email, notes or app names): the same list /api/insight keeps.
-  function insightInputs(s, finished) {
+  function insightInputs(s, place) {
     const n = nights().find((x) => x.date === L.dayOf(s.startAt)), u = L.usual(nights(), L.dayOf(s.startAt)), fb = (s.bf && s.bf.fb) || [];
     const o = { planned_min: s.planned, studied_min: Math.min(s.minutes, 900), breaks: (s.breaks || []).filter((b) => b.endAt).length, suggested: s.cues || 0, taken: s.taken || 0,
-      timing: s.arm === "pomodoro" ? "fixed" : "halftime", finished: finished || undefined };
+      timing: s.arm === "pomodoro" ? "fixed" : "halftime", better_place: place || undefined };
     if (s.bf && s.bf.notNow) Object.assign(o, { busy: s.bf.notNow.busy, not_tired: s.bf.notNow.not_tired, skipped: s.bf.notNow.skip });
     if (s.distractMin != null && distractOn()) o.distraction_min = s.distractMin;
     if (s.awayMin) o.away_min = s.awayMin;
@@ -1957,10 +1975,12 @@
       if (S.awayLong) { const i = S.breaks.map((x) => x.from).lastIndexOf("away"); if (i >= 0) S.breaks.splice(i, 1); S.awayLong = 0; sev("study_break", "away_was_study", { study: S.id, arm: S.arm }); }
       S.seenAt = Date.now(); S.hidAt = 0; save(); if (!tickT) tickT = setInterval(tick, 1000); return go(home()); }
     // check-in
-    if (k === "task-skip") { checkin.step = "finished"; save(); return go("checkin"); }
+    if (k === "task-skip") { checkin.step = "place"; save(); return go("checkin"); }
     if (k === "task-run") { const T = task(), el = root.querySelector("#v-task"), mine = checkin; root.querySelector(".col").hidden = true; taskRunning = true;
-      return Promise.resolve().then(() => T.run(el)).catch(() => null).then((r) => { taskRunning = false; if (checkin !== mine) return; checkin.task = r ? r : { id: T.id, score: null, skipped: true }; checkin.step = "finished"; save(); go("checkin"); }); }
-    if (k === "fin") { checkin.finished = v; if (!PHONE) return finishCheckin(); checkin.step = "pull"; save(); return go("checkin"); }
+      return Promise.resolve().then(() => T.run(el)).catch(() => null).then((r) => { taskRunning = false; if (checkin !== mine) return; checkin.task = r ? r : { id: T.id, score: null, skipped: true }; checkin.step = "place"; save(); go("checkin"); }); }
+    if (k === "place") { checkin.place = checkin.place === v ? null : v; save(); return draw(); }
+    if (k === "needed") { checkin.timing = v === "yes" ? 0.6 : 0; checkin.needed = v; save(); return draw(); } // no break came: "yes, I needed one" counts as a bit too late
+    if (k === "ck-save" || k === "ck-skip") { if (k === "ck-skip") { checkin.place = checkin.place || null; checkin.timing = null; } if (!PHONE) return finishCheckin(); checkin.step = "pull"; save(); return go("checkin"); }
     if (k === "pull") { checkin.pull = v; return finishCheckin(); }
     if (k === "sus-start") { susA = []; return go("sus"); }
     if (k === "sus") { if (!susA) return; susA.push(+v); if (susA.length === SUS.length) { store.set("ht2-sus-done", true); sev("study_sus", String(susScore(susA)), { answers: susA, sessions: logList().length }); sflush(); } return go("sus"); }
@@ -1974,6 +1994,11 @@
     const id = e.target.id;
     if (id === "v-plan" && draft) draft.plan = e.target.value;
     else if (id === "v-name") COMM.nameDraft = e.target.value;
+    else if (id === "v-timing" && checkin) {
+      const x = +e.target.value; checkin.timing = x / 100;
+      const word = x <= -60 ? "Too soon" : x <= -20 ? "A bit too soon" : x < 20 ? "Spot on" : x < 60 ? "A bit too late" : "Too late";
+      e.target.setAttribute("aria-valuetext", word); const w = document.getElementById("v-timing-w"); if (w) w.textContent = `${word}. ${S && S.arm === "pomodoro" ? "Thanks: it helps compare fixed timers with Halftime's timing." : "Halftime will adjust your breaks next time."}`;
+    }
     else if (id === "v-chat") COMM.text = e.target.value;
     else if (id === "v-own" && draft) draft.own = clampN(Math.round(+e.target.value || 40), 10, 120);
     else if (/^v-(sleep|sl|en)-[hm]$/.test(id)) { // typed sleep: keep the number, show it, no redraw while typing
@@ -2038,7 +2063,7 @@
     if (S && S.hidAt) { // the app was closed or reloaded mid-session: that time was out of view, unless it was left overnight (the stale screen asks)
       const now = Date.now(), stale = (now - S.seenAt) * SPEED > 45 * MIN && sessMin(now) > S.planned + 90;
       closeAway(stale ? Math.max(S.hidAt, S.seenAt) : now); save(); }
-    if (S && S.phase === "checkin") { checkin = S.ck || { step: "finished", task: null, finished: null, pull: null }; S.ck = checkin; view = "checkin"; }
+    if (S && S.phase === "checkin") { checkin = S.ck || { step: "place", task: null, place: null, timing: null, pull: null }; if (checkin.step === "finished") checkin.step = "place"; S.ck = checkin; view = "checkin"; }
     else if (S) { view = home(); cardOpen = !!(S.cue && S.cue.shownAt && !S.cue.done); }
     const t = Qs.get("tab"); if (!S && t === "week") view = "week";
     if (!PHONE && !COMPUTER && !DEMO) { view = "laptoponly"; booted = true; draw(); screen(view); return; } // phone parts off

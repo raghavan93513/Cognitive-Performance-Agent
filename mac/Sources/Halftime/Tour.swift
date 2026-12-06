@@ -143,7 +143,7 @@ final class Tour {
         await step("end-ask", ok: await waitFor("document.querySelector('[data-s=\"end-yes\"]')", 2), expect: "asks before ending")
         _ = await tap("end-yes")
         await step("check-in", ok: await waitFor("window.V2.view() === 'checkin'", 3), expect: "did you finish what you planned?")
-        _ = await tap("fin", "mostly")
+        _ = await tap("place", "yes"); _ = await tap("ck-save")
         await step("session-saved", ok: await waitFor("window.V2.view() === 'done'", 3), expect: "what was kept, breaks, which timer")
         _ = await tap("done")
         await step("today-after-one-session", expect: "Today with a session and a typed night")
@@ -155,13 +155,13 @@ final class Tour {
         await step("fixed-timer-session", expect: "says it's the fixed 25/5 timer")
         let pomo = await until(40) { self.state == "card" }
         await step("fixed-timer-card", ok: pomo, expect: "25 minutes done. Take 5?")
-        _ = await tap("keep"); app.endSession(); _ = await tap("end-yes"); _ = await tap("fin", "yes")
+        _ = await tap("keep"); app.endSession(); _ = await tap("end-yes"); _ = await tap("place", "yes"); _ = await tap("ck-save")
         _ = await waitFor("window.V2.view() === 'done'", 3); _ = await tap("done")
 
         // 7. a third session (the survey offer used to come up here)
         app.startStudying(); _ = await waitFor("window.V2.view() === 'setup'", 4)
         _ = await tap("len", "30"); _ = await tap("begin"); await sleep(4)
-        app.endSession(); _ = await tap("end-yes"); _ = await tap("fin", "yes")
+        app.endSession(); _ = await tap("end-yes"); _ = await tap("place", "yes"); _ = await tap("ck-save")
         // the survey offer was removed (Heramb, 2026-12-01): a third session's Done screen has only Done
         await step("no-survey-offer", ok: await waitFor("!document.querySelector('[data-s=\"sus-start\"]') && !!document.querySelector('[data-s=\"done\"]')", 4), expect: "Done only, no survey offer")
         _ = await tap("done")
@@ -185,7 +185,7 @@ final class Tour {
         _ = await js("(() => { const S = JSON.parse(localStorage.getItem('ht2-session')); S.startAt -= 4 * 3600000; S.seenAt -= 2 * 3600000; localStorage.setItem('ht2-session', JSON.stringify(S)); return true; })()")
         app.main.loadHome("/v2?speed=60"); _ = await until(10) { self.app.main.pageReady }; await sleep(1)
         await step("left-running", ok: await waitFor("window.V2.view() === 'stale'", 4), expect: "Still studying? asks instead of counting the night")
-        _ = await tap("stale-stop"); _ = await tap("fin", "no"); _ = await tap("done")
+        _ = await tap("stale-stop"); _ = await tap("place", "yes"); _ = await tap("ck-save"); _ = await tap("done")
 
         // 10. Stop for tonight, as a tired evening (sleep typed short, hours studied)
         _ = await js("(() => { const k = new Date(); k.setHours(12); const key = k.toLocaleDateString('en-CA'); const n = JSON.parse(localStorage.getItem('ht2-nights') || '[]').filter((x) => x.date !== key); n.push({ date: key, sleepMin: 280 }); localStorage.setItem('ht2-nights', JSON.stringify(n)); return true; })()")
@@ -205,7 +205,7 @@ final class Tour {
         _ = await tap("stale-go")
         let kept = await waitFor("window.V2.view() === 'live' && !(JSON.parse(localStorage.getItem('ht2-session')).breaks || []).some((b) => b.from === 'away')", 3)
         await step("still-going", ok: kept, expect: "the hour counts as study (on paper), no away break")
-        app.endSession(); _ = await tap("end-yes"); _ = await tap("fin", "yes"); _ = await tap("done")
+        app.endSession(); _ = await tap("end-yes"); _ = await tap("place", "yes"); _ = await tap("ck-save"); _ = await tap("done")
 
         // 12. offline
         app.main.showOffline(from: Config.url("/v2")) // what the app shows when it can't reach the site

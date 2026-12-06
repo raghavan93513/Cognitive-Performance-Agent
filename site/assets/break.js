@@ -76,6 +76,11 @@
     return [row("D", D(studyMin)), row("S", inp.S), row("F", inp.F), row("H", inp.H)];
   }
   /* between sessions only: "Not now" means too early (T up), a break taken before B reached T means too late (T down) */
+  /* the after-session question "Did the breaks come at the right time?" (2026-12-05, Raghavan): a slider from too soon
+   * (−1) through spot on (0) to too late (+1). Too soon → breaks later next time (T up); too late → sooner (T down), by
+   * up to 0.04, within [0.25, 0.60]. When answered, it replaces the indirect guess below (Not now taps, early breaks). */
+  const TIMING_STEP = 0.04;
+  const adaptTiming = (T, timing) => r2(clip((T == null ? T0 : T) - TIMING_STEP * clip(+timing || 0, -1, 1), TMIN, TMAX));
   const adapt = (T, { dismissed = false, selfEarly = false } = {}) => r2(clip((T == null ? T0 : T) + (dismissed ? STEP : 0) - (selfEarly ? STEP : 0), TMIN, TMAX));
 
   /* ---------- break-v1 (2026-12-01, approved by Heramb): the Mac's laptop data linked to the wearable's.
@@ -238,5 +243,5 @@
   const v2 = { version: V2, W: W2, PK: PK2, DEBT_CAP: DEBT_CAP2, USUAL_FLOOR: USUAL_FALLBACK, PRIOR_W, RECOV_EFF, HRV_NEED: HRV_NEED2, HRV_SD_FLOOR, FLOOR: FLOOR2, BUSY_MIN, AWAKE0, AWAKE_SPAN, DAY0, DAY_SPAN, RECOVER: RECOVER2, AWAY_GRACE, hoursAwake, circadianNight, sleep: sleepV2, hrv: hrvV2, inputs: inputsV2, at: atV2, load: (t, inp) => atV2(t, inp).D, score: scoreV2, fireMin: fireMinV2, afterBreak: afterBreakV2, parts: partsV2, breakLen, countsAsTooEarly };
 
   root.HalftimeBreak = { version: VERSION, W, TREF, T0, TMIN, TMAX, STEP, FLOOR, NOT_NOW, BREAK_MIN, DEBT_CAP,
-    sleep, hrv, fatigue, inputs, fixed, D, score, fireMin, parts, adapt, addDays, v1, v2 };
+    sleep, hrv, fatigue, inputs, fixed, D, score, fireMin, parts, adapt, adaptTiming, TIMING_STEP, addDays, v1, v2 };
 })(typeof window !== "undefined" ? window : globalThis);

@@ -25,6 +25,8 @@ final class SelfTest {
     private var web: WKWebView { main.webView }
     private var fake: FakeIdle { app.away.idle as! FakeIdle }
     private var fakeFront: FakeFrontmost { app.distraction.source as! FakeFrontmost }
+    /// after 11 pm (or before 5 am) the card is "stop for tonight" by design (v2.js lateStop)
+    private var lateNight: Bool { let h = Calendar.current.component(.hour, from: Date()); return h >= 23 || h < 5 }
 
     func start() {
         Task { @MainActor in
@@ -189,7 +191,8 @@ final class SelfTest {
         fake.seconds = 0
         let card = await until(120) { self.state == "card" }
         check("the suggestion comes up with the window hidden", card, card ? state : String(describing: await ses("JSON.stringify({ cue: S.cue, brk: S.brk, open: (S.breaks || []).filter((b) => !b.endAt), dis: S.distract, now: Date.now() })") ?? ""))
-        check("it arrives as a notification", app.notificationLog.contains { $0.title == "Consider a break?" }, app.notificationLog.map { $0.title })
+        // after 11 pm (or before 5 am) the card is "stop for tonight" by design (v2.js lateStop), so either title is right
+        check("it arrives as a notification", app.notificationLog.contains { $0.title == "Consider a break?" || (lateNight && $0.title.contains("stop for tonight")) }, app.notificationLog.map { $0.title })
         check("menu bar says Break? with the full-colour mark", app.statusTitle == "Break?" && app.status.button?.image?.isTemplate == false, app.statusTitle)
         if let n = app.notificationLog.first(where: { $0.title == "Consider a break?" }) { report["notificationBody"] = n.body }
         main.show()
@@ -255,8 +258,10 @@ final class SelfTest {
     @MainActor private func sweep() async {
         guard let window = main.window else { return }
         // check-in → done → Today
-        check("check-in: Did you finish what you planned?", await viewIs("checkin"))
-        _ = await tap("fin", "mostly")
+        check("check-in: How did this session go?", await viewIs("checkin"))
+        check("check-in: better place to study, and break timing", await waitFor("/better place to study/.test(document.querySelector('main').textContent) && (document.getElementById('v-timing') || document.querySelector('[data-s=\"needed\"]'))", 3))
+        _ = await tap("place", "yes")
+        _ = await tap("ck-save")
         check("check-in answered: session saved", await viewIs("done"))
         check("Insights: what went well first, then what to try", await waitFor("(() => { const t = document.querySelector('main').textContent; return /Insights/.test(t) && t.indexOf('What went well') < t.indexOf('To try next time') && /Built in code/.test(t); })()", 3))
         await snapshot("07-done")
@@ -398,7 +403,9 @@ final class SelfTest {
             check("See why opens the five rows, the research and how it was picked", await waitFor("document.querySelectorAll('.evs .ev').length === 7 && /Research behind it/.test(document.querySelector('.evs').textContent)", 2))
             check("See why: sleep pressure has its own row (v2)", await waitFor("/2 · Sleep pressure/.test(document.querySelector('.evs').textContent) && /Formula break-v2/.test(document.querySelector('.evs').textContent)", 1))
             check("the card shows research behind it, with a source (Evidence agent)", await waitFor("!!document.querySelector(\".scard .evd a[href^='https://doi.org/']\")", 2))
+            if lateNight { check("late at night the card offers Stop for tonight first", await waitFor("!!document.querySelector(\"[data-s='stop-tonight']\")", 2)) } else {
             check("the card suggests a break length you can change", await waitFor("document.querySelectorAll('[data-s=\"len-pick\"]').length === 4 && !!document.querySelector('[data-s=\"len-pick\"][aria-pressed=\"true\"]')", 2))
+            }
             await snapshot("11-see-why")
             _ = await tap("why")
             _ = await tap("wrong-open")
@@ -440,7 +447,10 @@ final class SelfTest {
         // end from the menu bar, through the check-in
         check("menu bar ▸ End Session…", both(menuItem("End Session…"), (await waitFor("document.querySelector('[data-s=\"end-yes\"]')", 3))))
         _ = await tap("end-yes")
-        _ = await tap("fin", "yes")
+        _ = await tap("place", "yes")
+        _ = await js("(() => { const r = document.getElementById('v-timing'); if (!r) return false; r.value = '-100'; r.dispatchEvent(new Event('input', { bubbles: true })); return true; })()")
+        _ = await tap("ck-save")
+        check("timing 'too soon' moves the threshold up by 0.04", ((await js("(() => { const l = JSON.parse(localStorage.getItem('ht2-log'))[0]; return l.timing === -1 && l.bf.byTiming && Math.abs(l.bf.Tafter - (l.bf.T + 0.04)) < 0.001; })()") as? Bool) ?? false), (await js("JSON.stringify((JSON.parse(localStorage.getItem('ht2-log'))[0] || {}).bf)")) ?? "")
         _ = await tap("done")
         check("back on Today after the second session", await viewIs("today") && state == "none")
         let twoKept = await waitFor("/2 sessions/.test(document.querySelector('main').textContent)", 2)

@@ -11,7 +11,7 @@ const NUM = {
   first_break_min: [0, 600], break_len_min: [0, 60], focus_better: [0, 20], focus_same: [0, 20], focus_worse: [0, 20],
   studied_before_min: [0, 900],
 };
-const ENUM = { finished: ["yes", "mostly", "no"], timing: ["halftime", "fixed"] };
+const ENUM = { finished: ["yes", "mostly", "no"], better_place: ["yes", "no", "unsure"], timing: ["halftime", "fixed"] };
 
 /** Keep only the allowed fields, as rounded numbers or fixed words. Anything else is dropped. */
 export function cleanInputs(x) {
