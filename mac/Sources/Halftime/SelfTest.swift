@@ -339,7 +339,7 @@ final class SelfTest {
         _ = await tap("collected")
         check("Everything that's collected: consent, with the Mac lines", both(await viewIs("consent"), (await waitFor("/Time away from this Mac\\./.test(document.querySelector('main').textContent) && /Kept only on this Mac/.test(document.querySelector('main').textContent)", 2))))
         _ = await tap("consent-back")
-        check("consent ‹ Back", await waitFor("window.V2.view() !== 'consent'", 3))
+        check("consent ‹ Back returns to Settings (U3)", await waitFor("window.V2.view() === 'settings'", 3))
         if !(await viewIs("today", 1)) { app.goToday(); _ = await viewIs("today") }
         _ = await tap("privacy")
         _ = await tap("band-change")

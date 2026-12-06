@@ -9,7 +9,7 @@ lifecycle: draft
 lifecycle_changed: 2026-11-14
 tier: supporting
 created: 2026-11-14T21:30:00Z
-updated: 2026-12-06T22:30:00Z
+updated: 2026-12-07T00:30:00Z
 ---
 
 # ICP_6 — Ethan Park (he/him)
@@ -54,7 +54,7 @@ Marked at the Mac 4-day test (2026-12-07, simulated; report: Claude artifact "Et
 - ⬜ worse: short sleep called "usual" (7 h floor vs his own usual on the same screen)
 - 🆕 new: notify at the planned end with the window hidden; plan % that ignores extensions and interruptions; no forced username or locked tabs for non-sharers; a download link instead of curl | bash
 
-Fixes after the Mac 4-day test (2026-12-06, Heramb, in code; not yet re-tested by Ethan): one "usual sleep" (his own) with "under 7 h" where the floor applies; a notice at the planned end; plan % against the starting plan, shown only with 3+ days a side; username, Community and Board only for sharers; Delete signs out; an install link on the landing page (still `curl | bash`). Open for the team: the 50/10 timer on study minutes (L6/L7), a signed download.
+Fixes after the Mac 4-day test (2026-12-06, Heramb, in code; not yet re-tested by Ethan): one "usual sleep" (his own) with "under 7 h" where the floor applies; a notice at the planned end; plan % against the starting plan, shown only with 3+ days a side; username, Community and Board only for sharers; Delete signs out; an install link on the landing page (still `curl | bash`). Third batch (2026-12-07, Heramb, in code; not re-tested): an overrun break counts as break; one "studied today"; the meter says what a break can't lower; why the threshold moved; a late-night "Time to stop for tonight?" with a bedtime from his own wake time and usual sleep (no calendar yet); a short-night + tired hint at setup; "you took X of Y" under How sure; What's collected returns to Settings; "Pick for me (random)"; the Mac guide matches the app. Open for the team: the 50/10 timer on study minutes (L6/L7), the morning workout from WHOOP (new data), dropping mouse paths and a retention date, a signed download.
 
 ## Related
 - [[03-users/personas/icp-personas|The ICP panel]] · `ICP testing/` (round reports)

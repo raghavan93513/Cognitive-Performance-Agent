@@ -23,6 +23,7 @@ struct Session {
     var cardTitle = ""
     var cardBody = ""
     var cardBreakMin = 0
+    var cardKind = ""           // "keep" late at night: "Time to stop for tonight?" (no break to start)
     var breakEndAt: Date?
     var paused = false          // a pause (no set end), not a break (2026-12-05)
     var todayMin = 0
@@ -43,7 +44,7 @@ struct Session {
         B = num("B"); T = num("T")
         cueAt = date("cueAt")
         if let c = b["cue"] as? [String: Any] { cueId = c["id"] as? String ?? ""; cueTitle = c["title"] as? String ?? ""; cueBody = c["body"] as? String ?? "" }
-        if let c = b["card"] as? [String: Any] { cardTitle = c["title"] as? String ?? ""; cardBody = String((c["body"] as? String ?? "").prefix(300)); cardBreakMin = Int((c["breakMin"] as? NSNumber)?.doubleValue ?? 0) }
+        if let c = b["card"] as? [String: Any] { cardTitle = c["title"] as? String ?? ""; cardBody = String((c["body"] as? String ?? "").prefix(300)); cardBreakMin = Int((c["breakMin"] as? NSNumber)?.doubleValue ?? 0); cardKind = c["kind"] as? String ?? "" }
         breakEndAt = date("breakEndAt")
         paused = b["paused"] as? Bool ?? false
         todayMin = Int(num("todayMin") ?? 0)
@@ -282,6 +283,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenu
         distraction.speed = s.speed
         distraction.active = s.state == "live" || s.state == "card" // not on a break, and not while away
         if !s.running || s.state == "break" { if away.awaySince != nil { away.reset() } }
+        if before.state == "break" && (s.state == "live" || s.state == "card") { away.breakRanOut() } // L4: still away when it ended?
         // laptop minutes (off unless turned on): counted from the session's start to its end, never outside one
         if s.running && !s.id.isEmpty && s.state != "stale" { laptop.start(id: s.id, speed: s.speed); laptop.setState(s.state) }
         else if before.running && !s.running { laptop.finish(true) }
@@ -305,7 +307,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenu
                 // the card's own words, worked out when it came up: a re-ask or a card after your own break never
                 // repeats old minutes (Anika's week, 2026-12-01). The words sent ahead are the fallback.
                 let body = !s.cardBody.isEmpty ? s.cardBody : !before.cueBody.isEmpty ? before.cueBody : "Open Halftime to see why."
-                notify(id: id, title: s.cardTitle.isEmpty ? "Consider a break?" : s.cardTitle, body: body, category: "cue")
+                notify(id: id, title: s.cardTitle.isEmpty ? "Consider a break?" : s.cardTitle, body: body, category: s.cardKind == "keep" ? "" : "cue", kind: "cue")
             } else if notifiedCue != id && !rehearsal {
                 // no banner for this one: say why, so the team can tell "not sent" from "not seen" (2026-12-01)
                 notifiedCue = id
@@ -688,9 +690,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenu
             info(s.cardTitle.isEmpty ? "Consider a break?" : s.cardTitle, big: true)
             if !notifiedBody.isEmpty { info(notifiedBody, dim: true) }
             menu.addItem(.separator())
-            act(s.cardBreakMin > 0 ? "Start \(s.cardBreakMin)-Minute Break" : "Start Break", #selector(takeSuggested))
-            act("Not Now", #selector(notNow))
-            act("See Why in Halftime", #selector(seeWhy))
+            if s.cardKind == "keep" { act("Open Halftime", #selector(seeWhy)) } else {
+                act(s.cardBreakMin > 0 ? "Start \(s.cardBreakMin)-Minute Break" : "Start Break", #selector(takeSuggested))
+                act("Not Now", #selector(notNow))
+                act("See Why in Halftime", #selector(seeWhy))
+            }
             menu.addItem(.separator())
             act("End Session…", #selector(endSession), "e")
         case "break" where s.paused:

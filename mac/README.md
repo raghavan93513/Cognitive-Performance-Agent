@@ -45,7 +45,7 @@ session).
 | Menu bar | The pill mark and the study clock. The menu shows the break score and when the next suggestion is due, plus Take a Break · End Session. While a suggestion waits, the mark turns into the coloured logo and says "Break?" |
 | Notifications | "Consider a break?" with Start break and Not now, and "Break's over". Only when you're not looking at Halftime, and never while you're away |
 | Sign-in | Google, WHOOP and Fitbit in the system sign-in sheet, then `/api/native` sets the usual sealed cookie in the app |
-| Menus | ⌘N start studying · ⌘B 5-minute break · ⇧⌘B 15-minute break · ⌘E end session · ⌘1 ⌘2 Today, Week · ⌘, Sources & privacy · ⌘R reload · ⌘+ ⌘− ⌘0 text size |
+| Menus | ⌘N start studying · ⌘B 5-minute break · ⇧⌘B 15-minute break · ⌘E end session · ⌘1 ⌘2 Today, Week · ⌘, Settings · ⌘R reload · ⌘+ ⌘− ⌘0 text size |
 | Offline | "Can't reach Halftime", and it reopens by itself when the connection is back |
 
 ## Laptop minutes (team test, off by default)

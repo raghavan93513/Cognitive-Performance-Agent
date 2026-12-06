@@ -87,6 +87,14 @@ final class AwayWatcher {
         }
     }
 
+    /// L4 (Ethan, days 1–2): a break just ran out. If nobody has touched the Mac for a while (or it's locked), they're
+    /// still on the break: say "away" from now, so the page counts the overrun as part of the break, not as study.
+    func breakRanOut(now: Date = Date()) {
+        guard active, awaySince == nil else { return }
+        if lockedAt != nil { begin(now, "lock"); return }
+        if idle.secondsSinceInput() >= max(1, 30 / max(1, speed)) { begin(now, "idle") }
+    }
+
     // MARK: Lock and sleep
 
     func locked(at: Date = Date()) {
