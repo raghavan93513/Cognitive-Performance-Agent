@@ -290,7 +290,6 @@ body.has-stick main{padding-bottom:calc(env(safe-area-inset-bottom,0px) + 190px)
 .lb tr.me td{background:#E9F6F0;font-weight:600}
 .callbig{display:block;margin-top:12px;font:500 2rem/1.1 var(--mono);color:var(--ink);text-decoration:none}
 .tabs button{white-space:nowrap}
-@media (max-width:560px){html.mac-app .tabs button{padding-left:8px;padding-right:8px;font-size:.8125rem}html.mac-app .tabs button svg{display:none}}
 .row.lens{gap:6px;margin-top:12px}.row.lens .chip{min-height:36px;padding:0 12px;font-size:.875rem}
 .bar{position:relative;flex:1;min-width:24px;height:10px;border-radius:5px;background:var(--track)}
 .bar i{position:absolute;left:0;top:0;bottom:0;border-radius:5px;background:var(--ink)}
@@ -366,6 +365,8 @@ html.mac-app .toast{bottom:24px}
 .days{list-style:none;margin:14px 0 6px;padding:0;display:grid;gap:6px}.days li{display:grid;grid-template-columns:4.5em 1fr auto;gap:10px;align-items:baseline;font-size:14px}.days .dd{color:var(--ink-2,#555)}.days b small{font-weight:400;color:var(--ink-2,#555)}.early{display:inline-block;margin:10px 0 0;padding:2px 8px;border-radius:999px;font-size:12px;background:var(--line,rgba(0,0,0,.08))}
 .cmp.three{grid-template-columns:repeat(3,1fr)}
 .ownrow{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:12px 0 0}.ownrow .num{width:5.5em;text-align:center}
+/* five tabs in a narrow Mac window (2026-12-05): last, so it wins over the Mac tab rule above */
+@media (max-width:560px){html.mac-app .tabs button{padding-left:8px;padding-right:8px;font-size:.8125rem}html.mac-app .tabs button svg{display:none}}
 </style>
 </head>
 <body data-view="today">
