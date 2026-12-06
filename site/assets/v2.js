@@ -1237,6 +1237,8 @@
     rows.push(ev("3 · How tired you said you are", i.F == null ? "not rated" : `${S.bf.rating} of 5`, i.F == null ? "optional · not used, so it adds 0" : `${RATE_WORDS[S.bf.rating]} · ${adds("F", `(${S.bf.rating} − 1) ÷ 4`)}`));
     rows.push(ev("4 · Studied today", dur(earlier + t), `${MAC ? "active minutes on this Mac" : "your sessions today"}${priorToday() ? `, with ${hm(priorToday())} before Halftime` : ""} · ${adds("L", `(${earlier + Math.round(t)} − 120) ÷ 240`)}`));
     rows.push(ev("5 · HRV last night", i.H == null ? "not used" : `${hv.hrv} ms`, i.H == null ? (hv.why === "learning" ? `learning your usual: ${hv.have} of ${hv.need} nights` : "needs a WHOOP or Fitbit connected") : hv.z < -0.5 ? `your usual ${hv.usualHrv} ms, ${hv.z.toFixed(1)} SD · ${adds("H", `(${(-hv.z).toFixed(1)} − 0.5) ÷ 1.5`)}` : `your usual ${hv.usualHrv} ms, ${hv.z.toFixed(1)} SD (within 0.5 SD of usual, so adds 0)`));
+    { const E = window.HalftimeEvidence, f = E && E.finding(c && c.lenBy && c.lenBy !== "time" ? c.lenBy : "time"), g = E && E.finding("length");
+      if (f) rows.push(ev("Research behind it", f.strength, `${esc(f.text)} ${esc(f.source)} (evidence ${esc(f.e)})${g && c && c.breakMin > 10 ? ` · ${esc(g.text)} ${esc(g.source)}` : ""}`)); }
     rows.push(ev("How the moment and length were picked", `B ${B.toFixed(3)} · T ${S.bf.T.toFixed(2)}`, `B adds rows 1–5. When B reaches your threshold T (after at least 15 active min), Halftime suggests a break. ${c && c.breakMin ? `${c.breakMin} minutes${LEN_WHY[c.lenBy] ? ` because ${LEN_WHY[c.lenBy]}` : ""}: 10, 15 or 20 by composite fatigue load.` : ""} Formula ${V2.version}, plain code. Sleep counts most and HRV least, from the research.`));
     return `<div class="evs">${rows.join("")}</div>`;
   }
@@ -1270,6 +1272,14 @@
     rows.push(`<div class="ev"><span class="k">How the moment was picked</span><span class="v">rule ${RULE.version}</span><span class="m">${steps}. The same rule for everyone, in plain code.</span></div>`);
     return `<div class="evs">${rows.join("")}</div>`;
   }
+  // the Evidence agent's part of the card: one approved research finding for the main reason, with its source, and
+  // what happened after your own past breaks (evidence.js; plain code, it can't invent a study)
+  function evidenceHtml(reason) {
+    const E = window.HalftimeEvidence; if (!E) return "";
+    const f = E.finding(reason) || E.finding("time"), h = E.history(logList(), reason, nights());
+    if (!f && !h) return "";
+    return `<div class="evd" data-attn="v2-evidence"><p class="tag">Why it helps</p>${f ? `<p>${esc(f.text)} <a href="${esc(f.link)}" target="_blank" rel="noopener">${esc(f.source)}</a></p>` : ""}${h ? `<p class="mine">${esc(h.text)}</p>` : ""}</div>`;
+  }
   function cardHtml() {
     const c = S.cue, now = c.shownAt || Date.now(), since = dur(sessMin(now) - sessMin(lastBreakEnd()));
     const late = c.via !== "app" && (now - c.at) * SPEED > 2 * MIN ? `from ${clock(c.at)}` : "";
@@ -1288,6 +1298,7 @@
       <p class="why">This session uses a <b>fixed timer</b>${S.timer && S.timer !== "pick" && S.timer !== "qa" ? " you picked" : ""}, not Halftime's own timing: a break every ${PW()} minutes, whatever your night was.</p>
       <div class="acts"><button type="button" class="a yes" data-s="take">Start break</button><button type="button" class="a no" data-s="keep">Skip it</button></div>
       <div class="links"><button type="button" data-s="wrong-open">Looks wrong</button>${talk}</div>`;
+    let evReason = "time"; // the card's main reason, for the Evidence agent (evidence.js)
     if (c.kind === "consider") {
       const i = S.bf.inp, sinceC = dur(c.since != null ? c.since : sinceBreakMin()), bits = [];
       if (isTimed()) { // break-v1/v2: X active min, then only the parts that apply (numbers match the See why rows)
@@ -1298,6 +1309,8 @@
         else if (p.P > 0 && !fromS && (p.C || 0) > 0) bits.push(`it's late in your biological night<span class="nw">${num(2, "sleep pressure")}</span>`);
         if (L.value > 0) bits.push(`you've studied <b>${hm((i.A0 || 0) + t)}</b> today<span class="nw">${num(nL, "studied today")}</span>`);
         if (i.F > 0) bits.push(`you rated your tiredness <b>${S.bf.rating} of 5</b><span class="nw">${num(nF, "how tired you said you are")}</span>`);
+        // the biggest reason after time itself: what the length was chosen for, else the largest raised input
+        evReason = c.lenBy && c.lenBy !== "time" ? c.lenBy : p.P > 0.15 ? (fromS ? "sleep" : (p.W || 0) > 0 ? "awake" : "late") : (i.F || 0) >= 0.5 ? "tired" : L.value > 0.25 ? "day" : (i.H || 0) > 0.5 ? "hrv" : "time";
         if (i.H > 0) bits.push(`last night's HRV was below your usual<span class="nw">${num(5, "HRV last night")}</span>`);
         const real = c.real != null ? c.real : realSince(), carried = Math.round(t) - Math.round(real) >= 2; // a short break left part of the load
         // laptop minutes (team test): drift brings the card early when the score is close, and the card says so plainly
@@ -1324,6 +1337,7 @@
       return `<div class="status"><span>Halftime · ${isTimed() ? `${Math.round(c.real != null ? c.real : realSince())} active min` : `${dur(sessMin(c.at))} in`}</span><span>${late || (c.repeat ? "asking again" : "")}</span></div>
       <h2 class="q">${cueHead(c)}</h2><p class="subq">${subq}</p><p class="why">${why}</p>
       ${isV2() && !stop ? `<div class="row lens" role="group" aria-label="Break length">${[5, 10, 15, 20].map((m) => `<button type="button" class="chip" data-s="len-pick" data-v="${m}" aria-pressed="${c.breakMin === m}">${m} min</button>`).join("")}</div>` : ""}
+      ${evidenceHtml(evReason)}
       <p class="sure"><span class="tag">How sure</span><span>${bfSureLine()}</span></p>
       ${whyOpen ? bfRows(c) : ""}
       <div class="acts">${acts}</div>

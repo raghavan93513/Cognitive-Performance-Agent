@@ -87,7 +87,7 @@ flowchart TD
 **3. Decision engine** (plain code in `site/assets/break.js` and `site/assets/v2.js`; no AI)
 - **Signal:** the break score B = 0.60 × study clock + 0.15 × sleep pressure + 0.10 × tiredness + 0.10 × studied today + 0.05 × HRV drop (formula `break-v2.1`; evidence in the wiki).
 - **Policy engine:** turns the score into action. Suggest a break when B reaches your threshold, never before 15 minutes, ask again once, "Busy" asks in 10 minutes, Stop for tonight late at night, length 10, 15 or 20 minutes, and time away rests less than a real break.
-- **Evidence:** "See why" lists every input, its value and what it adds, so each suggestion shows its reason and source.
+- **Evidence agent** (`site/assets/evidence.js`, plain code): adds "Why it helps" to the card: one research finding for the card's main reason, with a link to the study, taken from a fixed list checked against the wiki's evidence page, so it can never invent a source. It also adds your own history ("2 of 3 times after a suggested break, your focus was better") once there are at least 2 answers. "See why" still lists every input, its value and what it adds.
 
 **4. AI layer** (OpenAI; always checked by code before anyone sees it)
 - **Session summary writer:** opt-in. Gets a session's numbers only (never your name, email or notes) and writes "what went well / what to try".
