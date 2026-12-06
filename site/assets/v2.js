@@ -134,6 +134,8 @@
   }
   async function cloudSync(force) {
     const p = cloud(), st = cs(); if (DEMO || !p || st.busy) return;
+    // P6 (Ethan, day 4): disconnected here means disconnected, until they connect again, whatever a later sync says
+    if (store.get("ht2-cloud-off", null) === band()) { const was = st.state; st.state = "disconnected"; if (booted && was !== "disconnected") draw(); return; }
     const c = cloudCache(band());
     if (!force && c && Date.now() - c.at < 15 * MIN) { const was = st.state; st.state = "connected"; if (booted && was !== "connected") draw(); return; } // Today drawn before this knew it's connected
     st.busy = true;
@@ -145,10 +147,11 @@
     } catch { st.state = c ? "connected" : "unavailable"; }
     st.busy = false; if (booted) draw();
   }
-  const connectCloud = (k) => { sev(CLOUD[k].src + "_connect", "start"); sflush(); location.href = CLOUD[k].api + "?op=start"; };
+  const cloudOff = () => !!cloud() && store.get("ht2-cloud-off", null) === band();
+  const connectCloud = (k) => { store.del("ht2-cloud-off"); sev(CLOUD[k].src + "_connect", "start"); sflush(); location.href = CLOUD[k].api + "?op=start"; };
   async function disconnectCloud(k) {
     try { await fetch(CLOUD[k].api + "?op=disconnect", { method: "POST", credentials: "same-origin" }); } catch {}
-    store.del(CLOUD[k].key); CS[k].state = "disconnected"; CS[k].reason = ""; sev(CLOUD[k].src + "_connect", "disconnect");
+    store.del(CLOUD[k].key); store.set("ht2-cloud-off", k); CS[k].state = "disconnected"; CS[k].reason = ""; sev(CLOUD[k].src + "_connect", "disconnect");
   }
   function nights() {
     const by = new Map();
@@ -294,6 +297,7 @@
   let root, S = null, view = "today", sheet = null, draft = null, tickT = null, booted = false, dead = false;
   let typingUntil = 0, cardOpen = false, whyOpen = false, wrongOpen = false, endAsk = false, breakAsk = false, checkin = null, susA = null, delBusy = false;
   let notNowAsk = false, editNight = null, settingsFrom = null, apps = null, appsWeek = null, sites = null, browsers = [], siteErr = "", insight = null, extendAsk = false, notifWait = false;
+  let notInvited = false;
   let starting = false, taskRunning = false, drawnAt = 0, lastKey = "", afterConsent = null, sleepDraft = null, hintOpen = false, howOpen = false, rateOpen = false;
   let pushOpen = Qs.get("from") === "push" && /^(suggest|pomo_break)/.test(Qs.get("k") || "");
   const TABS = ["today", "week", "community", "board", "support"];
@@ -955,8 +959,8 @@
   }
   function sleepMini(t) {
     const n = t ? t.n : nightFor(todayKey());
-    if (!n) return `<section class="mini" data-s="tab" data-v="week" data-go="week" title="See your week"><p class="hl">Last night's sleep</p><p class="mb none">–</p><p class="mt">${cloudOn() ? `Not synced yet. Open the ${esc(cloud().name)} app on your phone to sync it.` : "Not logged yet."}</p>
-      <div class="mbtns">${cloud() && !cloudOn() ? btn(`Connect ${cloud().name}`, "cloud-connect", "ghost sm") : ""}${btn(cloud() ? "Or type it" : "Add it", "sleep-open", "ghost sm")}</div></section>`;
+    if (!n) return `<section class="mini" data-s="tab" data-v="week" data-go="week" title="See your week"><p class="hl">Last night's sleep</p><p class="mb none">–</p><p class="mt">${cloudOn() ? `Not synced yet. Open the ${esc(cloud().name)} app on your phone to sync it.` : cloudOff() ? `${esc(cloud().name)} disconnected.` : "Not logged yet."}</p>
+      <div class="mbtns">${cloud() && !cloudOn() ? btn(`${cloudOff() ? "Reconnect" : "Connect"} ${cloud().name}`, "cloud-connect", "ghost sm") : ""}${btn(cloud() ? "Or type it" : "Add it", "sleep-open", "ghost sm")}</div></section>`;
     // the same "usual" as the break formula (the middle of your nights before these), to the nearest 5 min, so this box,
     // Today's reasons and the card never disagree (Anika: 29 here, 15 on Today, 10 on the card). When that middle is under
     // 7 h the formula uses a 7 h floor; this box still shows their own usual and adds "under 7 h" (Ethan: L1)
@@ -1143,8 +1147,9 @@
       <input id="rq-email" class="input" type="email" inputmode="email" autocomplete="email" placeholder="you@gmail.com" value="${esc(REQ.email)}">
       <p class="fine">The one you'll sign in with.${REQ.tracker === "fitbit" ? " Use the Google account your Fitbit is on." : ""}</p>
       <p class="fl">Your sleep tracker</p>
-      <div class="row" role="group" aria-label="Your sleep tracker">${chip("whoop", "WHOOP")}${chip("fitbit", "Fitbit")}${chip("none", "None")}</div>
-      ${REQ.tracker === "whoop" ? `<label class="fl" for="rq-temail">Email on your WHOOP account <span class="opt-t">if different</span></label>
+      <div class="row" role="group" aria-label="Your sleep tracker">${chip("whoop", "WHOOP")}${chip("fitbit", "Fitbit")}${chip("none", "Neither yet")}</div>
+      ${REQ.tracker === "none" ? `<p class="fine">Halftime needs a WHOOP or a Fitbit to time your breaks. Ask now, and connect one before your first session.</p>` : ""}
+      ${REQ.tracker === "whoop" ? `<label class="fl" for="rq-temail">Email on your WHOOP account <span class="opt-t">if different</span></label><p class="fine">WHOOP lets Halftime connect only accounts the team has added to its test list, so the team needs this one.</p>
         <input id="rq-temail" class="input" type="email" inputmode="email" autocomplete="off" value="${esc(REQ.temail)}">` : ""}
       <label class="fl" for="rq-note">Anything else? <span class="opt-t">optional</span></label>
       <input id="rq-note" class="input" maxlength="300" autocomplete="off" placeholder="e.g. I study late, mostly orgo" value="${esc(REQ.note)}">
@@ -1170,6 +1175,7 @@
     if (!ME.known) return `<p class="lead center" aria-live="polite">Checking your sign-in…</p>`;
     return `<header class="top"><p class="brand"><span class="dot" aria-hidden="true"></span>Halftime</p></header>
       <h1 class="title">Halftime tells you when to take a study break, and why.</h1>
+      ${notInvited && !reqSent() ? `<section class="note" role="status" data-attn="v2-not-invited"><h2>That Google account isn't in the test yet</h2><p>Ask to join below. The team usually adds people within a day and emails you when you're in; then sign in again here.</p><div class="row">${btn("Ask to join", "rq-jump", "ghost sm")}</div></section>` : ""}
       <p class="lead">It's in a test right now. Already in? Sign in with the Google account you joined with.</p>
       <div class="go">${btn("Sign in with Google", "signin", "big")}
         <p class="fine">Halftime gets your name and email from Google, only to check you're in the test. Not your Gmail, contacts or files.</p></div>
@@ -1572,7 +1578,8 @@
   // The inputs are derived numbers only (never the name, email, notes or app names): the same list /api/insight keeps.
   function insightInputs(s, place) {
     const n = nights().find((x) => x.date === L.dayOf(s.startAt)), u = L.usual(nights(), L.dayOf(s.startAt)), fb = (s.bf && s.bf.fb) || [];
-    const o = { planned_min: s.planned, studied_min: Math.min(s.minutes, 900), breaks: (s.breaks || []).filter((b) => b.endAt).length, suggested: s.cues || 0, taken: s.taken || 0,
+    // L13: the plan they set at the start (Extend isn't a plan they missed), and only breaks they started (not time away or a pause)
+    const o = { planned_min: Math.max(1, s.planned - (s.extended || 0)), studied_min: Math.min(s.minutes, 900), breaks: (s.breaks || []).filter((b) => b.endAt && isBreak(b) && b.from !== "away").length, suggested: s.cues || 0, taken: s.taken || 0,
       timing: s.arm === "pomodoro" ? "fixed" : "halftime", better_place: place || undefined };
     if (s.bf && s.bf.notNow) Object.assign(o, { busy: s.bf.notNow.busy, not_tired: s.bf.notNow.not_tired, skipped: s.bf.notNow.skip });
     if (s.distractMin != null && distractOn()) o.distraction_min = s.distractMin;
@@ -1678,7 +1685,16 @@
   }
   // Check for updates (Settings → Halftime for Mac): the app compares its build with /mac/version.json and can swap
   // itself for the newer download (mac/Sources/Halftime/Updater.swift). An app built before this never answers.
-  const UPD = { state: "", latest: "", note: "", timer: 0, ask: false };
+  const UPD = { state: "", latest: "", note: "", timer: 0, ask: false, news: "", newsFor: "" };
+  // U4 (Ethan, day 4): the one line of release notes mac/release.sh writes into version.json, shown as "What's new"
+  function loadNews() {
+    if (UPD.newsFor === UPD.latest) return;
+    UPD.newsFor = UPD.latest;
+    fetch("/mac/version.json", { cache: "no-store" }).then((r) => (r.ok ? r.json() : null)).then((j) => {
+      if (!j || String(j.build) !== UPD.latest || typeof j.notes !== "string") return;
+      UPD.news = j.notes.slice(0, 200); if (sheet === "update") paintSheet(); if (view === "settings") draw();
+    }).catch(() => {});
+  }
   // A new build is out (the Mac app checks at launch, every 2 hours and when you come back to it): ask once, as a sheet,
   // never during a session (it waits for the session to end), and not again for 12 hours after "Later" (Heramb, 2026-12-06).
   function askUpdate(force) {
@@ -1688,12 +1704,12 @@
     const later = store.get("ht2-upd-later", null);
     if (!force && later && later.build === UPD.latest && Date.now() < later.until) return;
     UPD.ask = false; sev("mac_update", "asked", { latest: UPD.latest, have: macBuild() });
-    openSheet("update");
+    loadNews(); openSheet("update");
   }
   const macBuild = () => { try { return String((window.halftimeMac && window.halftimeMac.build) || ""); } catch { return ""; } };
   function updateRow(row) {
     const b = esc(macBuild()), l = esc(UPD.latest);
-    if (UPD.state === "available") return row("Update Halftime", `Build ${l} is ready. You have ${b}. Halftime closes and reopens by itself.`, "mac-update-install", "Update");
+    if (UPD.state === "available") { loadNews(); return row("Update Halftime", `${UPD.news && UPD.newsFor === UPD.latest ? `${esc(UPD.news)} ` : ""}Build ${l} is ready. You have ${b}. Halftime closes and reopens by itself.`, "mac-update-install", "Update"); }
     const sub = { checking: "Checking…", current: `You have the latest (build ${b}).`, restarting: "Installing… Halftime will reopen in a few seconds.",
       installing: "Downloading the update…", error: esc(UPD.note || "That didn't work. Try again."),
       old: "This copy of Halftime can't update itself. Install the latest once with the line from the team's download page; after that, this button does it." }[UPD.state] || `Version ${esc((window.halftimeMac && window.halftimeMac.version) || "1.0")} (build ${b})`;
@@ -1877,12 +1893,18 @@
         <p class="sh-p">What happened, and what did you expect? The team gets your words, the screen you were on and your device. Nothing else, and not what you're studying.</p>
         <label class="sr" for="report-text">What happened</label><textarea id="report-text" class="input" rows="5" maxlength="1000" style="min-height:120px;resize:vertical;font:inherit" placeholder="For example: the break came 5 minutes after I started"></textarea>
         <div class="col">${btn("Send", "report-send", "big")}${btn("Cancel", "sheet-close", "ghost")}</div>`;
+    if (sheet === "disconnect" && cloud()) {
+      const p = cloud();
+      return `<h2 class="sh-t" id="sheet-title">Disconnect ${esc(p.name)}?</h2>
+        <p class="sh-p">Halftime stops reading your ${esc(p.name)} and cancels its access at ${esc(p.via)}. The nights it read are removed from ${here}; nights you typed stay. Without a tracker, Halftime can't time your breaks until you connect again.</p>
+        <div class="col">${btn("Disconnect", "cloud-disconnect-yes", "big")}${btn("Cancel", "sheet-close", "ghost")}</div>`;
+    }
     if (sheet === "update") {
       const st = UPD.state;
       if (st === "installing" || st === "restarting") return `<h2 class="sh-t" id="sheet-title">Updating Halftime…</h2><p class="sh-p">${st === "restarting" ? "Done. Halftime is reopening." : "Downloading and checking the new version. This takes a few seconds; Halftime closes and reopens by itself."}</p>`;
       if (st === "error") return `<h2 class="sh-t" id="sheet-title">The update didn't work</h2><p class="sh-p">${esc(UPD.note || "Try again in a minute.")}</p><div class="col">${btn("Try again", "mac-update-install", "big")}${btn("Close", "sheet-close", "ghost")}</div>`;
       return `<h2 class="sh-t" id="sheet-title">A new version of Halftime is ready</h2>
-        <p class="sh-p">Build ${esc(UPD.latest)} (you have ${esc(macBuild())}). Updating takes a few seconds: Halftime closes and reopens by itself. Your sessions, nights and settings stay.</p>
+        ${UPD.news && UPD.newsFor === UPD.latest ? `<p class="sh-p"><b>What's new:</b> ${esc(UPD.news)}</p>` : ""}<p class="sh-p">Build ${esc(UPD.latest)} (you have ${esc(macBuild())}). Updating takes a few seconds: Halftime closes and reopens by itself. Your sessions, nights and settings stay.</p>
         <div class="col">${btn("Update now", "mac-update-install", "big")}${btn("Later", "upd-later", "ghost")}</div>`;
     }
     if (sheet === "sleep") {
@@ -1995,6 +2017,7 @@
     if (k === "rq-tracker") { REQ.tracker = v; return draw(); }
     if (k === "rq-send") return sendRequest(MAC ? "app" : "signin");
     if (k === "rq-again") { store.del("ht2-requested"); return draw(); }
+    if (k === "rq-jump") { const f = document.getElementById("request"), e = document.getElementById("rq-email"); if (f) f.scrollIntoView({ block: "start", behavior: "smooth" }); if (e) e.focus({ preventScroll: true }); return; }
     if (k === "signin") { sev("signin", "start"); sflush(); location.href = "/api/me?op=start"; return; }
     if (k === "signout") {
       if (S) { closeSheet(); return toast("Finish this session first."); }
@@ -2079,7 +2102,8 @@
       if (S) return go(home()); return startFlow();
     }
     if (k === "cloud-connect") { if (S) return toast("Finish this session first."); if (!cloud()) return; closeSheet(); return connectCloud(band()); }
-    if (k === "cloud-disconnect") { const kk = band(), nm = cloud() && cloud().name; if (!CLOUD[kk]) return; disconnectCloud(kk).then(() => { toast(`${nm} disconnected. Halftime can't read it any more.`); draw(); }); return; }
+    if (k === "cloud-disconnect") { if (!cloud()) return; return openSheet("disconnect"); }
+    if (k === "cloud-disconnect-yes") { const kk = band(), nm = cloud() && cloud().name; if (!CLOUD[kk]) return; closeSheet(); disconnectCloud(kk).then(() => { toast(`${nm} disconnected. Halftime can't read it any more.`); draw(); }); return; }
     // setup
     if (k === "cancel-setup") { if (starting) return; draft = null; return go("today"); }
     if (k === "len") { draft.planned = +v; return draw(); }
@@ -2249,11 +2273,12 @@
     if (si && !DEMO) {
       try { const u = new URL(location.href); u.searchParams.delete("signin"); history.replaceState(null, "", u.pathname + u.search + u.hash); } catch {}
       sev("signin", si);
+      notInvited = si === "not_invited"; // S5 (Ethan, day 1): said on the screen, not in a toast that's gone in 3.6 s
     }
     checkMe().then(() => {
       if (!ME.signedIn) { if (view !== "signin") { clearInterval(tickT); tickT = null; } view = "signin"; draw(); }
       else if (view === "signin") { view = wanted === "signin" ? "today" : wanted; draw(); if (S && (view === "live" || view === "break") && !tickT) { tickT = setInterval(tick, 1000); tick(); } }
-      const msg = { ok: ME.signedIn ? `Signed in${firstName() ? ` as ${firstName()}` : ""}.` : "", denied: "You didn't sign in.", not_invited: "That Google account isn't in the test yet. Ask to join below, and the team will add you.", needed: "Sign in first, then connect your tracker.", error: "Sign-in didn't work. Please try again.", off: "Sign-in isn't switched on here yet." }[si] || "";
+      const msg = { ok: ME.signedIn ? `Signed in${firstName() ? ` as ${firstName()}` : ""}.` : "", denied: "You didn't sign in.", needed: "Sign in first, then connect your tracker.", error: "Sign-in didn't work. Please try again.", off: "Sign-in isn't switched on here yet." }[si] || "";
       if (msg) toast(msg);
       if (ME.signedIn) { cloudSync(false); commMe().then(() => { if (tabView()) draw(); }); }
     });

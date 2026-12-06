@@ -52,6 +52,19 @@ ok("what went well comes first, then what to try", t1.went_well.length >= 1 && t
 ok("a short night is named with its numbers", t1.try_next.some((b) => /5 h 30 min/.test(b) && /7 h/.test(b)), JSON.stringify(t1));
 
 // The request body follows the model in OPENAI_MODEL (site/api/_openai.js): GPT-5 rejects temperature and max_tokens.
+// L13 (Ethan's Mac test, 2026-12-07): the code-built summary says only what happened
+const words = (o) => [...o.went_well, ...o.try_next].join(" ");
+const fx = T({ planned_min: 120, studied_min: 95, breaks: 2, taken: 2, suggested: 2, timing: "fixed" });
+ok("fixed timer: the breaks were the timer's, not Halftime's", /the timer suggested/.test(words(fx)) && !/Halftime suggested/.test(words(fx)), words(fx));
+const one = T({ planned_min: 60, studied_min: 50, breaks: 1, taken: 0, suggested: 0 });
+ok("a break they took: no claim they needed it", /took a break along the way/.test(words(one)) && !/needed/.test(words(one)), words(one));
+const tiredTook = T({ planned_min: 60, studied_min: 55, breaks: 1, taken: 1, suggested: 1, tired_start: 5 });
+ok("started tired but took the suggested break: no 'take it sooner'", !/started tired/.test(words(tiredTook)), words(tiredTook));
+const tiredNone = T({ planned_min: 60, studied_min: 58, breaks: 0, taken: 0, suggested: 0, tired_start: 5 });
+ok("started tired and took no break: one line says so", /started tired and didn't take a break/.test(words(tiredNone)), words(tiredNone));
+const L13 = { planned_min: 120, studied_min: 95, breaks: 2, taken: 2, suggested: 2, timing: "fixed" };
+ok("the new fixed-timer wording passes the same check as the AI's", validate(T(L13), cleanInputs(L13)).ok, JSON.stringify(validate(T(L13), cleanInputs(L13))));
+
 const { chatBody } = await import("../../site/api/_openai.js");
 const msgs = [{ role: "user", content: "x" }], was = process.env.OPENAI_MODEL;
 delete process.env.OPENAI_MODEL;
