@@ -93,12 +93,12 @@ flowchart TD
 - **Halftime screens (`/v2`):** every screen, inside the Mac app: Today, the live session with a colour key and live stats, Week, Settings, Community, Board and Support.
 - **Halftime for Chrome:** splits browser time into social, video and chat for a team test. Off unless turned on.
 
-**3. Decision engine** (plain code in `site/assets/break.js`, `v2.js` and `evidence.js`; no AI decides anything)
+**3. Decision engine (plain code, on your Mac)** (in `site/assets/break.js`, `v2.js` and `evidence.js`; no AI decides anything)
 - **Break score:** turns your inputs into one break score: 0.60 × study clock + 0.15 × sleep pressure + 0.10 × tiredness + 0.10 × studied today + 0.05 × HRV drop (formula `break-v2.1`, from the research in the wiki).
 - **Break rules:** turn the score into action. Suggest a break when the score reaches your threshold, never before 15 minutes, ask again once, "Busy" asks in 10 minutes, Stop for tonight late at night, length 10, 15 or 20 minutes, and time away rests less than a real break.
 - **Evidence finder:** adds "Why it helps" to the card: one research finding for the card's main reason, linked to the study and taken from a checked list (it can't invent a source), plus your own history ("2 of 3 times after a suggested break, your focus was better"). "See why" lists every input and what it adds.
 
-**4. AI agents** (OpenAI; plain code checks their output before anyone sees it)
+**4. AI agents, and the code that checks them** (OpenAI; plain code checks their output before anyone sees it)
 - **Insight Agent:** opt-in. Gets a session's numbers only (never your name, email or notes) and writes "what went well / what to try".
 - **Answer checker** (plain code, not an agent): rejects the Insight Agent's text if any number isn't from the session, if it uses medical words, or if it mentions anything not sent. A code-built summary shows instead.
 - **Moderation Agent:** checks every community message and username before it appears. Self-harm wording isn't posted; you're shown support instead.
@@ -117,7 +117,7 @@ flowchart TD
 
 **7. Student features**
 - **Human support:** Columbia's Counseling and Psychological Services, **212-854-2878, answered 24/7**, plus in-person hours, 988 and 911.
-- **Community:** one global chat, kept forever, one message per hour, no notifications, guarded by the Moderation and Daily Review agents. For people who share.
+- **Community chat:** one global chat, kept forever, one message per hour, no notifications, guarded by the Moderation and Daily Review agents. For people who share.
 - **Points / Leaderboard:** 1 point per 12 minutes of Halftime study, up to 10 a day; +2 for taking a suggested break; streaks add 10% a day up to double. Ranked weekly by username.
 
 **8. Developer view (`/admin`):** people, sessions, issues, the daily chat review, the study comparison, installs and access requests, for admins only.
