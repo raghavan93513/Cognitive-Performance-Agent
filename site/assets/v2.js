@@ -301,9 +301,11 @@
   let notInvited = false;
   let starting = false, taskRunning = false, drawnAt = 0, lastKey = "", afterConsent = null, backTo = null, pendingShare = null, sleepDraft = null, hintOpen = false, howOpen = false, rateOpen = false;
   let pushOpen = Qs.get("from") === "push" && /^(suggest|pomo_break)/.test(Qs.get("k") || "");
-  const TABS = ["today", "week", "community", "board", "support"];
+  // Community and Support left the tab bar (Heramb, 2026-12-07). Support is still a page, from the Halftime menu and
+  // Settings → Talk to someone, so the 988 and Columbia counseling numbers stay one tap from anywhere.
+  const TABS = ["today", "week", "board", "support"];
   const tabView = () => TABS.includes(view);
-  const SHARE_TABS = ["community", "board"]; // U1: hidden until sharing is on, instead of two locked doors
+  const SHARE_TABS = []; // the leaderboard is for everyone now (2026-12-07)
   const home = () => (!S ? "today" : S.phase === "checkin" ? "checkin" : S.brk ? "break" : "live");
   const toast = (m) => { const t = document.getElementById("toast"); if (!t) return; t.textContent = m; t.classList.add("on"); clearTimeout(toast.t); toast.t = setTimeout(() => t.classList.remove("on"), 3600); };
   const save = () => { if (S) store.set("ht2-session", S); else store.del("ht2-session"); };
@@ -839,7 +841,9 @@
         case "settings": openSettings(); return true;
         case "update": UPD.state = String((a && a.state) || ""); UPD.latest = String((a && a.latest) || ""); UPD.note = String((a && a.note) || ""); clearTimeout(UPD.timer);
           if (a && a.auto && UPD.state === "available") { UPD.ask = true; askUpdate(false); }
-          if (sheet === "update") paintSheet(); if (view === "settings") draw(); return true;
+          if (sheet === "update" || sheet === "about") paintSheet(); if (view === "settings") draw(); return true;
+        case "checkUpdates": if (!dead && booted) { openSheet("about"); if (UPD.state !== "checking" && UPD.state !== "installing" && UPD.state !== "restarting") { UPD.state = "checking"; paintSheet(); Mac.post("update-check");
+          clearTimeout(UPD.timer); UPD.timer = setTimeout(() => { if (UPD.state === "checking") { UPD.state = "old"; if (sheet === "about") paintSheet(); } }, 15000); } } return true;
         case "updatePrompt": if (UPD.state === "available") askUpdate(true); else { openSettings("mac"); } return true;
         case "reads": openSettings("privacy"); return true;
         // distraction apps (C7): a picked app came to the front (with the name the person picked), or left it
@@ -950,7 +954,7 @@
   const num = (k, label) => `<span class="n" aria-label="Source ${k}: ${esc(label)}">${k}</span>`;
   const RATE_WORDS = ["", "not at all", "a little", "moderately", "very", "extremely"];
   const rateRow = (s, on) => `<div class="row rate" role="group" aria-label="How tired, 1 to 5">${[1, 2, 3, 4, 5].map((r) => `<button type="button" class="chip" data-s="${s}" data-v="${r}" aria-pressed="${on === r}" aria-label="${r}, ${RATE_WORDS[r]}">${r}</button>`).join("")}</div>`;
-  const topbar = (title) => `<header class="top"><p class="brand"><span class="dot" aria-hidden="true"></span>Halftime</p><button type="button" class="link" data-s="privacy">Settings</button></header>${title ? `<p class="date">${esc(title)}</p>` : ""}`;
+  const topbar = (title) => `<header class="top"><button type="button" class="brand" data-s="about" aria-haspopup="dialog" aria-label="Halftime: about, check for updates"><span class="dot" aria-hidden="true"></span>Halftime<span class="chev" aria-hidden="true">⌄</span></button><button type="button" class="link" data-s="privacy">Settings</button></header>${title ? `<p class="date">${esc(title)}</p>` : ""}`;
 
   // ---------- Today: layout A (2026-12-01; picked by Heramb after a five-persona review of five layouts,
   // 25-journal/2026-12-01-icp-home-layouts). The one question: "When should I take my break today, and why?"
@@ -1814,6 +1818,7 @@
   function drawSettings() {
     const c = consent(), b = band(), pf = prefs();
     const row = (title, sub, s, right, v) => `<button type="button" class="srow" data-s="${s}"${v != null ? ` data-v="${esc(v)}"` : ""}><span><b>${title}</b><small>${sub}</small></span><em>${right || "›"}</em></button>`;
+    const offRow = (title, sub) => `<div class="srow off" aria-disabled="true"><span><b>${title}</b><small>${sub}</small></span><em>Off</em></div>`;
     const sw = (title, sub, k, on) => `<button type="button" class="srow" role="switch" aria-checked="${on}" data-s="pref" data-v="${k}"><span><b>${title}</b><small>${sub}</small></span><i class="tg"></i></button>`;
     const tm = (store.get("ht2-last", {}).timer) || "halftime";
     const appRows = !MAC ? "" : apps == null ? `<p class="fine">Asking the Mac app… If nothing shows, your Halftime for Mac is older than this feature: install the latest from the team's download link.</p>` : apps.length ? apps.map((a) => `<button type="button" class="srow" role="switch" aria-checked="${a.picked}" data-s="app-pick" data-v="${esc(a.id)}"><span><b>${esc(a.name)}</b><small>${a.todayMin ? `${a.todayMin} min today during sessions` : "Not used during a session today"}</small></span><i class="tg"></i></button>`).join("") : `<p class="fine">None of the common ones are installed. Add one below.</p>`;
@@ -1845,9 +1850,12 @@
         <div class="stepper"><button type="button" data-repeat data-s="sprior-dec" aria-label="30 minutes less">−</button><p class="val" aria-live="polite">${priorToday() ? hm(priorToday()) : "None"}</p><button type="button" data-repeat data-s="sprior-inc" aria-label="30 minutes more">+</button></div>
         <p class="fl">Break timing for new sessions</p><div class="row wrap">${TIMERS.map(([v, l]) => chip(l, "set-timer", tm === v, v)).join("")}</div>
         ${tm === "own" ? `<p class="ownrow"><label for="s-own">I usually focus for</label> <input id="s-own" class="input num" type="number" inputmode="numeric" min="10" max="120" step="5" value="${esc(String(store.get("ht2-last", {}).own || 40))}"> <span>min, then a break</span></p>` : ""}</div>
+      <p class="sh-l" id="set-calendar">Calendar <span class="opt-t">coming soon</span></p>
+      <p class="fine">Link a calendar so Halftime knows when your classes are and fits study and breaks around them. Your classes would also show on the leaderboard. Not switched on yet: nothing is read.</p>
+      <div class="rows">${offRow("Google Calendar", "Your classes from Google Calendar")}${offRow("Mac Calendar", MAC ? "Your classes from the Calendar app on this Mac" : "In Halftime for Mac")}</div>
       ${MAC ? `<p class="sh-l" id="set-mac">Halftime for Mac</p><div class="rows">${updateRow(row)}</div>` : ""}
       <p class="sh-l" id="set-help">Help</p>
-      <div class="rows">${row("Report a problem", "Something broke, looked wrong or confused you", "report-open")}</div>
+      <div class="rows">${row("Report a problem", "Something broke, looked wrong or confused you", "report-open")}${row("Talk to someone", "Columbia's counseling line, 24/7, and 988", "tab", "", "support")}</div>
       <p class="fine">How long the team keeps data isn't set yet. It's used for the BINF 4070 course report. A wellness tool, not medical advice.</p>`;
   }
   // first run on the Mac (C7): which apps pull you away? Skippable, all unticked.
@@ -1910,7 +1918,8 @@
   }
   const ago2 = (iso) => { const m = Math.round((Date.now() - Date.parse(iso)) / 60000); return m < 1 ? "now" : m < 60 ? `${m} min ago` : m < 1440 ? `${Math.round(m / 60)} h ago` : new Date(iso).toLocaleDateString("en-US", { month: "short", day: "numeric" }); };
   async function loadChat() { if (DEMO || !ME.signedIn) return; const r = await cfetch("chat").catch(() => null); if (r && r.off) COMM.off = true; if (r && r.ok) COMM.messages = r.messages; if (view === "community") { draw(); const c = document.querySelector(".chat"); if (c) c.scrollTop = c.scrollHeight; } }
-  async function loadBoard() { if (DEMO || !ME.signedIn) return; const r = await cfetch("board").catch(() => null); if (r && r.off) COMM.off = true; if (r && r.ok) COMM.board = r; if (view === "board") draw(); }
+  // the leaderboard is open to everyone (signed out or in the sample week: the sample players only); a GET sends nothing
+  async function loadBoard() { const r = await cfetch("board").catch(() => null); COMM.boardErr = !(r && r.ok); if (r && r.ok) COMM.board = r; if (view === "board") draw(); }
   const notShared = (what) => `<section class="note"><h2>For people who share with the team</h2><p>${what} uses what you share. You chose to use Halftime without sharing, so nothing about you leaves ${here}. To join, turn on <b>Share with the team</b> in Settings.</p><div class="row">${btn("Open Settings", "privacy", "ghost sm")}</div></section>`;
   const offNote = `<section class="note"><h2>Not connected here</h2><p>This copy of Halftime isn't connected to the team's database, so the community and leaderboard are empty.</p></section>`;
   function drawCommunity() {
@@ -1946,16 +1955,20 @@
       <li><b>+2</b> on a day you take a break Halftime suggests.</li>
       <li><b>Streaks:</b> a day with 25+ minutes keeps your streak. Each day in a row adds 10% to that day's points, up to <b>double</b> from day 11. Missing a day ends the streak, not your points.</li>
       <li>Ranked by <b>this week</b> (Monday to Sunday). Only usernames are shown.</li></ul></details>`;
-    if (DEMO) return head + `<p class="lead">The leaderboard is live for signed-in testers, not in the sample week.</p>` + rules;
-    if (!joined()) return head + notShared("The leaderboard") + rules;
-    if (COMM.off) return head + offNote + rules;
     const b = COMM.board;
-    if (!b) return head + `<p class="fine">Loading…</p>` + rules;
-    const you = b.you ? `<div class="tiles"><div class="tile"><span class="tl">Your rank</span><b>${b.you.rank}</b><span class="ts">of ${b.rows.length >= 50 ? "50+" : b.rows.length}</span></div><div class="tile"><span class="tl">This week</span><b>${b.you.week}</b><span class="ts">points</span></div><div class="tile"><span class="tl">Streak</span><b>${b.you.streak}<small> ${b.you.streak === 1 ? "day" : "days"}</small></b><span class="ts">${b.you.streak >= 2 ? `×${Math.min(2, 1 + 0.1 * (b.you.streak - 1)).toFixed(1)} on today's points` : "study 25+ min to keep it"}</span></div><div class="tile"><span class="tl">All time</span><b>${b.you.total}</b><span class="ts">points</span></div></div>` : `<p class="lead">Finish a Halftime session to get on the board.</p>`;
+    if (!b) return head + `<p class="fine">${COMM.boardErr ? "Couldn't load the leaderboard. Check the connection; it tries again in a minute." : "Loading…"}</p>` + rules;
+    // synthetic players are always labelled (ground rule 6)
+    const smpN = b.rows.filter((r) => r.sample).length;
+    const smpNote = smpN ? `<p class="fine">Players marked <span class="lb"><span class="smp">sample</span></span> are made up: ${smpN} synthetic Columbia students with different study habits, there to show how the board works. They aren't real people.${b.signedOut ? " Sign in to see real testers too." : ""}</p>` : "";
+    const notOn = !b.you && !b.signedOut ? `<p class="lead">${DEMO ? "This is the sample week, so you're not on the board." : joined() ? "Finish a Halftime session to get on the board." : "You're not on the board: you use Halftime without sharing. To join, turn on <b>Share with the team</b> in Settings."}</p>` : "";
+    const you = b.you ? `<div class="tiles"><div class="tile"><span class="tl">Your rank</span><b>${b.you.rank}</b><span class="ts">of ${b.rows.length >= 50 ? "50+" : b.rows.length}</span></div><div class="tile"><span class="tl">This week</span><b>${b.you.week}</b><span class="ts">points</span></div><div class="tile"><span class="tl">Streak</span><b>${b.you.streak}<small> ${b.you.streak === 1 ? "day" : "days"}</small></b><span class="ts">${b.you.streak >= 2 ? `×${Math.min(2, 1 + 0.1 * (b.you.streak - 1)).toFixed(1)} on today's points` : "study 25+ min to keep it"}</span></div><div class="tile"><span class="tl">All time</span><b>${b.you.total}</b><span class="ts">points</span></div></div>` : "";
     // a ranked list, not a table: the table's "n" cells picked up the dark count-badge style and hid the numbers (2026-12-06)
-    const row = (r) => `<li class="${r.rank <= 3 ? "r" + r.rank : ""}${r.you ? " me" : ""}"><span class="rk" aria-label="Rank ${r.rank}">${r.rank}</span><span class="who"><b>${esc(r.username)}${r.you ? " (you)" : ""}</b><small>${r.streak >= 1 ? `<em>${r.streak}-day streak</em> · ` : ""}${r.total} all time</small></span><span class="pts">${r.week}<small>this week</small></span></li>`;
+    // calendar (coming soon): sample players with one linked show their classes; real people don't have one yet
+    const nCls = (n) => `${n} ${n === 1 ? "class" : "classes"}`;
+    const cls = (r) => r.calendar ? ` · ${r.classes_today ? `${nCls(r.classes_today)} today` : `${nCls(r.classes_week || 0)} this week`}` : "";
+    const row = (r) => `<li class="${r.rank <= 3 ? "r" + r.rank : ""}${r.you ? " me" : ""}"><span class="rk" aria-label="Rank ${r.rank}">${r.rank}</span><span class="who"><b>${esc(r.username)}${r.you ? " (you)" : ""}${r.sample ? `<span class="smp" title="Made up, not a real person">sample</span>` : ""}</b><small>${r.sample && r.about ? `${esc(r.about)}<br>` : ""}${r.streak >= 1 ? `<em>${r.streak}-day streak</em> · ` : ""}${r.total} all time${esc(cls(r))}</small></span><span class="pts">${r.week}<small>this week</small></span></li>`;
     const table = b.rows.length ? `<ol class="lb" aria-label="This week's ranking">${b.rows.map(row).join("")}</ol>` : `<p class="fine">Nobody has points yet this week.</p>`;
-    return `${head}${you}<section class="card">${table}</section>${rules}`;
+    return `${head}${you}${notOn}<section class="card">${table}</section>${smpNote}${rules}`;
   }
   // Human support (2026-12-05): Columbia's Counseling and Psychological Services. Number and hours checked on
   // health.columbia.edu/content/hours-and-locations on 2026-12-05.
@@ -1995,6 +2008,19 @@
       return `<h2 class="sh-t" id="sheet-title">Disconnect ${esc(p.name)}?</h2>
         <p class="sh-p">Halftime stops reading your ${esc(p.name)} and cancels its access at ${esc(p.via)}. The nights it read are removed from ${here}; nights you typed stay. Without a tracker, Halftime can't time your breaks until you connect again.</p>
         <div class="col">${btn("Disconnect", "cloud-disconnect-yes", "big")}${btn("Cancel", "sheet-close", "ghost")}</div>`;
+    }
+    // the Halftime name in the header (2026-12-07): about, check for updates, and the usual app-menu items
+    if (sheet === "about") {
+      const st = UPD.state, b = esc(macBuild());
+      const status = !MAC ? "The web app updates itself: reload the page to get the newest version."
+        : { checking: "Checking for updates…", current: `You have the latest (build ${b}).`, available: `Build ${esc(UPD.latest)} is ready (you have ${b}).`, installing: "Downloading the update…", restarting: "Installing… Halftime will reopen in a few seconds.",
+          error: esc(UPD.note || "That didn't work. Try again."), old: "This copy of Halftime can't update itself. Install the latest once with the line from the team's download page." }[st] || `Version ${esc((window.halftimeMac && window.halftimeMac.version) || "1.0")} (build ${b}).`;
+      const upd = !MAC ? btn("Reload", "app-reload", "big") : st === "available" ? btn("Update now", "mac-update-install", "big")
+        : btn(st === "checking" || st === "installing" || st === "restarting" ? "Checking…" : "Check for updates", "mac-update-check", "big");
+      return `<h2 class="sh-t" id="sheet-title">Halftime${MAC ? " for Mac" : ""}</h2>
+        <p class="sh-p">Suggests study breaks from your sleep and study time, with its reasons. A BINF 4070 class project; a wellness tool, not medical advice.</p>
+        <p class="sh-p" aria-live="polite">${status}</p>
+        <div class="col">${upd}${btn("Settings", "privacy", "ghost")}${btn("What's collected", "collected", "ghost")}${btn("Talk to someone", "about-support", "ghost")}${btn("Close", "sheet-close", "ghost")}</div>`;
     }
     if (sheet === "update") {
       const st = UPD.state;
@@ -2120,6 +2146,9 @@
     drawnAt = Date.now(); lastKey = k;
     // tabs and sheets
     if (k === "tab") { if (!tabView() && v !== "support") return; howOpen = false; COMM.note = ""; if (v === "community") loadChat(); if (v === "board") loadBoard(); return go(v); }
+    if (k === "about") return openSheet("about");
+    if (k === "about-support") { closeSheet(); return go("support"); }
+    if (k === "app-reload") { location.reload(); return; }
     if (k === "rq-tracker") { REQ.tracker = v; return draw(); }
     if (k === "rq-send") return sendRequest(MAC ? "app" : "signin");
     if (k === "rq-again") { store.del("ht2-requested"); return draw(); }
@@ -2138,9 +2167,9 @@
     if (k === "site-pick") { if (sites) { const a = sites.find((x) => x.id === v); if (a) a.picked = !a.picked; } Mac.post("sites-pick", { id: v }); store.set("ht2-apps-n", pickedN()); store.set("ht2-apps-asked", true); return draw(); }
     if (k === "site-add") { const el = document.getElementById("v-site"), t = el ? el.value.trim() : ""; if (!t) { siteErr = "Type a website first, like youtube.com."; return draw(); } Mac.post("sites-add", { site: t.slice(0, 100) }); if (el) el.value = ""; return; }
     if (k === "sites-allow") return Mac.post("sites-allow");
-    if (k === "mac-update-check") { if (UPD.state === "checking" || UPD.state === "installing" || UPD.state === "restarting") return; UPD.state = "checking"; draw(); Mac.post("update-check");
-      clearTimeout(UPD.timer); UPD.timer = setTimeout(() => { if (UPD.state === "checking") { UPD.state = "old"; if (view === "settings") draw(); } }, 15000); return; }
-    if (k === "mac-update-install") { if (S && S.phase === "live") return toast("Finish your session first, then update."); UPD.state = "installing"; sev("mac_update", "install", { latest: UPD.latest, have: macBuild(), from: sheet === "update" ? "prompt" : "settings" }); if (sheet === "update") paintSheet(); draw(); Mac.post("update-install"); return; }
+    if (k === "mac-update-check") { if (UPD.state === "checking" || UPD.state === "installing" || UPD.state === "restarting") return; UPD.state = "checking"; if (sheet === "about") paintSheet(); else draw(); Mac.post("update-check");
+      clearTimeout(UPD.timer); UPD.timer = setTimeout(() => { if (UPD.state === "checking") { UPD.state = "old"; if (sheet === "about") paintSheet(); if (view === "settings") draw(); } }, 15000); return; }
+    if (k === "mac-update-install") { if (S && S.phase === "live") return toast("Finish your session first, then update."); UPD.state = "installing"; sev("mac_update", "install", { latest: UPD.latest, have: macBuild(), from: sheet === "update" ? "prompt" : "settings" }); if (sheet === "update" || sheet === "about") paintSheet(); draw(); Mac.post("update-install"); return; }
     if (k === "upd-later") { store.set("ht2-upd-later", { build: UPD.latest, until: Date.now() + 12 * 3600 * 1000 }); sev("mac_update", "later", { latest: UPD.latest }); return closeSheet(); }
     if (k === "apps-done" || k === "apps-skip") { store.set("ht2-apps-asked", true); sev("apps_step", k === "apps-done" ? "done" : "skip", { picked: (apps || []).filter((x) => x.picked).length, sites: (sites || []).filter((x) => x.picked).length }); return startFlow(); }
     if (k === "sprior-inc" || k === "sprior-dec") { setPrior(priorToday() + (k === "sprior-inc" ? 30 : -30)); if (S && S.bf && isTimed()) { S.bf.inp = bfInputs(S.bf.rating); replan(); save(); } return draw(); }

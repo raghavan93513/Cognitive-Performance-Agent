@@ -169,6 +169,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenu
     }
 
     @objc func updateFromMenu() { main.show(); main.run("updatePrompt") }
+    /// Halftime ▸ Check for Updates…: the page's Halftime menu opens and asks /mac/version.json (Updater.swift).
+    @objc func checkForUpdates() { main.show(); main.run("checkUpdates") }
 
     func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool { false }
 
@@ -470,6 +472,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenu
         let bar = NSMenu()
         let appMenu = NSMenu(title: "Halftime")
         appMenu.addItem(item("About Halftime", #selector(about)))
+        appMenu.addItem(item("Check for Updates…", #selector(checkForUpdates))) // like other Mac apps (2026-12-07)
         appMenu.addItem(.separator())
         appMenu.addItem(item("Settings…", #selector(openSettings), ","))
         appMenu.addItem(.separator())
