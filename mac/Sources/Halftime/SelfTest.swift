@@ -348,7 +348,7 @@ final class SelfTest {
         _ = await tap("band-change")
         check("Sleep tracker → the tracker question", await viewIs("band"))
         _ = await tap("band-back")
-        check("tracker question ‹ Back", await waitFor("window.V2.view() !== 'band'", 3))
+        check("tracker question ‹ Back returns to Settings (N10)", await waitFor("window.V2.view() === 'settings'", 3))
         if !(await viewIs("today", 1)) { app.goToday(); _ = await viewIs("today") }
         _ = await tap("privacy")
         _ = await tap("settings-back")
@@ -405,7 +405,7 @@ final class SelfTest {
         check("Start the timer", await until(5) { self.state == "live" })
         check("main menu: Start Studying is off during a session", !app.validateMenuItem(NSMenuItem(title: "", action: #selector(AppDelegate.startStudying), keyEquivalent: "")))
         let live = menuTitles()
-        check("menu bar menu while studying", live.contains("Take a Break") && live.contains("End Session…") && live.contains { $0.hasPrefix("Break score") } && live.contains { $0.hasPrefix("A break suggestion at about") }, live)
+        check("menu bar menu while studying", live.contains("Take a Break") && live.contains("End Session…") && live.contains { $0.hasPrefix("Break meter") } && live.contains { $0.hasPrefix("A break suggestion at about") }, live)
         _ = await tap("rate-open")
         check("re-rate tiredness: 3", both(await tap("rate-now", "3"), ((await ses("S.bf.rating")) as? Int) == 3))
         _ = await tap("rate-close")

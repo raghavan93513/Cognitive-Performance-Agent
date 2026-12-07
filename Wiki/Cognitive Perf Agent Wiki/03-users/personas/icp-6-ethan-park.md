@@ -9,7 +9,7 @@ lifecycle: draft
 lifecycle_changed: 2026-11-14
 tier: supporting
 created: 2026-11-14T21:30:00Z
-updated: 2026-12-07T05:30:00Z
+updated: 2026-12-07T07:00:00Z
 ---
 
 # ICP_6 — Ethan Park (he/him)
@@ -71,6 +71,8 @@ Marked at Mac re-test 2 (2026-12-07, simulated, repo c8bbebc; report: Claude art
 - ◐ partly: N6 the planned-end card's third reason doesn't match See why's row 3; L1 "usual" still three numbers (Today/Week 6 h 15, Done insight 6 h 17 / 6 h 23 from `L.usual().mid`); U2 the timeline legend still says "Distraction apps"; calendar stop; typed sleep offered without a tracker; focus stretch counts YouTube minutes in "longest"
 - ⬜ not fixed: L6/L7 50/10 on the wall clock (team call); D7 morning workout; L2 "try planning closer to the 19 minutes" after a call; P1b two descriptions of Delete my data
 - 🆕 new: N8 (major) a late tap on the 50/10 card clips the break to the clock's slot (90 s); N9 (major) no way to study with notifications off while Today says you can (Raghavan's rule, team call); N10 Back from Username, Share, Sleep tracker and Delete lands on Today; N11 Agree and join turns sharing on before a username exists, "left column" in a one-column window; N12 stale "check it off at the end" / "marked finished" copy; N13 the sample week in the Mac app has no exit and says the browser can't notify; N14 "3 days" vs "at least 2" for the comparison; N15 request form preselects "Neither yet", blank email says "doesn't look right"; N16 "Spot on" says breaks will change; N17 small targets (first-run link 16 px, 988/911, source links, length chips, slider); N18 a sweep of nits
+
+Fixes after re-test 2 (2026-12-07, Heramb, in code; not re-tested): N8 the fixed timer's break is the full length from the tap; N10 Back from Username, Share, Sleep tracker and Delete returns to Settings; N11 "Agree and join" asks for the username first and sharing starts only once it's saved ("left column" gone); N12 stale "check it off" / "marked finished" copy removed (also from the Week comparison sentence); N13 the sample week has a "Leave the sample" link and no longer talks about this browser's notifications or a sharing choice; N14 one rule (3 days a side) in How it's worked out; N15 the request form has no preselected tracker and says "Add the Google email" when blank; N16 "Spot on" says the timing stays as it is; N17 44 px slider, length chips, inline 988/911/source links, and a renamed first-run link ("Signed in to Halftime on this Mac before? Continue"); N18 "Hide why", "waiting since", menu bar "Break meter X%", no stray separator, no Start Studying after Delete, one Reconnect button, a minutes field for "My own length" in Settings, the tracker step marks the connected tracker, apps step "Skip"; N6 the planned-end card has no numbered chip for the planned end; L1 the Done insight uses the same own usual night as Today and Week; L2 time away of 15+ min is named instead of "plan closer to X minutes"; U2 timeline legend "Distractions"; P1b one description of Delete my data. Still open: N9 notifications required to start (Raghavan's rule, team call); L6/L7 50/10 restart after any break; D7; calendar stop; P5 data; signed download.
 
 ## Related
 - [[03-users/personas/icp-personas|The ICP panel]] · `ICP testing/` (round reports)

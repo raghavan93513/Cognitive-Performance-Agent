@@ -150,6 +150,8 @@ body.has-stick main{padding-bottom:calc(env(safe-area-inset-bottom,0px) + 190px)
 .arm{margin-top:14px}
 .clist{list-style:none;display:grid;gap:10px;margin-top:10px;font:400 .9375rem/1.45 var(--ui);color:var(--ink2)}
 .clist b{color:var(--ink);font-weight:600}
+/* N17 (Ethan, re-test 2): inline links in text get a 44 px tall tap area without moving the text */
+.clist a,.evd a,.care a{padding:13px 6px;margin:0 -6px}
 .opts{display:grid;gap:8px;margin-top:18px}
 .opt{display:grid;gap:2px;text-align:left;padding:14px 16px;border-radius:16px;background:var(--card);border:1px solid var(--line);min-height:64px}
 .opt b{font:600 1.0625rem/1.25 var(--ui)}.opt span{font:400 .875rem/1.35 var(--ui);color:var(--muted)}
@@ -305,9 +307,9 @@ body.has-stick main{padding-bottom:calc(env(safe-area-inset-bottom,0px) + 190px)
 .evd p{margin-top:6px;font:400 .875rem/1.45 var(--ui);color:var(--on)}
 .evd a{color:var(--mint);text-decoration:underline;text-underline-offset:2px}
 .evd .mine{color:var(--on);opacity:.85}
-.slider{width:100%;margin-top:14px;accent-color:var(--mint-ink);height:28px}
+.slider{width:100%;margin-top:14px;accent-color:var(--mint-ink);height:44px}
 .sl-l{display:flex;justify-content:space-between;margin-top:4px;font:500 .75rem/1.2 var(--ui);color:var(--muted)}
-.row.lens{gap:6px;margin-top:12px}.row.lens .chip{min-height:36px;padding:0 12px;font-size:.875rem}
+.row.lens{gap:6px;margin-top:12px}.row.lens .chip{min-height:44px;padding:0 12px;font-size:.875rem}
 .bar{position:relative;flex:1;min-width:24px;height:10px;border-radius:5px;background:var(--track)}
 .bar i{position:absolute;left:0;top:0;bottom:0;border-radius:5px;background:var(--ink)}
 .bar.day i{background:var(--mint-ink)}
@@ -377,6 +379,7 @@ html.mac-app .tabs button{flex-direction:row;min-height:28px;padding:0 18px;bord
 html.mac-app .tabs svg{display:none}
 html.mac-app .tabs button[aria-current="page"]{background:var(--card);color:var(--ink);box-shadow:0 1px 2px rgba(0,0,0,.12)}
 html.mac-app .demo{top:52px}
+.demo a{color:var(--on);text-decoration:underline}
 html.mac-app .toast{bottom:24px}
 .mini[data-s]{cursor:pointer}.mini[data-s]:hover{border-color:var(--line-2,rgba(0,0,0,.18))}#v-clock[data-s]{cursor:pointer}
 .days{list-style:none;margin:14px 0 6px;padding:0;display:grid;gap:6px}.days li{display:grid;grid-template-columns:4.5em 1fr auto;gap:10px;align-items:baseline;font-size:14px}.days .dd{color:var(--ink-2,#555)}.days b small{font-weight:400;color:var(--ink-2,#555)}.early{display:inline-block;margin:10px 0 0;padding:2px 8px;border-radius:999px;font-size:12px;background:var(--line,rgba(0,0,0,.08))}

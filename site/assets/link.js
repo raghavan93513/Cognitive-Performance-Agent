@@ -88,7 +88,7 @@
         out.diff = null; return out;
       }
       // plain words (2026-12-01, after five testers asked "kept what?"): minutes studied of the minutes planned, on average
-      out.sentence = `After shorter nights you got through about ${s.done}% of what you planned; after usual nights, about ${u.done}%. A session you marked finished counts as all of its plan. ` +
+      out.sentence = `After shorter nights you got through about ${s.done}% of what you planned; after usual nights, about ${u.done}%. ` +
         (out.early ? `Only ${pl(pairs.length, "day")} so far (${shortP.length} after a shorter night, ${usualP.length} after a usual one), so this could easily be chance.` : `Only ${pairs.length} nights so far, so this could be chance.`);
     } else if (pairs.length >= NEED_DAYS) {
       out.state = "one_side";

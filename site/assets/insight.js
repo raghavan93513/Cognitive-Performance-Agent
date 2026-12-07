@@ -29,7 +29,10 @@
     if (i.distraction_min >= 5) next.push(`${i.distraction_min} minutes went to your distraction apps and sites. Try closing them before you start.`);
     if (i.sleep_min != null && i.usual_sleep_min != null && i.sleep_min <= i.usual_sleep_min - 45) next.push(`You slept ${hm(i.sleep_min)}, less than your usual ${hm(i.usual_sleep_min)}. A shorter session and an earlier night may help tomorrow.`);
     if ((i.skipped > 0 || i.not_tired > 0) && !(i.taken > 0) && next.length < 2) next.push("When the break comes up, try taking a short one even if it feels early. A few minutes away still counts.");
-    if (planned && studied < planned * 0.6 && next.length < 2) next.push(studied > 0 ? `Try planning closer to the ${studied} minutes you managed. A plan you finish feels better.` : "Try a shorter plan next time. A plan you finish feels better.");
+    // L2 (Ethan, re-test 2): a call or time away cut the session short, not the plan
+    const awayCut = i.away_min >= 15 && studied + i.away_min >= planned * 0.6;
+    if (planned && studied < planned * 0.6 && awayCut && next.length < 2) next.push(`${hm(i.away_min)} went to time away from the screen, so the plan itself may have been fine.`);
+    if (planned && studied < planned * 0.6 && !awayCut && next.length < 2) next.push(studied > 0 ? `Try planning closer to the ${studied} minutes you managed. A plan you finish feels better.` : "Try a shorter plan next time. A plan you finish feels better.");
     // L13 (Ethan's re-test): time away from the screen (a 25-min call) was a break too
     if (i.tired_start >= 4 && !(i.taken > 0) && !(i.breaks > 0) && !(i.away_min >= 5) && next.length < 2) next.push("You started tired and didn't take a break. Next time, try a short one earlier.");
     if (!next.length) next.push("Keep the same plan next time, and notice whether the break timing feels right.");

@@ -683,7 +683,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenu
             i.target = self
             menu.addItem(i)
         }
-        let score = s.B.flatMap { b in s.T.map { String(format: "Break score %.2f of %.2f", b, $0) } }
+        let score = s.B.flatMap { b in s.T.flatMap { $0 > 0 ? "Break meter \(min(100, Int((b / $0 * 100).rounded())))%" : nil } } // N18: as the page says it
         switch s.state {
         case "card":
             menu.addItem(header("Halftime suggests"))
@@ -738,7 +738,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenu
             if let a = laptop.appLine(), !a.now { info("Last session on this Mac: \(a.text)", dim: true); info("Only you see this.", dim: true); menu.addItem(.separator()) }
             if s.signedIn { act("Start Studying…", #selector(startStudying), "n") }
         }
-        menu.addItem(.separator())
+        if let last = menu.items.last, !last.isSeparatorItem { menu.addItem(.separator()) } // N18: no separator at the top
         if let b = updateReady, !["live", "away", "card", "break", "stale"].contains(s.state) { act("Update Halftime (build \(b))…", #selector(updateFromMenu)) }
         act("Open Halftime", #selector(openWindow), "0", [.command, .option])
         act("What Halftime Reads…", #selector(whatItReads))

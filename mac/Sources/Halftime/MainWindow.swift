@@ -194,7 +194,7 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, WKNaviga
         .fine{font-size:14px;color:var(--muted);margin-top:12px}.c{text-align:center}
         button{display:block;width:100%;min-height:56px;margin-top:22px;border:0;border-radius:18px;background:var(--ink);color:var(--paper);font:600 18px -apple-system,system-ui;cursor:pointer}
         button:focus-visible{outline:3px solid #0F5E46;outline-offset:3px}
-        a{color:var(--ink2)}
+        a{color:var(--ink2)}.skip{display:inline-block;min-height:44px;line-height:44px;padding:0 12px}
         </style></head><body><div class="strip" onmousedown="window.webkit.messageHandlers.halftime.postMessage({type:event.detail===2?'zoom':'drag'})"></div><main>
         <p class="brand"><span class="dot"></span>Halftime for Mac</p>
         <h1>What this app reads from your Mac.</h1>
@@ -206,7 +206,7 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, WKNaviga
         <p class="fine">Never your screen, keystrokes, files, browsing history, camera or microphone. macOS won't ask for Accessibility or Screen Recording.</p>
         <button id="go" onclick="window.webkit.messageHandlers.halftime.postMessage({type:'firstrun',action:'signin'})">Sign in with Google</button>
         <p class="fine c">Opens Google's own sign-in window. Halftime gets your name and email, only to check you're on the team's test list.</p>
-        <p class="fine c"><a href="#" onclick="window.webkit.messageHandlers.halftime.postMessage({type:'firstrun',action:'skip'});return false">I'm already signed in</a></p>
+        <p class="fine c"><a class="skip" href="#" onclick="window.webkit.messageHandlers.halftime.postMessage({type:'firstrun',action:'skip'});return false">Signed in to Halftime on this Mac before? Continue</a></p>
         </main></body></html>
         """
         webView.loadHTMLString(html, baseURL: nil)
