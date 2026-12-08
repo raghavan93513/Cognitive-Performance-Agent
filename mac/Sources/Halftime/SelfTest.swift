@@ -289,6 +289,9 @@ final class SelfTest {
         _ = await tap("place", "yes")
         _ = await tap("ck-save")
         check("check-in answered: session saved", await viewIs("done"))
+        // the full session summary (2026-12-08): the session's own page, read from the entry just saved, plus this
+        // session against recent ones (or "not enough data yet")
+        check("Done shows the full summary: time, breaks, distractions, compared with recent sessions", await waitFor("(() => { const q = (s) => document.querySelector(s); return !!q('[data-attn=\"v2-sess-time\"] .sbar') && !!q('[data-attn=\"v2-sess-breaks\"]') && !!q('[data-attn=\"v2-sess-distract\"] [data-s=\"reclass\"]') && /Compared with your recent sessions/.test(q('#v-compare').textContent) && /median of your last|Not enough data yet/.test(q('#v-compare').textContent); })()", 3))
         check("Insights: what went well first, then what to try", await waitFor("(() => { const t = document.querySelector('main').textContent; return /Insights/.test(t) && t.indexOf('What went well') < t.indexOf('To try next time') && /Built in code/.test(t); })()", 3))
         // "that was for studying" (2026-12-06): the summary offers each app or site by name; one tap moves its minutes back
         let mins0 = (await js("JSON.parse(localStorage.getItem('ht2-log'))[0].minutes") as? Int) ?? -1

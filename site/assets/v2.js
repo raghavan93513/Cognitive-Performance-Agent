@@ -1899,26 +1899,67 @@
       <p class="il">To try next time</p><ul class="ilist">${t.try_next.map((x) => `<li>${esc(x)}</li>`).join("")}</ul>
       <p class="fine">${insight.busy ? "Writing your AI summary…" : insight.by === "ai" ? "Written by AI from this session's numbers only (never your name, email or notes), then checked in code." : "Built in code from this session's numbers."}</p></section>`;
   }
+  // Done (2026-12-08, Heramb: "the done screen should show the full session summary"): this session against your
+  // recent ones, in plain code. The median of up to 8 earlier sessions saved on this device (test-speed ones only
+  // at test speed), at least 3 needed; each line names what it rests on. Neutral words: no praise, no blame, no cause.
+  const DONE_N = 8, DONE_NEED = 3;
+  const median = (a) => { const v = [...a].sort((x, z) => x - z), h = v.length >> 1; return v.length % 2 ? v[h] : (v[h - 1] + v[h]) / 2; };
+  function recentCompare(e) {
+    const prior = logList().filter((x) => x.id !== e.id && x.startAt < e.startAt && (!x.qa || SPEED !== 1) && (x.minutes || 0) > 0).slice(0, DONE_N);
+    if (prior.length < DONE_NEED) return [{ na: true, t: `Not enough data yet: this needs ${DONE_NEED} earlier sessions (you have ${prior.length}).` }];
+    const near = (a, b) => Math.abs(a - b) <= Math.max(2, b * 0.15); // minutes: within 15% (or 2 min) reads as "about your usual"
+    const nearPct = (a, b) => Math.abs(a - b) <= 5; // share of the plan: within 5 points
+    const basis = (n) => `median of your last ${plural(n, "session")} on ${here}`;
+    const out = [];
+    { const u = Math.round(median(prior.map(planPct))), p = planPct(e);
+      out.push({ t: nearPct(p, u) ? `You studied <b>${p}%</b> of your plan, about your usual (<b>${u}%</b>).` : `You studied <b>${p}%</b> of your plan; your usual is <b>${u}%</b>.`, b: basis(prior.length) }); }
+    // distractions where the Mac was watching (both sides), else the longest stretch of study without a break
+    const dp = prior.filter((x) => x.distractMin != null && (x.watch || (x.apps && x.apps.length)));
+    if (e.distractMin != null && e.watch && dp.length >= DONE_NEED) {
+      const u = Math.round(median(dp.map((x) => x.distractMin))), d = e.distractMin;
+      out.push({ t: near(d, u) ? `<b>${dur(d)}</b> in distraction apps and sites, about your usual (<b>${dur(u)}</b>).` : `<b>${dur(d)}</b> in distraction apps and sites; your usual is <b>${dur(u)}</b>.`, b: basis(dp.length) });
+    } else {
+      const sp = prior.filter((x) => x.stretch > 0);
+      if (e.stretch > 0 && sp.length >= DONE_NEED) { const u = Math.round(median(sp.map((x) => x.stretch)));
+        out.push({ t: near(e.stretch, u) ? `Your longest stretch without a break, <b>${dur(e.stretch)}</b>, is about your usual (<b>${dur(u)}</b>).` : `Your longest stretch without a break was <b>${dur(e.stretch)}</b>; your usual is <b>${dur(u)}</b>.`, b: basis(sp.length) }); }
+    }
+    return out;
+  }
+  function compareHtml(e) {
+    if (!e) return "";
+    return `<section class="card" data-attn="v2-done-compare" id="v-compare"><h2>Compared with your recent sessions</h2>
+      <ul class="pats">${recentCompare(e).map((p) => `<li><span class="pt${p.na ? " na" : ""}">${p.t}</span>${p.b ? `<span class="pb">${esc(p.b)}</span>` : ""}</li>`).join("")}</ul>
+      <p class="fine">Worked out in plain code from sessions saved on ${here}. A pattern to notice, not a cause.</p></section>`;
+  }
   function drawDone() {
     const s = checkin.done; // the survey offer is gone (Heramb, 2026-12-01: "remove the survey offer")
+    // the full summary (2026-12-08) is the session's own page (sessionCards, shared with Today ▸ Your sessions and
+    // Week), read from the entry just saved in ht2-log, so Done and a past session look and count the same
+    const e = logList().find((x) => x.id === s.id) || null;
     // N5 (Ethan's re-test): one plan number, the starting plan, as in Week and the insights; Extend shows beside it
     const ext = s.extended || 0, base = Math.max(1, (s.planned || 0) - ext);
     const pct = s.planned ? Math.round((Math.min(s.minutes, base) / base) * 100) : 0;
     const lk = L.compute({ nights: nights(), sessions: logList() }), tp = lk.pairs.find((p) => p.date === lk.today), tt = tp && dayTotals(tp);
     const dayLine = tp ? `<p class="fine">Today counts toward how your sleep affects your studying: after a ${tp.short ? "shorter" : "usual"} night (${sleepShort(tp.sleepMin)}), you've studied ${tt.kept} of ${tt.planned} planned min today. <button type="button" class="link sm" data-s="done-week">See your days ›</button></p>` : "";
-    return `<p class="kick">Session saved</p><h1 class="title">${s.minutes} of ${base} min studied${ext ? ` (+${ext} added)` : ""}${s.awayN ? ` · out of view ${s.awayN === 1 ? "once" : s.awayN + " times"}` : ""}</h1>
+    const timing = s.arm === "pomodoro" ? `fixed ${s.pomo ? `${s.pomo.work}/${s.pomo.brk}` : "25/5"} timer` : "Halftime's timing";
+    const cards = e && typeof sessionCards === "function" ? sessionCards(e, { disExtra: reclassHtml(s, true) }) : "";
+    return `<p class="kick">Session saved · ${esc(clock(s.startAt))} – ${esc(clock(s.endAt))} · ${timing}${s.plan ? ` · ${esc(s.plan)}` : ""}</p><h1 class="title">${s.minutes} of ${base} min studied${ext ? ` (+${ext} added)` : ""}</h1>
       <div class="keptbar" role="img" aria-label="${pct}% of your planned time kept"><i style="width:${pct}%"></i></div>
-      <p class="lead">${s.minutes > s.planned ? `You went ${dur(s.minutes - s.planned)} past your plan. ` : ""}${plural(s.breaks.filter(isBreak).length, "break")}${s.breaks.some((b) => !isBreak(b)) ? ` (and ${plural(s.breaks.filter((b) => !isBreak(b)).length, "pause")})` : ""}${s.distractMin ? `, ${dur(s.distractMin)} in distractions${appsText(s, s.endAt) ? ` (${appsText(s, s.endAt)})` : ""}, not counted as study` : ""}${s.awayN ? `, and ${dur(s.awayMin)} out of view (another app, or the screen locked)` : ""}. This session used ${s.arm === "pomodoro" ? `the <b>fixed ${s.pomo ? `${s.pomo.work}/${s.pomo.brk}` : "25/5"} timer</b>` : "<b>Halftime's timing</b>"}.${joined() ? "" : " No session data was sent: you're not sharing."}</p>${lapLine(s) ? `<p class="fine">${esc(lapLine(s))}</p>` : ""}
-      ${reclassHtml(s)}
+      ${cards ? `${s.minutes > s.planned || !joined() ? `<p class="fine">${s.minutes > s.planned ? `You went ${dur(s.minutes - s.planned)} past your plan. ` : ""}${joined() ? "" : "No session data was sent: you're not sharing."}</p>` : ""}`
+        : `<p class="lead">${s.minutes > s.planned ? `You went ${dur(s.minutes - s.planned)} past your plan. ` : ""}${plural(s.breaks.filter(isBreak).length, "break")}${s.breaks.some((b) => !isBreak(b)) ? ` (and ${plural(s.breaks.filter((b) => !isBreak(b)).length, "pause")})` : ""}${s.distractMin ? `, ${dur(s.distractMin)} in distractions${appsText(s, s.endAt) ? ` (${appsText(s, s.endAt)})` : ""}, not counted as study` : ""}${s.awayN ? `, and ${dur(s.awayMin)} out of view (another app, or the screen locked)` : ""}. This session used <b>${timing}</b>.${joined() ? "" : " No session data was sent: you're not sharing."}</p>${reclassHtml(s)}`}
+      ${lapLine(s) ? `<p class="fine">${esc(lapLine(s))}</p>` : ""}
+      ${cards}
+      ${compareHtml(e)}
       ${dayLine}
       ${insightHtml()}
       <div class="col">${btn("Done", "done", "big")}</div>`;
   }
   // "That was for studying" (2026-12-06): Discord can be the study group. One tap per app or site moves its minutes in
   // this session back to study, on this device and in the server's total (a minutes-only event, never the name).
-  function reclassHtml(s) {
+  // inCard: inside the Distractions card, which already says what was counted as study
+  function reclassHtml(s, inCard) {
     const names = distractApps(s, s.endAt).filter(([a]) => a !== "Other");
-    const moved = s.reclassed || [];
+    const moved = inCard ? [] : s.reclassed || [];
     if (!names.length && !moved.length) return "";
     return `<p class="fine" id="v-reclass">${moved.length ? `Counted as study: ${moved.map(([a, m]) => `${esc(a)} (${m} min)`).join(", ")}. ` : ""}${names.length ? `Was one of these part of your studying? ${names.map(([a, m]) => `<button type="button" class="link sm" data-s="reclass" data-v="${esc(a)}">${esc(a)} was for studying (${m} min)</button>`).join(" ")}` : ""}</p>`;
   }
