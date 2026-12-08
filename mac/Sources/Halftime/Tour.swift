@@ -92,9 +92,7 @@ final class Tour {
         let band = await waitFor("window.V2.view() === 'band'", 4)
         await step("tracker-question", ok: band, expect: "WHOOP, Fitbit or no tracker")
         _ = await tap("band", "none")
-        let appsStep = await waitFor("window.V2.view() === 'apps'", 4)
-        await step("distraction-apps", ok: appsStep, expect: "which apps pull you away, all unticked, skippable")
-        _ = await tap("apps-skip")
+        // the distraction apps step moved to after the first session (a note on Today; 2026-12-08)
         let setup = await waitFor("window.V2.view() === 'setup'", 4)
         _ = await tap("len", "120")
         _ = await tap("sleep-dec"); _ = await tap("sleep-dec"); _ = await tap("sleep-dec"); _ = await tap("sleep-dec") // 7 h → 6 h

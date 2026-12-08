@@ -300,7 +300,7 @@
   let notNowAsk = false, editNight = null, settingsFrom = null, apps = null, appsWeek = null, sites = null, browsers = [], siteErr = "", insight = null, extendAsk = false, notifWait = false;
   let notInvited = false;
   let sessSel = "", sessFrom = "today", sessAll = false, daySel = ""; // the past session open (drawSession), where it was opened from, Week shows all
-  let starting = false, taskRunning = false, drawnAt = 0, lastKey = "", afterConsent = null, backTo = null, pendingShare = null, sleepDraft = null, hintOpen = false, howOpen = false, rateOpen = false;
+  let starting = false, taskRunning = false, drawnAt = 0, lastKey = "", afterConsent = null, backTo = null, setPage = null, sleepDraft = null, hintOpen = false, howOpen = false, rateOpen = false;
   let pushOpen = Qs.get("from") === "push" && /^(suggest|pomo_break)/.test(Qs.get("k") || "");
   // Community and Support left the tab bar (Heramb, 2026-12-07). Support is still a page, from the Halftime menu and
   // Settings → Talk to someone, so the 988 and Columbia counseling numbers stay one tap from anywhere.
@@ -1079,6 +1079,13 @@
     if (k.progress.what === "night") { const left = k.progress.need - k.progress.have; return `Halftime needs ${left} more night${left === 1 ? "" : "s"} of sleep to learn what's usual for you.`; }
     return today + (k.progress.missing === "short" ? "The comparison shows after you study following a shorter night." : k.progress.missing === "usual" ? "The comparison shows after you study following a usual night." : "Study today and your first result shows on Week.");
   }
+  // after the first session, one at a time (Heramb, 2026-12-08): what used to sit in front of it. Settings has both too.
+  function laterAsk() {
+    if (S || !logList().length) return "";
+    if (nameAsk()) return `<section class="note" data-attn="v2-name-ask"><h2>Want to show up on the Board?</h2><p>Pick a username. Others see it instead of your name, and the sessions you've already shared still count.</p><div class="row">${btn("Pick a username", "name-open", "ghost sm")}${btn("Not now", "name-later", "ghost sm")}</div></section>`;
+    if (MAC && !store.get("ht2-apps-asked", false)) return `<section class="note" data-attn="v2-apps-ask"><h2>Do some apps pull you away?</h2><p>Pick them, and minutes in them won't count as study. Optional.</p><div class="row">${btn("Pick apps", "apps-open", "ghost sm")}${btn("Not now", "apps-later", "ghost sm")}</div></section>`;
+    return "";
+  }
   function drawToday() {
     const link = L.compute({ nights: nights(), sessions: logList() }), run = shortRun(), t = todayPlan(), tired = tiredEvening(t);
     const installNote = Push.state === "install" && !store.get("ht2-install-hide", false)
@@ -1097,6 +1104,7 @@
       ${run ? `<section class="note care" data-attn="v2-care"><h2>Several short nights</h2><p>${run.short} of your last ${run.of} nights were under 6 hours.</p></section>` : ""}
       ${(() => { const h = sleepHistory(); return h && h.src && !store.get("ht2-hist-seen", false) ? `<section class="note" data-attn="v2-history"><h2>What your ${h.src} shows</h2><p>${esc(histLine(h))}.</p><div class="row">${btn("See your week", "hist-week", "ghost sm")}${btn("Got it", "hist-hide", "ghost sm")}</div></section>` : ""; })()}
       ${installNote}
+      ${laterAsk()}
       ${Push.state === "ask" && consent() && joined() ? `<p class="fine center"><button type="button" class="link sm" data-s="push-on">Turn on notifications</button> to get your break on a locked phone.</p>` : ""}
       ${macNotifOff()}
       ${SPEED !== 1 ? `<p class="fine qa">Test speed ×${SPEED}: sessions are marked as tests.</p>` : ""}
@@ -1399,7 +1407,7 @@
   // "Request access" (2026-12-01): the test is open to anyone interested; the team adds people by hand.
   // The email they'll sign in with (for a Fitbit, the Google account it's on), their tracker, and a note go to
   // /api/me?op=request; the team reads them in /admin → Requests.
-  const REQ = { tracker: "", email: "", temail: "", note: "", busy: false, error: "" };
+  const REQ = { tracker: "", email: "", temail: "", note: "", busy: false, error: "", open: false };
   const reqSent = () => store.get("ht2-requested", null);
   function requestForm(source) {
     const sent = reqSent();
@@ -1436,6 +1444,8 @@
     } catch { REQ.error = "You seem to be offline. Try again when you're connected."; }
     REQ.busy = false; draw();
   }
+  // simpler sign-up (Heramb, 2026-12-08): the "Ask to join" form waits behind one link; most people here are already in
+  const reqOpen = () => REQ.open || notInvited || !!reqSent() || !!REQ.error;
   function drawSignin() {
     if (!ME.known) return `<p class="lead center" aria-live="polite">Checking your sign-in…</p>`;
     return `<header class="top"><p class="brand"><span class="dot" aria-hidden="true"></span>Halftime</p></header>
@@ -1444,22 +1454,30 @@
       <p class="lead">It's in a test right now. Already in? Sign in with the Google account you joined with.</p>
       <div class="go">${btn("Sign in with Google", "signin", "big")}
         <p class="fine">Halftime gets your name and email from Google, only to check you're in the test. Not your Gmail, contacts or files.</p></div>
-      <section class="card" id="request" style="margin-top:22px"><h2>Not in yet? Ask to join.</h2>${requestForm(MAC ? "app" : "signin")}</section>
+      ${reqOpen() ? `<section class="card" id="request" style="margin-top:22px"><h2>Not in yet? Ask to join.</h2>${requestForm(MAC ? "app" : "signin")}</section>`
+        : `<p class="center" style="margin-top:18px"><button type="button" class="link" data-s="rq-open">Not in the test yet? Ask to join</button></p>`}
       <p class="fine center" style="margin-top:16px"><a class="link sm" href="/v2?demo=week">Or look around a sample week first</a></p>
       <p class="foot">A class project (BINF 4070). A wellness tool, not medical advice.</p>`;
   }
+  // three plain lines before the full list (Heramb, 2026-12-08). The full list below stays open and unchanged.
+  const consentShort = () => `<section class="card" data-attn="v2-consent-short"><h2>In short</h2><ul class="clist">
+      <li><b>Sent to the team's server if you join:</b> your sessions and breaks, your answers, how you use the app, your profile (name, email, settings), and your username and points on the leaderboard.</li>
+      <li><b>Kept only on ${here}:</b> your tracker's readings, the nights you type and what you're working on.</li>
+      <li><b>Never collected:</b> your keystrokes, screen, browsing history, messages, photos, contacts or location.</li></ul>
+      <p class="fine">Use it without sharing and nothing is shared from ${here}. Everything is listed below.</p></section>`;
   function drawConsent() {
     const c = consent();
-    return `<header class="sub"><button type="button" class="back" data-s="consent-back">‹ Back</button><span>Class project · BINF 4070</span></header>
+    return `<header class="sub"><button type="button" class="back" data-s="consent-back">‹ Back</button><span>${stepTag("consent", "Class project · BINF 4070")}</span></header>
       <h1 class="title">${consentOld() ? "What's saved has changed" : c ? "What's collected" : "Before your first session"}</h1>
       <p class="lead">${consentOld() ? "Since you last chose, Halftime added usernames, a leaderboard and a community chat (checked by AI for anything unkind). Please choose again." : "Halftime is a student prototype, and this is a class test of it. If you join, this is everything it saves."}</p>
+      ${consentShort()}
       ${consentList()}
       <div class="stick">${btn(c && c.choice === "agree" && !consentOld() ? "Keep sharing" : "Agree and join", "consent-yes", c && !consentOld() ? "big ghost" : "big")}${btn(c && c.choice === "decline" && !consentOld() ? "Keep not sharing" : "Use it without sharing", "consent-no", "ghost")}</div>`;
   }
   function drawBand() {
     const on = trackerOk() && SPEED === 1 ? band() : ""; // N18: say which one is connected now
     const opt = (k, label, sub) => `<button type="button" class="opt" data-s="band" data-v="${k}" aria-current="${on === k}"><b>${label}${on === k ? " · connected" : ""}</b><span>${sub}</span></button>`;
-    return `<header class="sub"><button type="button" class="back" data-s="band-back">‹ Back</button><span>One question</span></header>
+    return `<header class="sub"><button type="button" class="back" data-s="band-back">‹ Back</button><span>${stepTag("band", "Sleep tracker")}</span></header>
       <h1 class="title">Connect your sleep tracker</h1>
       <p class="lead">Halftime needs your sleep to time your breaks, so it works with a connected WHOOP or Fitbit. ${MAC ? "" : "A WHOOP 4.0 without a membership can still sync over Bluetooth on a laptop."}</p>
       <div class="opts">${opt("whoop", "WHOOP", "Connect your WHOOP account (needs an active membership): sleep, HRV, resting heart rate")}
@@ -1498,19 +1516,26 @@
       : tm === "halftime" ? "Halftime looks at your sleep, how long you've studied and how tired you say you are, and suggests a break with its reasons. Say Not now and it asks once more, 15 minutes later (10 if you say you're busy)."
       : tm === "pick" ? "Halftime picks its own timing or a fixed 25/5 timer at random, and says which. This helps the team compare the two."
       : `A break every ${tw} minutes (${brkFor(tw)} min long), whatever your night was.`;
+    // simpler setup (Heramb, 2026-12-08): length, sleep and how tired first; timing, other study and "working on" under
+    // More options, with a line that says what's set. It opens by itself when something there needs a look.
+    const more = d.more != null ? d.more : (tm === "own" && !forcedArm) || !!(d.carried && d.plan);
+    const moreLine = [forcedArm ? "Test link timing" : (TIMERS.find(([v]) => v === tm) || TIMERS[0])[1], d.prior ? `${hm(d.prior)} studied outside Halftime` : "", d.plan ? `working on ${d.plan}` : ""].filter(Boolean).join(" · ");
     return `<header class="sub"><button type="button" class="back" data-s="cancel-setup">‹ Today</button><span>New session</span></header>
       <h1 class="title">Ready when you are</h1>
       <section class="card" data-attn="v2-setup-length"><h2>How long?</h2><div class="row wrap">${lens.map(([m, l]) => chip(l, "len", d.planned === m, m)).join("")}</div></section>
       <section class="card" data-attn="v2-setup-sleep"><h2>Last night's sleep</h2>${sleepBlock}</section>
+      ${arm !== "pomodoro" ? `<section class="card" data-attn="v2-setup-tired"><h2>How tired is your mind right now? <span class="opt-t">optional</span></h2>${rateRow("rate", d.rating)}
+        <p class="fine">1 is not at all, 5 is extremely. You can change it during the session.</p>${tiredHint(d)}</section>` : ""}
+      <div class="rows" style="margin-top:14px"><button type="button" class="srow" data-s="setup-more" aria-expanded="${more}" aria-controls="setup-more"><span><b>More options</b><small>${esc(moreLine)}</small></span><em>${more ? "Hide" : "Show"}</em></button></div>
+      <div id="setup-more"${more ? "" : " hidden"}>
       <section class="card" data-attn="v2-setup-timer"><h2>Timing</h2>${forcedArm ? "" : `<div class="row wrap">${TIMERS.map(([v, l]) => chip(l, "timer", tm === v, v)).join("")}</div>`}
         ${tm === "own" && !forcedArm ? `<p class="ownrow"><label for="v-own">I usually focus for</label> <input id="v-own" class="input num" type="number" inputmode="numeric" min="10" max="120" step="5" value="${esc(String(d.own))}"> <span>min, then a break</span></p>` : ""}
         <p class="fine">${esc(timerHelp)}</p></section>
       <section class="card" data-attn="v2-setup-prior"><h2>Studied today outside Halftime <span class="opt-t">optional</span></h2>
         <div class="stepper"><button type="button" data-repeat data-s="prior-dec" aria-label="30 minutes less">−</button><p class="val" aria-live="polite">${d.prior ? hm(d.prior) : "None"}</p><button type="button" data-repeat data-s="prior-inc" aria-label="30 minutes more">+</button></div>
         <p class="fine">${todaySessions().length ? `Halftime already counts its own sessions today (${hm(todaySessions().reduce((a, x) => a + (x.minutes || 0), 0))}). ` : "Halftime counts its own sessions by itself. "}Add only what you did without it: lectures, a library session, homework. It brings the break a little sooner after a long day. Kept for today only.</p></section>
-      ${arm !== "pomodoro" ? `<section class="card" data-attn="v2-setup-tired"><h2>How tired is your mind right now? <span class="opt-t">optional</span></h2>${rateRow("rate", d.rating)}
-        <p class="fine">1 is not at all, 5 is extremely. You can change it during the session.</p>${tiredHint(d)}</section>` : ""}
       <section class="card"><h2><label for="v-plan">Working on</label> <span class="opt-t">optional</span></h2><input id="v-plan" class="input" maxlength="60" placeholder="e.g. Problem set 7" value="${esc(d.plan)}" autocomplete="off" spellcheck="false" autocorrect="off" autocapitalize="off" enterkeyhint="done" aria-label="What are you working on"><p class="fine">${d.carried && d.plan ? `Picked up from your last session, which ended short of your plan. Change it if you've moved on.` : `Stays on ${here}.`}</p></section>
+      </div>
       ${MAC && Mac.perm === "not_asked" ? `<p class="fine center">When you start, your Mac asks whether Halftime may send notifications. Choose <b>Allow</b>, so your break reaches you while you work in other apps.</p>` : ""}
       <div class="stick">${btn("Start the timer", "begin", "big")}</div>`;
   }
@@ -2048,57 +2073,82 @@
       old: "This copy of Halftime can't update itself. Install the latest once with the line from the team's download page; after that, this button does it." }[UPD.state] || `Version ${esc((window.halftimeMac && window.halftimeMac.version) || "1.0")} (build ${b})`;
     return row("Check for updates", sub, "mac-update-check", UPD.state === "checking" || UPD.state === "installing" || UPD.state === "restarting" ? "…" : "");
   }
-  function openSettings(anchor) { if (sheet) closeSheet(); settingsFrom = view === "settings" ? settingsFrom : view; go("settings"); if (MAC) Mac.post("apps-list"); if (anchor) setTimeout(() => { const el = document.getElementById("set-" + anchor); if (el) el.scrollIntoView({ block: "start" }); }, 0); }
+  // anchor: a sub-page ("privacy", "more"; "mac" is the updates row, under More) or nothing for the main page
+  function openSettings(anchor) { if (sheet) closeSheet(); settingsFrom = view === "settings" ? settingsFrom : view; setPage = anchor === "mac" ? "more" : SET_PAGES[anchor] ? anchor : null; go("settings"); if (MAC) Mac.post("apps-list"); }
   // the two-column "where your data lives" summary (C1): the short form of the consent screen's lists
   const whereSummary = () => `<div class="where2 small"><div><p class="il">${joined() ? "Sent to the Halftime team's server" : "Sent to the team's server only if you turn sharing on"}</p><ul class="clist">
       <li>Sessions, breaks and your taps</li>${MAC ? "<li>When you were away from the Mac (5+ min)</li>" : ""}${MAC ? "<li>Distraction minutes (apps and websites), as one total</li>" : ""}
       <li>Your answers and typed sleep</li><li>How you use the app, and problems</li><li>Device and IP address (spam limits only)</li>
       <li>Your name, email, consent and settings (your profile)</li><li>Your username; your daily study minutes and points (leaderboard); your community messages</li>${prefs().ai ? "<li>Each session's numbers, to OpenAI for the AI summary</li>" : ""}</ul></div>
     <div><p class="il">Kept only on ${here}</p><ul class="clist"><li>"Working on" text</li><li>Tracker readings (sleep, HRV, heart rate)</li><li>Nights you typed or edited</li>${MAC ? "<li>Which apps and websites distract you, and minutes in each</li>" : ""}<li>Session insights</li></ul></div></div>`;
+  // Settings, calmer (Heramb, 2026-12-08): one short main page, and the long lists one tap below it. Every control is
+  // still here; Share with the team, Everything that's collected, Talk to someone and Delete my data stay on the main page.
+  const SET_PAGES = { timing: "Break timing", distract: "Distractions", reminders: "Reminders", privacy: "Where your data lives", more: "More" };
   function drawSettings() {
     const c = consent(), b = band(), pf = prefs();
     const row = (title, sub, s, right, v) => `<button type="button" class="srow" data-s="${s}"${v != null ? ` data-v="${esc(v)}"` : ""}><span><b>${title}</b><small>${sub}</small></span><em>${right || "›"}</em></button>`;
     const offRow = (title, sub) => `<div class="srow off" aria-disabled="true"><span><b>${title}</b><small>${sub}</small></span><em>Off</em></div>`;
     const sw = (title, sub, k, on) => `<button type="button" class="srow" role="switch" aria-checked="${on}" data-s="pref" data-v="${k}"><span><b>${title}</b><small>${sub}</small></span><i class="tg"></i></button>`;
-    const tm = (store.get("ht2-last", {}).timer) || "halftime";
-    const appRows = !MAC ? "" : apps == null ? `<p class="fine">Asking the Mac app… If nothing shows, your Halftime for Mac is older than this feature: install the latest from the team's download link.</p>` : apps.length ? apps.map((a) => `<button type="button" class="srow" role="switch" aria-checked="${a.picked}" data-s="app-pick" data-v="${esc(a.id)}"><span><b>${esc(a.name)}</b><small>${a.todayMin ? `${a.todayMin} min today during sessions` : "Not used during a session today"}</small></span><i class="tg"></i></button>`).join("") : `<p class="fine">None of the common ones are installed. Add one below.</p>`;
-    return `<header class="sub"><button type="button" class="back" data-s="settings-back">‹ Back</button><span></span></header>
-      <h1 class="title">Settings</h1>
-      <p class="sh-l" id="set-account">Account</p>
-      <div class="rows">${ME.signedIn && !DEMO ? `<div class="srow static"><span><b>${esc(ME.name || "Signed in")}</b><small>${esc(ME.email)} · signed in with Google</small></span></div>${row("Username", COMM.username ? `${esc(COMM.username)} · shown on the leaderboard and in the community` : "Not picked yet", "name-open")}${row("Sign out", `Of Halftime on ${here}`, "signout", "")}` : row("Not signed in", "Sign in with Google", "signin")}
-        ${row("Delete my data", `Everything about you on the team's server and on ${here}. Can't be undone.`, "delete", "")}</div>
-      <p class="sh-l" id="set-privacy">Data &amp; privacy</p>
-      ${whereSummary()}
-      <div class="rows"><button type="button" class="srow" role="switch" aria-checked="${joined()}" data-s="share"><span><b>Share with the team</b><small>${joined() ? "On: what's listed under What's collected is sent" : c ? `Off: nothing leaves ${here}` : "Not chosen yet"}</small></span><i class="tg"></i></button>
-        ${row("Everything that's collected", DEMO ? "The sample collects nothing. The full list" : c ? `You chose “${c.choice === "agree" ? "Agree and join" : "Use it without sharing"}” on ${esc(new Date(c.at).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" }))} (consent version ${c.v || 1}${(c.v || 1) < CONSENT_V ? `; version ${CONSENT_V} is new` : ""})` : "The full list", "collected")}</div>
-      <p class="sh-l" id="set-permissions">Permissions</p>
-      <div class="rows">${row("Notifications", esc(deliveryLine()), "notif", Push.state === "on" ? "On" : Push.state === "ask" ? "Off" : "")}
-        ${row("Sleep tracker", b && b !== "none" ? esc(bandName()) : "Not connected: needed to start a session", "band-change")}
-        ${cloud() ? (cloudOn() ? row(`Disconnect ${cloud().name}`, `Stops Halftime reading it, and cancels the access at ${cloud().via}`, "cloud-disconnect", "") : row(`Connect ${cloud().name}`, cs().reason === "reconnect" ? `The connection expired. Sign in with ${cloud().via} again` : `Sign in with ${cloud().via} to read ${cloud().reads}`, "cloud-connect")) : ""}
-        ${MAC ? `<div class="srow static"><span><b>Time away from this Mac</b><small>During a session only: seconds since your last keyboard or trackpad input, and screen lock or sleep. 5 minutes away is a break. Needs no permission.</small></span></div>` : ""}</div>
-      ${MAC ? `<p class="sh-l" id="set-apps">Distraction apps</p><p class="fine">Minutes with one of these in front don't count as study, and they don't count as a break either. Names and minutes stay on this Mac; only a session's total is sent.</p>
-        <div class="rows">${appRows}${row("Add another app", "Pick any app in Applications", "app-add")}</div>` : ""}
-      ${MAC && sites ? `<p class="sh-l" id="set-sites">Distraction websites</p><p class="fine">${SITES_HOW}</p>
-        <div class="rows">${siteRows("switch")}${sites.some((x) => x.picked) && browsers.length ? row("Browser access", browsers.map((b) => `${esc(b.name)}: ${ACCESS[b.access] || "unknown"}`).join(" · "), "sites-allow") : ""}</div>${siteAdd()}` : ""}
-      <p class="sh-l" id="set-reminders">Reminders &amp; AI</p>
-      <div class="rows">${MAC ? sw("Bring Halftime to the front for a break", "When a break is suggested, show the window without taking your keyboard. Off: a notification, as now.", "front", pf.front) : ""}
-        ${MAC ? sw("Nudge me in a distraction", `After ${NUDGE_MIN} minutes in one of your distraction apps or sites, a quiet note: back to it, or make it your break? A break counts as rest, so the next one comes later.`, "nudge", pf.nudge) : ""}
-        ${MAC ? sw("20-20-20 eye reminder", "Every 20 minutes of study, a quiet note to look about 20 feet away for 20 seconds. Not a break; it doesn't change your score.", "eye", pf.eye) : ""}
-        ${sw("AI session summary", "After a session, its numbers (never your name, email or notes) go to OpenAI to write your insights. Off: insights built in code.", "ai", pf.ai)}</div>
-      <p class="sh-l" id="set-study">Study</p>
-      <div class="card flat"><p class="fl">Studied already today, before Halftime</p>
-        <div class="stepper"><button type="button" data-repeat data-s="sprior-dec" aria-label="30 minutes less">−</button><p class="val" aria-live="polite">${priorToday() ? hm(priorToday()) : "None"}</p><button type="button" data-repeat data-s="sprior-inc" aria-label="30 minutes more">+</button></div>
-        <p class="fl">Break timing for new sessions</p><div class="row wrap">${TIMERS.map(([v, l]) => chip(l, "set-timer", tm === v, v)).join("")}</div>
+    const tm = (store.get("ht2-last", {}).timer) || "halftime", tmName = (TIMERS.find(([v]) => v === tm) || TIMERS[0])[1];
+    if (setPage && SET_PAGES[setPage]) {
+      const head = `<header class="sub"><button type="button" class="back" data-s="set-page" data-v="">‹ Settings</button><span></span></header>
+      <h1 class="title">${SET_PAGES[setPage]}</h1>`;
+      if (setPage === "timing") return `${head}
+      <p class="fine">For new sessions. You can still change it when you start one.</p>
+      <div class="card flat"><div class="row wrap">${TIMERS.map(([v, l]) => chip(l, "set-timer", tm === v, v)).join("")}</div>
         ${tm === "own" ? `<p class="ownrow"><label for="s-own">I usually focus for</label> <input id="s-own" class="input num" type="number" inputmode="numeric" min="10" max="120" step="5" value="${esc(String(store.get("ht2-last", {}).own || 40))}"> <span>min, then a break</span></p>` : ""}</div>
+      <p class="sh-l">Studied already today, before Halftime</p>
+      <div class="card flat"><div class="stepper"><button type="button" data-repeat data-s="sprior-dec" aria-label="30 minutes less">−</button><p class="val" aria-live="polite">${priorToday() ? hm(priorToday()) : "None"}</p><button type="button" data-repeat data-s="sprior-inc" aria-label="30 minutes more">+</button></div>
+        <p class="fine">Lectures, a library session, homework. It brings the break a little sooner after a long day. Kept for today only.</p></div>`;
+      if (setPage === "distract" && MAC) {
+        const appRows = apps == null ? `<p class="fine">Asking the Mac app… If nothing shows, your Halftime for Mac is older than this feature: install the latest from the team's download link.</p>` : apps.length ? apps.map((a) => `<button type="button" class="srow" role="switch" aria-checked="${a.picked}" data-s="app-pick" data-v="${esc(a.id)}"><span><b>${esc(a.name)}</b><small>${a.todayMin ? `${a.todayMin} min today during sessions` : "Not used during a session today"}</small></span><i class="tg"></i></button>`).join("") : `<p class="fine">None of the common ones are installed. Add one below.</p>`;
+        return `${head}
+      <p class="fine">Minutes with one of these in front don't count as study, and they don't count as a break either. Names and minutes stay on this Mac; only a session's total is sent.</p>
+      <div class="rows">${sw("Nudge me in a distraction", `After ${NUDGE_MIN} minutes in one of your distraction apps or sites, a quiet note: back to it, or make it your break? A break counts as rest, so the next one comes later.`, "nudge", pf.nudge)}</div>
+      <p class="sh-l" id="set-apps">Distraction apps</p>
+      <div class="rows">${appRows}${row("Add another app", "Pick any app in Applications", "app-add")}</div>
+      ${sites ? `<p class="sh-l" id="set-sites">Distraction websites</p><p class="fine">${SITES_HOW}</p>
+        <div class="rows">${siteRows("switch")}${sites.some((x) => x.picked) && browsers.length ? row("Browser access", browsers.map((b) => `${esc(b.name)}: ${ACCESS[b.access] || "unknown"}`).join(" · "), "sites-allow") : ""}</div>${siteAdd()}` : ""}`;
+      }
+      if (setPage === "reminders" && MAC) return `${head}
+      <div class="rows">${sw("Bring Halftime to the front for a break", "When a break is suggested, show the window without taking your keyboard. Off: a notification, as now.", "front", pf.front)}
+        ${sw("20-20-20 eye reminder", "Every 20 minutes of study, a quiet note to look about 20 feet away for 20 seconds. Not a break; it doesn't change your score.", "eye", pf.eye)}</div>`;
+      if (setPage === "privacy") return `${head}
+      ${whereSummary()}
+      <div class="rows">${sw("AI session summary", "After a session, its numbers (never your name, email or notes) go to OpenAI to write your insights. Off: insights built in code.", "ai", pf.ai)}
+        ${MAC ? `<div class="srow static"><span><b>Time away from this Mac</b><small>During a session only: seconds since your last keyboard or trackpad input, and screen lock or sleep. 5 minutes away is a break. Needs no permission.</small></span></div>` : ""}
+        ${row("Everything that's collected", "The full list, as on the consent screen", "collected")}</div>`;
+      if (setPage === "more") return `${head}
       <p class="sh-l" id="set-calendar">Calendar <span class="opt-t">coming soon</span></p>
       <p class="fine">Link a calendar so Halftime knows when your classes are and fits study and breaks around them. Your classes would also show on the leaderboard. Not switched on yet: nothing is read.</p>
       <div class="rows">${offRow("Google Calendar", "Your classes from Google Calendar")}${offRow("Mac Calendar", MAC ? "Your classes from the Calendar app on this Mac" : "In Halftime for Mac")}</div>
-      ${MAC ? `<p class="sh-l" id="set-mac">Halftime for Mac</p><div class="rows">${updateRow(row)}</div>` : ""}
+      ${MAC ? `<p class="sh-l" id="set-mac">Halftime for Mac</p><div class="rows">${updateRow(row)}</div>` : ""}`;
+    }
+    const remOn = [pf.front, pf.eye].filter(Boolean).length;
+    return `<header class="sub"><button type="button" class="back" data-s="settings-back">‹ Back</button><span></span></header>
+      <h1 class="title">Settings</h1>
+      <div class="rows" id="set-account">${ME.signedIn && !DEMO ? row(esc(ME.name || "Signed in"), `${esc(ME.email)} · ${COMM.username ? `username ${esc(COMM.username)}` : "no username yet"}`, "name-open") : row("Not signed in", "Sign in with Google", "signin")}</div>
+      <p class="sh-l">Sessions</p>
+      <div class="rows">${row("Break timing", `${esc(tmName)}${priorToday() ? ` · ${hm(priorToday())} studied before Halftime today` : ""}`, "set-page", "", "timing")}
+        ${MAC ? row("Distractions", pickedN() ? `${pickedN()} picked · minutes in them don't count as study` : "None picked · optional", "set-page", "", "distract") : ""}
+        ${MAC ? row("Reminders", remOn ? `${remOn} on` : "Bring to the front, 20-20-20 eye rest · off", "set-page", "", "reminders") : ""}</div>
+      <p class="sh-l">Connections</p>
+      <div class="rows">${row("Sleep tracker", b && b !== "none" ? esc(bandName()) : "Not connected: needed to start a session", "band-change")}
+        ${cloud() ? (cloudOn() ? row(`Disconnect ${cloud().name}`, `Stops Halftime reading it, and cancels the access at ${cloud().via}`, "cloud-disconnect", "") : row(`Connect ${cloud().name}`, cs().reason === "reconnect" ? `The connection expired. Sign in with ${cloud().via} again` : `Sign in with ${cloud().via} to read ${cloud().reads}`, "cloud-connect")) : ""}
+        ${row("Notifications", esc(deliveryLine()), "notif", Push.state === "on" ? "On" : Push.state === "ask" ? "Off" : "")}</div>
+      <p class="sh-l" id="set-privacy">Privacy</p>
+      <div class="rows"><button type="button" class="srow" role="switch" aria-checked="${joined()}" data-s="share"><span><b>Share with the team</b><small>${joined() ? "On: what's listed under What's collected is sent" : c ? `Off: nothing leaves ${here}` : "Not chosen yet"}</small></span><i class="tg"></i></button>
+        ${row("Everything that's collected", DEMO ? "The sample collects nothing. The full list" : c ? `You chose “${c.choice === "agree" ? "Agree and join" : "Use it without sharing"}” on ${esc(new Date(c.at).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" }))} (consent version ${c.v || 1}${(c.v || 1) < CONSENT_V ? `; version ${CONSENT_V} is new` : ""})` : "The full list", "collected")}
+        ${row("Where your data lives", `What's sent, what stays on ${here}${MAC ? ", what this Mac reads" : ""} · AI summary ${pf.ai ? "on" : "off"}`, "set-page", "", "privacy")}</div>
       <p class="sh-l" id="set-help">Help</p>
-      <div class="rows">${row("Report a problem", "Something broke, looked wrong or confused you", "report-open")}${row("Talk to someone", "Columbia's counseling line, 24/7, and 988", "tab", "", "support")}</div>
+      <div class="rows">${row("Talk to someone", "Columbia's counseling line, 24/7, and 988", "tab", "", "support")}${row("Report a problem", "Something broke, looked wrong or confused you", "report-open")}
+        ${row("More", MAC ? "Calendar (coming soon) · Check for updates" : "Calendar (coming soon)", "set-page", "", "more")}</div>
+      <p class="sh-l">Account</p>
+      <div class="rows">${ME.signedIn && !DEMO ? row("Sign out", `Of Halftime on ${here}`, "signout", "") : ""}
+        ${row("Delete my data", `Everything about you on the team's server and on ${here}. Can't be undone.`, "delete", "")}</div>
       <p class="fine">How long the team keeps data isn't set yet. It's used for the BINF 4070 course report. A wellness tool, not medical advice.</p>`;
   }
-  // first run on the Mac (C7): which apps pull you away? Skippable, all unticked.
+  // which apps pull you away? (C7) Skippable, all unticked. Offered on Today after the first session (2026-12-08).
   function drawApps() {
     const list = apps == null ? `<p class="fine">Looking at this Mac's apps… If nothing shows, your Halftime for Mac is older than this feature: skip for now and install the latest.</p>` : `<div class="rows">${apps.map((a) => `<button type="button" class="srow" role="checkbox" aria-checked="${a.picked}" data-s="app-pick" data-v="${esc(a.id)}"><span><b>${esc(a.name)}</b></span><i class="ck" aria-hidden="true">${a.picked ? "✓" : ""}</i></button>`).join("")}<button type="button" class="srow" data-s="app-add"><span><b>Add another app</b><small>Pick any app in Applications</small></span><em>›</em></button></div>`;
     return `<header class="sub"><button type="button" class="back" data-s="apps-skip">Skip</button><span>Optional</span></header>
@@ -2106,7 +2156,7 @@
       <p class="lead">Minutes with these in front won't count as study. Their names and your minutes in each stay on this Mac; only a session's total is sent.</p>
       ${list}
       ${sites ? `<p class="sh-l">Websites</p><p class="fine">${SITES_HOW}</p><div class="rows">${siteRows("checkbox")}</div>${siteAdd()}` : ""}
-      <div class="stick">${btn("Continue", "apps-done", "big")}</div>`;
+      <div class="stick">${btn("Done", "apps-done", "big")}</div>`;
   }
   // Week → tap a night (C5): set or change its sleep. An edited night wins over a tracker's and is marked "edited".
   function nightSheet() {
@@ -2126,14 +2176,15 @@
     if (DEMO || !ME.signedIn) return;
     try { const r = await cfetch("me"); COMM.known = true; COMM.off = !!r.off; if (r.ok) { COMM.username = r.username || ""; if (COMM.username) store.set("ht2-username", COMM.username); else store.del("ht2-username"); } } catch { COMM.known = true; }
   }
-  // everyone picks a username before their first session (the leaderboard and chat use it); test speed and a local
-  // run with no team database skip it
-  const usernameOk = () => SPEED !== 1 || DEMO || COMM.off || !!COMM.username;
+  // The username is asked after the first session, not before it (Heramb, 2026-12-08: a simpler sign-up). Sharing
+  // doesn't wait for it; until there's one, you're not on the Board or in chat (the board joins on members), and the
+  // sessions you shared before count once you pick one.
+  const nameAsk = () => !DEMO && joined() && ME.signedIn && COMM.known && !COMM.off && !COMM.username && logList().length > 0 && !store.get("ht2-name-later", false);
   const NAME_WHY = { format: "Use 3 to 20 letters, numbers or _ (no spaces).", taken: "That one's taken. Try another.", not_allowed: "That name isn't allowed. Try another.", unchecked: "Couldn't check the name just now. Try again in a minute.", server: "That didn't save. Try again in a minute.", signin: "Sign in first." };
   function drawUsername() {
-    return `<header class="sub"><button type="button" class="back" data-s="name-back">${pendingShare || backTo ? "‹ Back" : "‹ Today"}</button><span>One step</span></header>
+    return `<header class="sub"><button type="button" class="back" data-s="name-back">${backTo && backTo !== "today" ? "‹ Back" : "‹ Today"}</button><span>Username</span></header>
       <h1 class="title">Pick a username</h1>
-      <p class="lead">It's how others see you on the leaderboard and in the community chat, instead of your name. You can change it later in Settings.${pendingShare ? " Sharing starts once it's saved." : ""}</p>
+      <p class="lead">It's how others see you on the leaderboard and in the community chat, instead of your name. You can change it later in Settings.</p>
       <label class="fl" for="v-name">Username</label>
       <input id="v-name" class="input" maxlength="20" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="e.g. orgo_owl" value="${esc(COMM.nameDraft || COMM.username)}">
       <p class="fine">3 to 20 letters, numbers or _. Checked by AI so it's kind to everyone.</p>
@@ -2149,10 +2200,9 @@
     if (r.ok) { COMM.username = name; store.set("ht2-username", name); COMM.nameDraft = ""; sev("username", "set"); }
     if (r.ok || r.off) {
       if (r.off) COMM.off = true;
-      if (pendingShare) { const p = pendingShare; pendingShare = null; setSharing(true); return afterShare(p.next, true); }
       if (r.ok) toast(`You're ${name}.`);
       if (view !== "username") return draw();
-      const b = backTo; backTo = null; return b ? go(b) : startFlow();
+      const b = backTo; backTo = null; return go(b || "today");
     }
     COMM.err = NAME_WHY[r.why] || NAME_WHY.server; draw();
   }
@@ -2200,7 +2250,7 @@
     // synthetic players are always labelled (ground rule 6)
     const smpN = b.rows.filter((r) => r.sample).length;
     const smpNote = smpN ? `<p class="fine">Players marked <span class="smp">sample</span> are made up: ${smpN} synthetic Columbia students with different study habits, there to show how the board works. They aren't real people.${b.signedOut ? " Sign in to see real testers too." : ""}</p>` : "";
-    const notOn = !b.you && !b.signedOut ? `<p class="lead">${DEMO ? "This is the sample week, so you're not on the board." : joined() ? "Finish a Halftime session to get on the board." : "You're not on the board: you use Halftime without sharing. To join, turn on <b>Share with the team</b> in Settings."}</p>` : "";
+    const notOn = !b.you && !b.signedOut ? `<p class="lead">${DEMO ? "This is the sample week, so you're not on the board." : joined() && !COMM.username && !COMM.off ? `Pick a username to show up on the board. Sessions you've already shared still count. ${btn("Pick a username", "name-open", "ghost sm")}` : joined() ? "Finish a Halftime session to get on the board." : "You're not on the board: you use Halftime without sharing. To join, turn on <b>Share with the team</b> in Settings."}</p>` : "";
     const you = b.you ? `<div class="tiles"><div class="tile"><span class="tl">Your rank</span><b>${b.you.rank}</b><span class="ts">of ${b.rows.length >= 50 ? "50+" : b.rows.length}</span></div><div class="tile"><span class="tl">This week</span><b>${b.you.week}</b><span class="ts">points</span></div><div class="tile"><span class="tl">Streak</span><b>${b.you.streak}<small> ${b.you.streak === 1 ? "day" : "days"}</small></b><span class="ts">${b.you.streak >= 2 ? `×${Math.min(2, 1 + 0.1 * (b.you.streak - 1)).toFixed(1)} on today's points` : "study 25+ min to keep it"}</span></div><div class="tile"><span class="tl">All time</span><b>${b.you.total}</b><span class="ts">points</span></div></div>` : "";
     // a ranked list, not a table: the table's "n" cells picked up the dark count-badge style and hid the numbers (2026-12-06)
     // calendar (coming soon): sample players with one linked show their classes; real people don't have one yet
@@ -2359,6 +2409,7 @@
   }
   function go(v, keepScroll) {
     const changed = view !== v; view = v;
+    if (!FLOW_VIEWS.includes(v)) flowOn = false;
     if (v === "week" && changed && MAC) Mac.post("apps-week");
     if (UPD.ask && changed && !S) setTimeout(() => askUpdate(false), 600); // a session (or sign-in) held the update prompt back: ask now // the Mac's own per-app minutes, for the card below
     if (v === "live" || v === "break") { if (!tickT) tickT = setInterval(tick, 1000); } else if (!S || S.phase === "checkin") { clearInterval(tickT); tickT = null; }
@@ -2383,20 +2434,26 @@
     toast(yes ? "Thanks for joining." : `OK. Nothing is shared from ${here}.`);
     return go(home());
   }
-  // where the first run goes next: consent → band → setup
+  // "Step 1 of 3" on the screens before a session (Heramb, 2026-12-08), so the end is in sight. The list is kept
+  // across a tracker's sign-in (the page reloads) and shrinks as steps are done.
+  const FLOW_VIEWS = ["consent", "band", "notif"];
+  let flowOn = false;
+  const flowNeed = () => [!consent() || consentOld() ? "consent" : "", !trackerOk() ? "band" : "", !notifOk() ? "notif" : ""].filter(Boolean);
+  const stepTag = (v, other) => { const all = store.get("ht2-steps", []), i = all.indexOf(v); return flowOn && i >= 0 && all.length > 1 ? `Step ${i + 1} of ${all.length}` : other; };
+  // where the first run goes next: consent → band → (Mac) notifications → setup
   function startFlow() {
     if (DEMO) { toast("This is the sample fortnight. Open /v2 without ?demo to study for real."); return; }
     if (S) return go(home());
+    const need = flowNeed(), had = store.get("ht2-steps", []);
+    if (!need.length) store.del("ht2-steps"); else if (!need.every((x) => had.includes(x))) store.set("ht2-steps", need);
+    flowOn = need.length > 0;
     if (!consent() || consentOld()) { afterConsent = "start"; return go("consent"); }
-    // S3 (Ethan, day 1): a public username only for people who share; Community asks for one when they turn sharing on
-    if (joined() && !usernameOk()) { COMM.err = ""; return go("username"); }
     if (!trackerOk()) return go("band");
     if (!notifOk()) {
       Mac.post("notif-ask"); notifWait = true;
       if (Mac.perm === "not_asked") setTimeout(() => { if (view === "notif" && Mac.perm === "not_asked" && notifWait) { notifOldApp = true; notifWait = false; startFlow(); } }, 3000);
       return go("notif");
     }
-    if (MAC && !store.get("ht2-apps-asked", false)) { Mac.post("apps-list"); return go("apps"); }
     draft = newDraft(); go("setup");
   }
 
@@ -2408,7 +2465,7 @@
   const notifOk = () => SPEED !== 1 || !MAC || !Mac.perm || Mac.perm === "on" || Mac.perm === "quiet" || (notifOldApp && Mac.perm === "not_asked");
   function drawNotif() {
     const off = Mac.perm === "off";
-    return `<header class="sub"><button type="button" class="back" data-s="notif-back">‹ Today</button><span>One step</span></header>
+    return `<header class="sub"><button type="button" class="back" data-s="notif-back">‹ Today</button><span>${stepTag("notif", "Notifications")}</span></header>
       <h1 class="title">Turn on notifications</h1>
       <p class="lead">Halftime tells you when to take a break while you work in other apps. Without notifications it can't reach you, so it needs them on.</p>
       ${off ? `<section class="note"><h2>They're off for Halftime</h2><p>Open System Settings → Notifications → Halftime and turn on <b>Allow notifications</b>. Then come back here.</p></section>`
@@ -2438,6 +2495,7 @@
     if (k === "rq-tracker") { REQ.tracker = v; return draw(); }
     if (k === "rq-send") return sendRequest(MAC ? "app" : "signin");
     if (k === "rq-again") { store.del("ht2-requested"); return draw(); }
+    if (k === "rq-open") { REQ.open = true; draw(); const e = document.getElementById("rq-email"); if (e) { e.focus({ preventScroll: true }); e.scrollIntoView({ block: "center" }); } return; }
     if (k === "rq-jump") { const f = document.getElementById("request"), e = document.getElementById("rq-email"); if (f) f.scrollIntoView({ block: "start", behavior: "smooth" }); if (e) e.focus({ preventScroll: true }); return; }
     if (k === "signin") { sev("signin", "start"); sflush(); location.href = "/api/me?op=start"; return; }
     if (k === "signout") {
@@ -2446,7 +2504,8 @@
       store.del("ht2-me"); Object.assign(ME, { signedIn: false, name: "", email: "" }); sev("signin", "signout"); toast("Signed out of Halftime."); return go("signin");
     }
     if (k === "privacy") return openSettings();
-    if (k === "settings-back") { const to = settingsFrom && settingsFrom !== "settings" && VIEWS[settingsFrom] ? settingsFrom : S ? home() : "today"; settingsFrom = null; return go(to); }
+    if (k === "set-page") { setPage = SET_PAGES[v] ? v : null; if (setPage === "distract") Mac.post("apps-list"); draw(); scrollTo(0, 0); screen("settings" + (setPage ? "_" + setPage : "")); return; }
+    if (k === "settings-back") { setPage = null; const to = settingsFrom && settingsFrom !== "settings" && VIEWS[settingsFrom] ? settingsFrom : S ? home() : "today"; settingsFrom = null; return go(to); }
     if (k === "pref") { setPref(v, !prefs()[v]); toast(prefs()[v] ? "On." : "Off."); return draw(); }
     if (k === "app-pick") { if (apps) { const a = apps.find((x) => x.id === v); if (a) a.picked = !a.picked; } Mac.post("apps-pick", { id: v }); store.set("ht2-apps-n", pickedN()); store.set("ht2-apps-asked", true); return draw(); }
     if (k === "app-add") return Mac.post("apps-add");
@@ -2457,7 +2516,9 @@
       clearTimeout(UPD.timer); UPD.timer = setTimeout(() => { if (UPD.state === "checking") { UPD.state = "old"; if (sheet === "about") paintSheet(); if (view === "settings") draw(); } }, 15000); return; }
     if (k === "mac-update-install") { if (S && S.phase === "live") return toast("Finish your session first, then update."); UPD.state = "installing"; sev("mac_update", "install", { latest: UPD.latest, have: macBuild(), from: sheet === "update" ? "prompt" : "settings" }); if (sheet === "update" || sheet === "about") paintSheet(); draw(); Mac.post("update-install"); return; }
     if (k === "upd-later") { store.set("ht2-upd-later", { build: UPD.latest, until: Date.now() + 12 * 3600 * 1000 }); sev("mac_update", "later", { latest: UPD.latest }); return closeSheet(); }
-    if (k === "apps-done" || k === "apps-skip") { store.set("ht2-apps-asked", true); sev("apps_step", k === "apps-done" ? "done" : "skip", { picked: (apps || []).filter((x) => x.picked).length, sites: (sites || []).filter((x) => x.picked).length }); return startFlow(); }
+    if (k === "apps-open") { Mac.post("apps-list"); return go("apps"); }
+    if (k === "apps-later") { store.set("ht2-apps-asked", true); sev("apps_step", "later"); return draw(); }
+    if (k === "apps-done" || k === "apps-skip") { store.set("ht2-apps-asked", true); sev("apps_step", k === "apps-done" ? "done" : "skip", { picked: (apps || []).filter((x) => x.picked).length, sites: (sites || []).filter((x) => x.picked).length }); return go("today"); }
     if (k === "sprior-inc" || k === "sprior-dec") { setPrior(priorToday() + (k === "sprior-inc" ? 30 : -30)); if (S && S.bf && isTimed()) { S.bf.inp = bfInputs(S.bf.rating); replan(); save(); } return draw(); }
     if (k === "set-timer") { store.set("ht2-last", { ...store.get("ht2-last", {}), timer: v }); return draw(); }
     if (k === "night-edit") { const n = nights().find((x) => x.date === v); editNight = { key: v, min: n ? Math.round(n.sleepMin) : lastTyped() }; return openSheet("night"); }
@@ -2481,7 +2542,6 @@
     if (k === "sl-save") { saveTyped(todayKey(), sleepDraft); closeSheet(); toast("Saved for today."); return draw(); }
     if (k === "sl-del") { saveTyped(todayKey(), null); closeSheet(); toast("Removed."); return draw(); }
     if (k === "share" && !consent()) { closeSheet(); afterConsent = view === "settings" ? "settings" : "back"; return go("consent"); }
-    if (k === "share" && !joined() && !usernameOk()) { pendingShare = { next: view === "settings" ? "settings" : "back" }; COMM.err = ""; backTo = null; return go("username"); }
     if (k === "share") { const yes = !joined(); setSharing(yes); toast(yes ? "Sharing on. Thanks." : `Sharing off. Nothing leaves ${here}.`); return draw(); }
     if (k === "notif") {
       if (MAC) return Mac.post("notification-settings");
@@ -2503,19 +2563,16 @@
     if (k === "consent-back") { const a = afterConsent; afterConsent = null; return a === "settings" ? go("settings") : go(a === "back" && S ? home() : "today"); }
     if (k === "consent-yes" || k === "consent-no") {
       const yes = k === "consent-yes";
-      // N11 (Ethan, re-test 2): sharing starts once there's a username to share under, not before
-      if (yes && !usernameOk()) { pendingShare = { next: afterConsent }; afterConsent = null; COMM.err = ""; backTo = null; return go("username"); }
       setSharing(yes);
       const next = afterConsent; afterConsent = null;
       return afterShare(next, yes);
     }
     if (k === "band-back") { const b = backTo; backTo = null; return go(b || "today"); }
     if (k === "name-back") {
-      // back from the username asked for by "Agree and join": nothing was turned on, so it's the consent screen again
-      if (pendingShare) { afterConsent = pendingShare.next; pendingShare = null; return go("consent"); }
       const b = backTo; backTo = null; return go(b || "today");
     }
-    if (k === "name-open") { COMM.err = ""; backTo = view === "settings" ? "settings" : null; return go("username"); }
+    if (k === "name-open") { COMM.err = ""; backTo = VIEWS[view] && view !== "username" ? view : null; return go("username"); }
+    if (k === "name-later") { store.set("ht2-name-later", true); sev("username", "later"); return draw(); }
     if (k === "name-save") return void saveName();
     if (k === "chat-send") return void sendChat();
     if (k === "notif-back") { notifWait = false; return go("today"); }
@@ -2533,6 +2590,7 @@
     // setup
     if (k === "cancel-setup") { if (starting) return; draft = null; return go("today"); }
     if (k === "len") { draft.planned = +v; return draw(); }
+    if (k === "setup-more" && draft) { const el = document.getElementById("setup-more"); draft.more = !!(el && el.hidden); return draw(); }
     if (k === "rate" && draft) { draft.rating = draft.rating === +v ? null : +v; return draw(); }
     if (k === "sleep-inc" || k === "sleep-dec") { draft.sleepMin = clampN(draft.sleepMin + (k === "sleep-inc" ? 15 : -15), 0, 840); draft.sleepEdit = true; draft.sleepSrc = "typed"; draft.sleepTouched = true; return draw(); }
     if (k === "sleep-edit") { draft.sleepEdit = true; draft.sleepSrc = "typed"; return draw(); }
