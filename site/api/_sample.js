@@ -60,7 +60,8 @@ export function nyNow(ms = Date.now()) {
 
 /**
  * The sample players' study days, shaped like the database's rows for _points.board():
- * [{ person: "sample:p01", username, day, minutes, taken, sample: true, about, calendar, classes }].
+ * [{ person: "sample:p01", username, day, minutes, taken, sample: true, about, habit, calendar, classes, detail? }], where
+ * detail (days with study) is { sessions, offered, took, start: "HH:MM" New York time } for the player view.
  * `days` days back from `today` (New York); today's minutes grow through each player's study hours.
  */
 export function sampleRows(today, hour, days = 28) {
@@ -81,7 +82,15 @@ export function sampleRows(today, hour, days = 28) {
         minutes = Math.round(minutes * frac);
       }
       const taken = minutes >= 25 && r() < P.brk ? 1 : 0;
-      out.push(row(P, day, minutes, taken, classes));
+      // the player view's detail (2026-12-08), drawn after the numbers above so those stay the same: how many sessions,
+      // when the first one started (New York time), and breaks Halftime suggested and they took (taken: at least one)
+      const sessions = !minutes ? 0 : minutes >= 90 ? (r() < 0.35 ? 3 : 2) : 1;
+      const offered = minutes >= 25 ? Math.max(1, Math.round(minutes / 50)) : 0;
+      const took = taken ? Math.min(offered, 1 + (offered > 1 && r() < P.brk ? 1 : 0)) : 0;
+      const [a, b] = P.h, room = Math.max(0, b - a - minutes / 60 - 0.25 * (sessions - 1));
+      let start = a + r() * room;
+      if (k === 0) start = Math.min(start, Math.max(a, (hour < 5 && b > 24 ? hour + 24 : hour) - minutes / 60));
+      out.push(row(P, day, minutes, taken, classes, minutes ? { sessions, offered, took, start: hhmm(start) } : null));
     }
   }
   return out;
@@ -90,4 +99,5 @@ export function sampleRows(today, hour, days = 28) {
 // counted from their days instead, so the two never disagree
 const clock = (h) => { h = ((h % 24) + 24) % 24; return h === 0 ? "midnight" : h === 12 ? "noon" : `${h % 12} ${h < 12 ? "am" : "pm"}`; };
 export const habitOf = (P) => `Usually studies ${clock(P.h[0])} to ${clock(P.h[1])}`;
-const row = (P, day, minutes, taken, classes) => ({ person: `sample:${P.id}`, username: P.username, day, minutes, taken, sample: true, about: P.about, habit: habitOf(P), calendar: !!P.cal, classes });
+const hhmm = (h) => { const m = Math.round((h * 60) / 5) * 5, hh = Math.floor(m / 60) % 24; return `${String(hh).padStart(2, "0")}:${String(m % 60).padStart(2, "0")}`; };
+const row = (P, day, minutes, taken, classes, detail = null) => ({ person: `sample:${P.id}`, username: P.username, day, minutes, taken, sample: true, about: P.about, habit: habitOf(P), calendar: !!P.cal, classes, ...(detail ? { detail } : {}) });

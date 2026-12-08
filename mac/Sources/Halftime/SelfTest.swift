@@ -359,9 +359,9 @@ final class SelfTest {
         check("Board: 20 sample players, each marked sample", await waitFor("document.querySelectorAll('.lb li').length >= 20 && [...document.querySelectorAll('.lb li')].every((li) => li.querySelector('.smp')) && /are made up/.test(document.querySelector('main').textContent)", 5))
         await snapshot("08a-board")
         await noOverflow("board tab")
-        // tap a player (Heramb, 2026-12-08): a sample player shows two weeks of made-up days, labelled
+        // tap a player (Heramb, 2026-12-08): a sample player shows three weeks of made-up days, labelled
         let pSheet = "document.getElementById('sheet')"
-        check("Board: tapping a sample player shows their two weeks, marked made up", both(await tap("player", "premed_pace"), await waitFor("\(pSheet).classList.contains('on') && \(pSheet).querySelectorAll('.pdays li').length === 14 && /Made up/.test(\(pSheet).textContent) && !!\(pSheet).querySelector('.smp')", 3)))
+        check("Board: tapping a sample player shows their three weeks, marked made up", both(await tap("player", "premed_pace"), await waitFor("\(pSheet).classList.contains('on') && \(pSheet).querySelectorAll('.pdays li').length === 21 && \(pSheet).querySelectorAll('.pwk').length === 3 && /Made up/.test(\(pSheet).textContent) && !!\(pSheet).querySelector('.smp')", 3)))
         await snapshot("08b-board-player")
         _ = await tap("sheet-close")
         _ = await tap("about")

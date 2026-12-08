@@ -1987,7 +1987,7 @@
 
   // ---------- sheets: last night's sleep, a past night, Report a problem, Done for tonight
   // a player on the board (2026-12-08, Heramb: "click and see the details, so we can show someone how it's used").
-  // Sample players show their last two weeks, made up and labelled; real people show only the totals the board
+  // Sample players show their last three weeks, made up and labelled; real people show only the totals the board
   // already lists, never their days.
   function playerSheet() {
     const r = COMM.board && COMM.board.rows.find((x) => x.username === playerSel);
@@ -1999,17 +1999,29 @@
       <p class="sh-p fine">Halftime shows other people only these totals and their username, never their days, sleep or what they study.</p>
       <div class="col">${btn("Close", "sheet-close", "big")}</div>`;
     const h = r.history, max = Math.max(60, ...h.map((d) => d.minutes)), studied = h.filter((d) => d.minutes > 0);
-    const brk = studied.filter((d) => d.minutes >= 25 && d.taken).length, long = studied.filter((d) => d.minutes >= 25).length;
-    const avg = studied.length ? Math.round(studied.reduce((a, d) => a + d.minutes, 0) / studied.length) : 0;
+    const sum = (xs, f) => xs.reduce((a, d) => a + (+f(d) || 0), 0), round1 = (x) => Math.round(x * 10) / 10;
+    const avg = studied.length ? Math.round(sum(studied, (d) => d.minutes) / studied.length) : 0;
+    const offered = sum(studied, (d) => d.offered), took = sum(studied, (d) => d.took);
     const today = COMM.board.today;
-    const rows = h.slice().reverse().map((d) => `<li><span class="dd">${d.day === today ? "Today" : esc(dayLabel(d.day))}</span><span class="bar day"><i style="width:${d.minutes ? clampN((d.minutes / max) * 100, 3, 100) : 0}%"></i></span><b>${d.minutes ? `${d.minutes}<small> min</small>` : `<span class="dash">–</span>`}</b><span class="pp">${d.pts ? `+${d.pts}` : ""}${d.taken && d.minutes >= 25 ? `<i class="brk" title="Took the suggested break">break</i>` : ""}${d.classes ? `<small>${d.classes} ${d.classes === 1 ? "class" : "classes"}</small>` : ""}</span></li>`).join("");
+    // "17:55" (New York, as the sample players live there) → "5:55 pm"
+    const ampm = (t) => { const [hh, mm] = String(t).split(":").map(Number); return `${hh % 12 || 12}${mm ? ":" + String(mm).padStart(2, "0") : ""} ${hh < 12 ? "am" : "pm"}`; };
+    const mdy = (k) => { const [y, m, d] = k.split("-").map(Number); return new Date(y, m - 1, d).toLocaleDateString("en-US", { month: "short", day: "numeric" }); };
+    // three weeks side by side (Heramb, 2026-12-08: "around 3 weeks … something more detailed"): 7-day blocks back from today
+    const blocks = [];
+    for (let end = h.length; end > 0; end -= 7) blocks.push(h.slice(Math.max(0, end - 7), end));
+    const weeks = blocks.map((w, i) => { const s = w.filter((d) => d.minutes > 0), o = sum(s, (d) => d.offered);
+      return `<div class="pwk" title="${esc(`${mdy(w[0].day)} to ${mdy(w[w.length - 1].day)}`)}"><span class="tl">${["Last 7 days", "Week before", "2 weeks before"][i] || esc(mdy(w[0].day))}</span><b>${sum(s, (d) => d.minutes) ? sleepShort(sum(s, (d) => d.minutes)) : "0"}</b><span class="ts">studied ${s.length} of ${w.length} days</span><span class="ts">${o ? `${sum(s, (d) => d.took)}/${o} breaks taken` : "no breaks due"}</span><em>+${round1(sum(w, (d) => d.pts))} pts</em></div>`; }).join("");
+    const detail = (d) => d.minutes && d.sessions ? `<span class="pd2">${plural(d.sessions, "session")}${d.start ? ` · started ${esc(ampm(d.start))}` : ""}${d.offered ? ` · ${d.took} of ${plural(d.offered, "suggested break")} taken` : " · too short for a break"}</span>` : "";
+    const rows = h.slice().reverse().map((d) => `<li><span class="dd">${d.day === today ? "Today" : esc(dayLabel(d.day))}</span><span class="bar day"><i style="width:${d.minutes ? clampN((d.minutes / max) * 100, 3, 100) : 0}%"></i></span><b>${d.minutes ? `${d.minutes}<small> min</small>` : `<span class="dash">–</span>`}</b><span class="pp">${d.pts ? `+${d.pts}` : ""}${d.classes ? `<small>${d.classes} ${d.classes === 1 ? "class" : "classes"}</small>` : ""}</span>${detail(d)}</li>`).join("");
     return `${title}
       <p class="sh-p">${esc(r.about || "")}</p>
       <p class="sh-note">Made up: a synthetic student generated from a fixed seed to show how Halftime is used. Not a real person; nothing here comes from anyone's data.</p>
       ${tiles}
       <h3 class="sh-h">Last ${h.length} days</h3>
-      <p class="sh-p">${r.habit ? `${esc(r.habit)}. ` : ""}Studied on ${studied.length} of ${h.length} days, about ${hm(avg)} a day, and took Halftime's suggested break on ${brk} of ${long} longer days.</p>
-      <ul class="pdays" aria-label="Study minutes and points for each day">${rows}</ul>
+      <p class="sh-p">${r.habit ? `${esc(r.habit)}. ` : ""}Studied on ${studied.length} of ${h.length} days, about ${hm(avg)} a day${offered ? `, and took ${took} of the ${offered} breaks Halftime suggested` : ""}.</p>
+      <div class="pweeks" aria-label="Week by week">${weeks}</div>
+      <h3 class="sh-h">Day by day</h3>
+      <ul class="pdays" aria-label="Each day: study minutes, points, sessions and breaks">${rows}</ul>
       <p class="fine">Points: 1 per 12 minutes (10 a day at most), +2 for taking the suggested break, and a streak bonus of 10% a day in a row. Only study timed in Halftime counts.${r.calendar ? " Classes come from a linked calendar (coming soon; off for real people)." : ""}</p>
       <div class="col">${btn("Close", "sheet-close", "big")}</div>`;
   }

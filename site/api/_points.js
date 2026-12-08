@@ -32,10 +32,10 @@ export function weekStart(today) {
  * Returns people sorted by this week's points: { username, week, total, streak, today, days }.
  * Sample players (_sample.js) also carry sample, about, habit, calendar and classes (per day); they come back as
  * { sample: true, about, habit, calendar, classes_today, classes_week, history }, where history is their last
- * HISTORY_DAYS days, oldest first: [{ day, minutes, taken, pts, classes }] (2026-12-08, Heramb: tap a player to see how
+ * HISTORY_DAYS days, oldest first: [{ day, minutes, taken, pts, classes, sessions?, offered?, took?, start? }] (2026-12-08, Heramb: tap a player to see how
  * they use it). Real people's rows never have any of these: the board shows only their totals.
  */
-export const HISTORY_DAYS = 14;
+export const HISTORY_DAYS = 21; // three weeks (Heramb, 2026-12-08: "around 3 weeks … something more detailed")
 export function board(rows, today) {
   const by = new Map();
   for (const r of rows || []) {
@@ -43,6 +43,7 @@ export function board(rows, today) {
     const p = by.get(r.person) || { username: r.username, days: new Map(), sample: r.sample === true && String(r.person).startsWith("sample:"), about: r.about, habit: r.habit, calendar: r.calendar === true };
     const d = p.days.get(r.day) || { minutes: 0, taken: 0, classes: 0 };
     d.minutes += Math.max(0, +r.minutes || 0); d.taken += Math.max(0, +r.taken || 0); d.classes += Math.max(0, +r.classes || 0);
+    if (p.sample && r.detail && typeof r.detail === "object") d.detail = r.detail; // sample players only
     p.days.set(r.day, d); by.set(r.person, p);
   }
   const monday = dayNum(weekStart(today)), tn = dayNum(today), out = [];
@@ -67,7 +68,9 @@ export function board(rows, today) {
       const history = [];
       for (let n = tn - HISTORY_DAYS + 1; n <= tn; n++) {
         const d = p.days.get(keyOf(n)) || { minutes: 0, taken: 0, classes: 0 };
-        history.push({ day: keyOf(n), minutes: d.minutes, taken: d.taken > 0 ? 1 : 0, pts: ptsOn.get(n) || 0, classes: d.classes });
+        const x = d.detail || {};
+        history.push({ day: keyOf(n), minutes: d.minutes, taken: d.taken > 0 ? 1 : 0, pts: ptsOn.get(n) || 0, classes: d.classes,
+          ...(d.minutes > 0 && d.detail ? { sessions: Math.max(0, +x.sessions || 0), offered: Math.max(0, +x.offered || 0), took: Math.max(0, +x.took || 0), start: /^\d\d:\d\d$/.test(x.start || "") ? x.start : null } : {}) });
       }
       Object.assign(o, { sample: true, about: String(p.about || "").slice(0, 80), habit: String(p.habit || "").slice(0, 120), calendar: p.calendar, classes_today: clsToday, classes_week: clsWeek, history });
     }
