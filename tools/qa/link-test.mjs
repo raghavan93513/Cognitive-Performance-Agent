@@ -41,7 +41,7 @@ const r = L.compute({ nights: ns, sessions: sess, now });
 eq("ready with enough nights on both sides", r.state, "ready");
 eq("shorter side", [r.shorter.n, r.shorter.done, r.shorter.kept, r.shorter.planned], [4, 80, 40, 50]);
 eq("usual side", [r.usualSide.n, r.usualSide.done, r.usualSide.kept, r.usualSide.planned], [10, 96, 48, 50]);
-eq("the sentence says the count and 'could be chance'", r.sentence, "After shorter nights you got through about 80% of what you planned; after usual nights, about 96%. Only 14 nights so far, so this could be chance.");
+eq("the sentence says the count and 'could be chance'", r.sentence, "After shorter nights you got through about 80% of what you planned; after usual nights, about 96%. Only 14 study days so far, so this could be chance.");
 const over = L.compute({ nights: ns, sessions: sess.map((s) => ({ ...s, minutes: 90 })), now });
 eq("a day shows what was studied, never capped (119 of 90 is 119 of 90)", over.pairs[0].kept, 90);
 eq("...but going over the plan isn't more than 100% done", over.usualSide.done, 100);

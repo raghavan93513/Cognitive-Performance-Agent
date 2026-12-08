@@ -77,6 +77,8 @@
   const BROWSER = true;
   if (MAC) document.documentElement.classList.add("mac-app");
   const here = MAC ? "this Mac" : COMPUTER ? "this computer" : "this phone";
+  // where sessions live, said in words (round 2, 2026-12-08): the phone runs no sessions, so the sample there says "in the sample"
+  const onHere = DEMO ? "in the sample" : `on ${here}`;
   const isIOS = () => /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
   const standalone = () => matchMedia("(display-mode: standalone)").matches || navigator.standalone === true;
   const visitor = () => { try { return localStorage.getItem("ht-visitor") || ""; } catch { return ""; } };
@@ -299,7 +301,7 @@
   let typingUntil = 0, cardOpen = false, whyOpen = false, wrongOpen = false, endAsk = false, breakAsk = false, checkin = null, susA = null, delBusy = false;
   let notNowAsk = false, editNight = null, settingsFrom = null, apps = null, appsWeek = null, sites = null, browsers = [], siteErr = "", insight = null, extendAsk = false, notifWait = false;
   let notInvited = false;
-  let sessSel = "", sessFrom = "today", sessAll = false, daySel = ""; // the past session open (drawSession), where it was opened from, Week shows all
+  let sessSel = "", sessFrom = "today", sessAll = false, daysAll = false, daySel = ""; let supportBack = false; // Support opened from Settings gets "‹ Settings" (round 2, P40) // the past session open (drawSession), where it was opened from, Week shows all
   let starting = false, taskRunning = false, drawnAt = 0, lastKey = "", afterConsent = null, backTo = null, setPage = null, sleepDraft = null, hintOpen = false, howOpen = false, rateOpen = false;
   let pushOpen = Qs.get("from") === "push" && /^(suggest|pomo_break)/.test(Qs.get("k") || "");
   // Community and Support left the tab bar (Heramb, 2026-12-07). Support is still a page, from the Halftime menu and
@@ -986,6 +988,13 @@
   // against a 7 h floor instead, and the copy says so rather than calling it "less than usual" (Ethan, Mac test)
   const lessTxt = (sl) => (sl && sl.cappedAtFloor ? "less sleep than 7 h (a healthy floor)" : "less sleep than usual");
   const debtOver = (sl) => (sl.nights > 1 ? (sl.from === "both" || sl.from === "prior" ? ` across the last ${sl.nights} nights` : ` a night (last ${sl.nights} nights)`) : " last night");
+  // how the debt is made up, so it can be rebuilt from Week's nights (Anika and Ethan, round 2): last night counts in
+  // full, the nights before it at PRIOR_W (45%), less half of any extra sleep last night (break.js sleepV2)
+  const debtParts = (sl) => {
+    if (!sl || !sl.priorShort) return "";
+    const pw = Math.round((NEW.PRIOR_W || 0.45) * 100), before = sl.nights - (sl.last != null ? 1 : 0), extra = sl.last != null && sl.last > sl.usual;
+    return ` (${sl.lastShort ? `last night's ${hm(sl.lastShort)} short in full, plus ` : ""}${pw}% of the ${hm(sl.priorShort)} short on the ${plural(before, "night")} before${extra ? ", less half of last night's extra sleep" : ""})`;
+  };
   const srcLabel = (src) => (src === "whoop" || src === "whoop4" ? "WHOOP" : src === "fitbit" ? "Fitbit" : "");
   // when today's first (or next) break would come if you started now, and the reasons, each with its number
   function todayPlan() {
@@ -1000,7 +1009,7 @@
     const p = NEW.parts(0, inp), why = [], dev = n && srcLabel(n.src);
     // L1 (Ethan's re-test): debt from earlier nights says what it's counted against, and says when last night itself was fine
     const lastOk = n && inp.sleep.ownMid != null && n.sleepMin >= inp.sleep.ownMid;
-    if (inp.S > 0 && inp.sleep.debt > 0) why.push(inp.sleep.nights > 1 && inp.sleep.from !== "last" ? `<b>Sleep debt:</b> about ${debtTxt(inp.sleep)} of shortfall${debtOver(inp.sleep)}, counted against ${inp.sleep.cappedAtFloor ? "7 h a night (a healthy floor; your usual is under it)" : "your usual night"}${lastOk ? ". Last night itself was at or above your usual" : ""}.` : `<b>Last night:</b> about ${debtTxt(inp.sleep)} ${lessTxt(inp.sleep)}`);
+    if (inp.S > 0 && inp.sleep.debt > 0) why.push(inp.sleep.nights > 1 && inp.sleep.from !== "last" ? `<b>Sleep debt:</b> about ${debtTxt(inp.sleep)} of shortfall${debtOver(inp.sleep)}${debtParts(inp.sleep)}, counted against ${inp.sleep.cappedAtFloor ? "7 h a night (a healthy floor; your usual is under it)" : "your usual night"}${lastOk ? ". Last night itself was at or above your usual" : ""}.` : `<b>Last night:</b> about ${debtTxt(inp.sleep)} ${lessTxt(inp.sleep)}`);
     if (p.W > 0) why.push(`<b>Awake:</b> ${Math.floor(p.hoursAwake)} h since you woke up`);
     if (p.C > 0) why.push(`<b>Late night:</b> biological-night window`);
     if (p.rows.find((x) => x.k === "L").value > 0) why.push(`<b>Studied today:</b> ${hm(inp.A0)} already${priorToday() ? ` (${hm(priorToday())} before Halftime)` : ""}`);
@@ -1074,7 +1083,7 @@
     const tp = k.pairs && k.pairs.find((p) => p.date === k.today), d = tp && dayTotals(tp);
     const today = tp ? `Today, after a ${tp.short ? "shorter" : "usual"} night: ${d.kept} of ${d.planned} planned min studied. ` : "";
     if (k.state === "ready" && k.hidePct) return today + k.sentence;
-    if (k.state === "ready") return today + `After shorter nights you get through about ${k.shorter.done}% of your plan; after usual nights, ${k.usualSide.done}%${k.early ? " (early, could be chance)" : ""}.`;
+    if (k.state === "ready") return today + `After shorter nights you get through about ${k.shorter.done}% of your plan; after usual nights, ${k.usualSide.done}% (${k.early ? "early: " : ""}${plural(k.pairs.length, "study day")} so far, so this could be chance).`;
     if (k.state === "one_side") return today + k.sentence;
     if (k.progress.what === "night") { const left = k.progress.need - k.progress.have; return `Halftime needs ${left} more night${left === 1 ? "" : "s"} of sleep to learn what's usual for you.`; }
     return today + (k.progress.missing === "short" ? "The comparison shows after you study following a shorter night." : k.progress.missing === "usual" ? "The comparison shows after you study following a usual night." : "Study today and your first result shows on Week.");
@@ -1149,7 +1158,7 @@
         const m = new Map(), seen = new Map();
         for (const s of w) for (const [a, x] of s.apps || []) { if (a === "Other") continue; m.set(a, (m.get(a) || 0) + x); seen.set(a, (seen.get(a) || 0) + 1); }
         const top = [...m].sort((a, z) => z[1] - a[1]), tot = w.reduce((a, s) => a + (s.distractMin || 0), 0);
-        out.push({ k: "distract", l: "Distractions", t: top.length ? `<b>${esc(top[0][0])}</b> took the most time: ${dur(top[0][1])} across ${plural(seen.get(top[0][0]), "session")}.${top[1] ? ` ${esc(top[1][0])}: ${dur(top[1][1])}.` : ""}` : tot ? `${dur(tot)} in distraction apps and sites (which ones wasn't recorded).` : "None during these sessions.",
+        out.push({ k: "distract", l: "Distractions", t: top.length ? `<b>${esc(top[0][0])}</b> took the most time: ${dur(top[0][1])} across ${plural(seen.get(top[0][0]), "session")}.${top[1] ? ` ${esc(top[1][0])}: ${dur(top[1][1])}.` : ""}${(() => { const rest = tot - top[0][1] - (top[1] ? top[1][1] : 0); return rest > 0 ? ` Others: ${dur(rest)} (${dur(tot)} in all).` : ""; })()}` : tot ? `${dur(tot)} in distraction apps and sites (which ones wasn't recorded).` : "None during these sessions.",
           b: `${plural(w.length, "session")} with distraction apps picked, last ${PAT_DAYS} days${DEMO ? "" : ` · names stay on ${here}`}` });
       } else if (w.length || MAC) out.push({ k: "distract", l: "Distractions", na: true, t: MAC && !distractOn() && !w.length ? "Pick your distraction apps and sites in Settings, and this shows which take the most time." : `Not enough data yet: this shows after ${PAT_NEED} sessions with distraction apps picked (you have ${w.length}).` });
     }
@@ -1161,7 +1170,7 @@
       <button type="button" class="last" data-s="sess-open" data-v="${esc(last.id)}" aria-label="${esc(`Last session, ${dayName(last.startAt)} ${clock(last.startAt)}: ${sessLine(last)}. See how it went`)}"><span class="lw">${esc(dayName(last.startAt))} · ${esc(clock(last.startAt))}</span>
         <span class="lt">${esc(last.plan || "Study session")}</span><span class="ln">${esc(sessLine(last))}</span><span class="lgo">See how it went ›</span></button>
       <ul class="pats">${patterns().map((p) => `<li data-pat="${p.k}"><span class="pl">${p.l}</span><span class="pt${p.na ? " na" : ""}">${p.t}</span>${p.b ? `<span class="pb">${esc(p.b)}</span>` : ""}</li>`).join("")}</ul>
-      <p class="fine">Worked out in plain code from your sessions on ${here}. A pattern to notice, not proof of a cause.</p></section>`;
+      <p class="fine">Worked out in plain code from your sessions ${onHere}. A pattern to notice, not proof of a cause.</p></section>`;
   }
   // ---------- one past session, opened from Today or Week ▸ Sessions
   const TIMING_WORD = (x) => { x = Math.round(x * 100); return x <= -60 ? "Too soon" : x <= -20 ? "A bit too soon" : x < 20 ? "Spot on" : x < 60 ? "A bit too late" : "Too late"; };
@@ -1243,7 +1252,7 @@
       <p class="sbig">${s.minutes}<small>of ${base} min studied${s.extended ? ` (+${s.extended} added)` : ""}</small></p>
       <div class="keptbar" role="img" aria-label="${pct}% of your planned time studied"><i style="width:${pct}%"></i></div>
       ${sessionCards(s)}
-      <p class="foot">What Halftime recorded on ${here} during this session${DEMO ? " (sample data, synthetic)" : ""}. A wellness tool, not medical advice.</p>`;
+      <p class="foot">What Halftime recorded ${onHere} during this session${DEMO ? " (sample data, synthetic)" : ""}. A wellness tool, not medical advice.</p>`;
   }
 
   // ---------- one day, opened from Week (2026-12-08, Heramb: "when one clicks on a day he should be able to see the
@@ -1290,7 +1299,7 @@
     const cmpCard = `<section class="card" data-attn="v2-day-compare"><h2>Compared with your usual day</h2>${cmpRows ? `<dl class="dl">${cmpRows}</dl><p class="fine">“Usually” is the middle of your other ${plural(others.length, "study day")} in the last 4 weeks. A pattern to notice, not a cause.</p>` : `<p class="fine sh">Not enough data yet: this compares after ${DAY_NEED} other study days in the last 4 weeks (you have ${others.length}).</p>`}</section>`;
     const sessCard = `<section class="card" data-attn="v2-day-sessions"><h2>Sessions</h2><ul class="log">${list.map((s) => `<li><button type="button" class="srow2" data-s="sess-open" data-v="${esc(s.id)}"><span class="when">${esc(clock(s.startAt))}</span><span><b>${esc(s.plan || "Study session")}</b><br><span class="what">${esc(sessLine(s))}</span></span><span class="chev" aria-hidden="true">›</span></button></li>`).join("")}</ul></section>`;
     return `${back}<p class="kick">Your day</p><h1 class="title">${esc(title)}</h1>${nightCard}${studyCard}${disCard}${cmpCard}${sessCard}
-      <p class="foot">Added up in plain code from the sessions saved on ${here}${DEMO ? " (sample data, synthetic)" : ""}. A wellness tool, not medical advice.</p>`;
+      <p class="foot">Added up in plain code from the sessions saved ${onHere}${DEMO ? " (sample data, synthetic)" : ""}. A wellness tool, not medical advice.</p>`;
   }
 
   // ---------- Week: seven pairs of halves, the link, your sessions
@@ -1324,9 +1333,9 @@
       : link.state === "one_side" ? `<p class="ls">${esc(link.sentence)}</p>`
       : `<div class="prog" role="img" aria-label="${esc(link.progress.text)}">${Array.from({ length: link.progress.need }, (_, i) => `<i class="${i < link.progress.have ? "on" : ""}"></i>`).join("")}</div><p class="ls">${esc(link.sentence)}</p>`;
     // every study day after a logged night is a result on its own, from day one (testers, 2026-12-01)
-    const dayRows = link.pairs.slice().reverse().slice(0, 7).map((p) => { const d = dayTotals(p);
+    const pairsNew = link.pairs.slice().reverse(), dayRows = pairsNew.slice(0, daysAll ? pairsNew.length : 7).map((p) => { const d = dayTotals(p);
       return `<li><span class="dd">${p.date === t ? "Today" : esc(dayLabel(p.date))}</span><span class="dn">${sleepShort(p.sleepMin)} night · ${p.short ? "shorter" : "usual"}${d.finished ? ` · ${d.finished === p.sessions ? "finished" : `${d.finished} of ${p.sessions} finished`}` : ""}</span><b>${d.kept}<small> of ${d.planned} min · ${d.done}%</small></b></li>`; }).join("");
-    const daysBlock = dayRows ? `<ul class="days" aria-label="Your study days so far">${dayRows}</ul><p class="fine">Each day you study after a logged night: the minutes you studied of the minutes you planned, and how much of the plan got done.${link.state === "ready" && !link.hidePct ? " The two averages above are the averages of these percentages." : ""} Minutes added with Extend don't count against the plan.</p>` : "";
+    const daysBlock = dayRows ? `<ul class="days" aria-label="Your study days so far">${dayRows}</ul><p class="fine">Each day you study after a logged night: the minutes you studied of the minutes you planned, and how much of the plan got done.${link.state === "ready" && !link.hidePct ? (pairsNew.length > 7 && !daysAll ? ` The two averages above are the averages of all ${pairsNew.length} days' percentages; the last 7 are shown.` : " The two averages above are the averages of these percentages.") : ""} Minutes added with Extend don't count against the plan.${pairsNew.length > 7 ? ` <button type="button" class="link sm" data-s="days-all">${daysAll ? "Show the last 7" : `Show all ${pairsNew.length}`}</button>` : ""}</p>` : "";
     // a row opens that session's own page (2026-12-08); ten at first, then all of them
     const sessRows = log.slice(0, sessAll ? log.length : 10).map((s) => `<li><button type="button" class="srow2" data-s="sess-open" data-v="${esc(s.id)}"><span class="when">${esc(dayName(s.startAt))}<br>${esc(clock(s.startAt))}</span><span><b>${esc(s.plan || "Study session")}</b><br><span class="what">studied ${s.minutes} of ${Math.max(1, s.planned - (s.extended || 0))} min${s.extended ? ` (+${s.extended} added)` : ""} · ${plural(s.breaks, "break")}${s.distractMin ? ` · ${s.distractMin} min distracted` : ""}${s.awayN ? ` · out of view ${s.awayN}×` : ""} · ${s.arm === "pomodoro" ? "fixed timer" : "Halftime timing"}${s.qa ? " · test" : ""}</span></span><span class="chev" aria-hidden="true">›</span></button></li>`).join("");
     return `${topbar("Your last seven days")}
@@ -1340,7 +1349,7 @@
         ${howOpen ? `<div class="how"><p>Plain code compares two numbers. For each day you studied, it takes the minutes you kept on the timer (breaks left out) against the minutes you planned. It splits those days by the night before: <b>shorter</b> (45 min or more under your usual) or <b>usual</b>. Your usual is the middle night of the 28 days before, once there are 7.</p><p>It needs ${L.NEED_NIGHTS} logged nights and ${L.NEED_DAYS} study days after them, and ${L.PCT_SIDE} on each side before it compares them, and it always says how many it rests on. An edited night counts as you set it. AI summaries, if you turn them on, only describe these numbers. Method: ${esc(link.v)}.</p></div>` : ""}</section>
       ${weekDistract()}
       <section class="card" data-attn="v2-week-sessions"><h2>Sessions</h2>${log.length ? `<ul class="log">${sessRows}</ul><p class="fine">Tap a session to see how it went.${log.length > 10 ? ` <button type="button" class="link sm" data-s="sess-all">${sessAll ? "Show the last 10" : `Show all ${log.length}`}</button>` : ""}</p>` : `<p class="fine">None yet. Start one from Today.</p>`}</section>
-      <p class="foot">${typedNights().length || whoopNights().length ? `Nights and sessions are kept on ${here}.` : ""} A wellness tool, not medical advice.</p>`;
+      <p class="foot">${typedNights().length || whoopNights().length ? `Nights and sessions are kept ${onHere}.` : ""} A wellness tool, not medical advice.</p>`;
   }
 
   // ---------- first run: consent and the band question
@@ -1935,7 +1944,7 @@
     if (prior.length < DONE_NEED) return [{ na: true, t: `Not enough data yet: this needs ${DONE_NEED} earlier sessions (you have ${prior.length}).` }];
     const near = (a, b) => Math.abs(a - b) <= Math.max(2, b * 0.15); // minutes: within 15% (or 2 min) reads as "about your usual"
     const nearPct = (a, b) => Math.abs(a - b) <= 5; // share of the plan: within 5 points
-    const basis = (n) => `median of your last ${plural(n, "session")} on ${here}`;
+    const basis = (n) => `median of your last ${plural(n, "session")} ${onHere}`;
     const out = [];
     { const u = Math.round(median(prior.map(planPct))), p = planPct(e);
       out.push({ t: nearPct(p, u) ? `You studied <b>${p}%</b> of your plan, about your usual (<b>${u}%</b>).` : `You studied <b>${p}%</b> of your plan; your usual is <b>${u}%</b>.`, b: basis(prior.length) }); }
@@ -1955,7 +1964,7 @@
     if (!e) return "";
     return `<section class="card" data-attn="v2-done-compare" id="v-compare"><h2>Compared with your recent sessions</h2>
       <ul class="pats">${recentCompare(e).map((p) => `<li><span class="pt${p.na ? " na" : ""}">${p.t}</span>${p.b ? `<span class="pb">${esc(p.b)}</span>` : ""}</li>`).join("")}</ul>
-      <p class="fine">Worked out in plain code from sessions saved on ${here}. A pattern to notice, not a cause.</p></section>`;
+      <p class="fine">Worked out in plain code from sessions saved ${onHere}. A pattern to notice, not a cause.</p></section>`;
   }
   function drawDone() {
     const s = checkin.done; // the survey offer is gone (Heramb, 2026-12-01: "remove the survey offer")
@@ -2252,7 +2261,7 @@
     const smpN = b.rows.filter((r) => r.sample).length;
     const smpNote = smpN ? `<p class="fine">Players marked <span class="smp">sample</span> are made up: ${smpN} synthetic Columbia students with different study habits, there to show how the board works. They aren't real people.${b.signedOut ? " Sign in to see real testers too." : ""}</p>` : "";
     const notOn = !b.you && !b.signedOut ? `<p class="lead">${DEMO ? "This is the sample week, so you're not on the board." : joined() && !COMM.username && !COMM.off ? `Pick a username to show up on the board. Sessions you've already shared still count. ${btn("Pick a username", "name-open", "ghost sm")}` : joined() ? "Finish a Halftime session to get on the board." : "You're not on the board: you use Halftime without sharing. To join, turn on <b>Share with the team</b> in Settings."}</p>` : "";
-    const you = b.you ? `<div class="tiles"><div class="tile"><span class="tl">Your rank</span><b>${b.you.rank}</b><span class="ts">of ${b.rows.length >= 50 ? "50+" : b.rows.length}</span></div><div class="tile"><span class="tl">This week</span><b>${b.you.week}</b><span class="ts">points</span></div><div class="tile"><span class="tl">Streak</span><b>${b.you.streak}<small> ${b.you.streak === 1 ? "day" : "days"}</small></b><span class="ts">${b.you.streak >= 2 ? `×${Math.min(2, 1 + 0.1 * (b.you.streak - 1)).toFixed(1)} on today's points` : "study 25+ min to keep it"}</span></div><div class="tile"><span class="tl">All time</span><b>${b.you.total}</b><span class="ts">points</span></div></div>` : "";
+    const you = b.you ? `<div class="tiles"><div class="tile"><span class="tl">Your rank</span><b>${b.you.rank}</b><span class="ts">of ${b.rows.length >= 50 ? "50+" : b.rows.length}</span></div><div class="tile"><span class="tl">This week</span><b>${b.you.week}</b><span class="ts">points since Monday</span></div><div class="tile"><span class="tl">Streak</span><b>${b.you.streak}<small> ${b.you.streak === 1 ? "day" : "days"}</small></b><span class="ts">${b.you.streak >= 2 ? `×${Math.min(2, 1 + 0.1 * (b.you.streak - 1)).toFixed(1)}${b.you.streak >= 11 ? " (the most)" : ""} on today's points` : "study 25+ min to keep it"}</span></div><div class="tile"><span class="tl">All time</span><b>${b.you.total}</b><span class="ts">points</span></div></div>` : "";
     // a ranked list, not a table: the table's "n" cells picked up the dark count-badge style and hid the numbers (2026-12-06)
     // calendar (coming soon): sample players with one linked show their classes; real people don't have one yet
     const nCls = (n) => `${n} ${n === 1 ? "class" : "classes"}`;
@@ -2265,7 +2274,7 @@
   // Human support (2026-12-05): Columbia's Counseling and Psychological Services. Number and hours checked on
   // health.columbia.edu/content/hours-and-locations on 2026-12-05.
   function drawSupport() {
-    return `${topbar("Talk to a person")}<h1 class="title">Support</h1>
+    return `${supportBack ? `<header class="sub"><button type="button" class="back" data-s="support-back">‹ Settings</button><span></span></header>` : topbar("Talk to a person")}<h1 class="title">Support</h1>
       <p class="lead">Halftime is a study timer, not a counselor. If stress, low mood or tiredness keep coming back, talking to a person helps more than any app.</p>
       <section class="card"><h2>Columbia's mental health team</h2>
         <p class="fine">Counseling and Psychological Services (CPS) is Columbia's own counseling team for students. Calling connects you to them. It's answered <b>24 hours a day, 7 days a week</b>, and there's no charge to call.</p>
@@ -2283,7 +2292,7 @@
   function playerSheet() {
     const r = COMM.board && COMM.board.rows.find((x) => x.username === playerSel);
     if (!r) return `<h2 class="sh-t" id="sheet-title">Not on the board now</h2><p class="sh-p">The board changed since you opened it.</p><div class="col">${btn("Close", "sheet-close", "big")}</div>`;
-    const tiles = `<div class="tiles"><div class="tile"><span class="tl">Rank</span><b>${r.rank}</b><span class="ts">this week</span></div><div class="tile"><span class="tl">This week</span><b>${r.week}</b><span class="ts">points</span></div><div class="tile"><span class="tl">Streak</span><b>${r.streak}<small> ${r.streak === 1 ? "day" : "days"}</small></b><span class="ts">${r.streak >= 2 ? `×${Math.min(2, 1 + 0.1 * (r.streak - 1)).toFixed(1)} on a day's points` : "25+ min a day keeps it"}</span></div><div class="tile"><span class="tl">All time</span><b>${r.total}</b><span class="ts">points</span></div></div>`;
+    const tiles = `<div class="tiles"><div class="tile"><span class="tl">Rank</span><b>${r.rank}</b><span class="ts">this week</span></div><div class="tile"><span class="tl">This week</span><b>${r.week}</b><span class="ts">points since Monday</span></div><div class="tile"><span class="tl">Streak</span><b>${r.streak}<small> ${r.streak === 1 ? "day" : "days"}</small></b><span class="ts">${r.streak >= 2 ? `×${Math.min(2, 1 + 0.1 * (r.streak - 1)).toFixed(1)}${r.streak >= 11 ? " (the most)" : ""} on a day's points` : "25+ min a day keeps it"}</span></div><div class="tile"><span class="tl">All time</span><b>${r.total}</b><span class="ts">points</span></div></div>`;
     const title = `<h2 class="sh-t" id="sheet-title">${esc(r.username)}${r.you ? " (you)" : ""}${r.sample ? ` <span class="smp">sample</span>` : ""}</h2>`;
     if (!r.sample || !Array.isArray(r.history)) return `${title}${tiles}
       <p class="sh-p">${r.you ? "This is you." : "A Halftime tester."} Today: ${r.today} points · ${plural(r.days, "study day")} on the board.</p>
@@ -2313,7 +2322,7 @@
       <div class="pweeks" aria-label="Week by week">${weeks}</div>
       <h3 class="sh-h">Day by day</h3>
       <ul class="pdays" aria-label="Each day: study minutes, points, sessions and breaks">${rows}</ul>
-      <p class="fine">Points: 1 per 12 minutes (10 a day at most), +2 for taking the suggested break, and a streak bonus of 10% a day in a row. Only study timed in Halftime counts.${r.calendar ? " Classes come from a linked calendar (coming soon; off for real people)." : ""}</p>
+      <p class="fine">Points: 1 per 12 minutes (10 a day at most), +2 on a day you take a break Halftime suggests, and a streak bonus of 10% a day in a row, up to double. Only study timed in Halftime counts.${r.calendar ? " Classes come from a linked calendar (coming soon; off for real people)." : ""}</p>
       <div class="col">${btn("Close", "sheet-close", "big")}</div>`;
   }
   function sheetHtml() {
@@ -2450,7 +2459,7 @@
   const stepTag = (v, other) => { const all = store.get("ht2-steps", []), i = all.indexOf(v); return flowOn && i >= 0 && all.length > 1 ? `Step ${i + 1} of ${all.length}` : other; };
   // where the first run goes next: consent → band → (Mac) notifications → setup
   function startFlow() {
-    if (DEMO) { toast("This is the sample fortnight. Open /v2 without ?demo to study for real."); return; }
+    if (DEMO) { toast("This is the sample fortnight, so nothing is saved. Tap Leave the sample at the top to study for real."); return; }
     if (S) return go(home());
     const need = flowNeed(), had = store.get("ht2-steps", []);
     if (!need.length) store.del("ht2-steps"); else if (!need.every((x) => had.includes(x))) store.set("ht2-steps", need);
@@ -2491,13 +2500,15 @@
     if (Date.now() - drawnAt < 280 && /^(break-ask|end-ask|sus|sus-start|fin|pull|task-skip|start|done|take|keep|band|consent-yes|consent-no|begin)$/.test(lastKey)) return; // the second half of a double tap
     drawnAt = Date.now(); lastKey = k;
     // tabs and sheets
-    if (k === "tab") { if (!tabView() && v !== "support") return; howOpen = false; COMM.note = ""; if (v === "community") loadChat(); if (v === "board") loadBoard(); return go(v); }
+    if (k === "support-back") { supportBack = false; return go("settings"); }
+    if (k === "tab") { if (!tabView() && v !== "support") return; supportBack = v === "support" && view === "settings"; howOpen = false; COMM.note = ""; if (v === "community") loadChat(); if (v === "board") loadBoard(); return go(v); }
     if (k === "about") return openSheet("about");
     if (k === "sess-open") { if (!logList().some((x) => x.id === v)) return; if (view !== "sess") sessFrom = view === "week" || view === "day" ? view : "today"; sessSel = v; return go("sess"); }
     if (k === "day-open") { if (!/^\d{4}-\d\d-\d\d$/.test(v || "")) return; daySel = v; return go("day"); }
     if (k === "day-back") return go("week");
     if (k === "sess-back") return go(sessFrom === "day" && daySel ? "day" : sessFrom === "week" ? "week" : "today");
     if (k === "sess-all") { sessAll = !sessAll; return draw(); }
+    if (k === "days-all") { daysAll = !daysAll; return draw(); }
     if (k === "about-support") { closeSheet(); return go("support"); }
     if (k === "app-reload") { location.reload(); return; }
     if (k === "rq-tracker") { REQ.tracker = v; return draw(); }
