@@ -1197,9 +1197,10 @@
     const row = (k, v) => `<div><dt>${k}</dt><dd>${v}</dd></div>`;
     const awayMinAll = sum(away);
     const facts = [row("Studied", dur(s.minutes)),
-      row("Breaks", detail ? `${plural(real.length, "break")}${real.length ? `, ${minTxt(sum(real))}` : ""}` : plural(s.breaks || 0, "break")),
+      // time away counts as a break (as in the saved count, s.breaks, and the list below), so the total includes it
+      row("Breaks", detail ? `${plural(real.length + away.length, "break")}${brk.length > paused.length ? `, ${minTxt(sum(real) + awayMinAll)}` : ""}` : plural(s.breaks || 0, "break")),
       paused.length ? row("Paused", minTxt(sum(paused))) : "",
-      (detail && MAC) || awayMinAll ? row(`Away from ${MAC ? "the Mac" : "the computer"}`, awayMinAll ? minTxt(awayMinAll) : "none") : "",
+      (detail && MAC) || awayMinAll ? row(`Away from ${MAC ? "the Mac" : "the computer"}`, awayMinAll ? `${minTxt(awayMinAll)}${real.length ? ` <small>(${away.length === 1 ? "1 of the breaks" : `${away.length} of the breaks`})</small>` : ""}` : "none") : "",
       PHONE && s.awayN ? row("Out of view", `${s.awayN}× · ${dur(s.awayMin || 0)}`) : "",
       watched(s) ? row("In distraction apps", s.distractMin ? dur(s.distractMin) : "none") : "",
       s.stretch ? row("Longest stretch", dur(s.stretch)) : "",
@@ -1264,7 +1265,7 @@
     const back = `<header class="sub"><button type="button" class="back" data-s="day-back">‹ Week</button>${DEMO ? `<span class="smp">sample</span>` : "<span></span>"}</header>`;
     const [y, m, dd] = k.split("-").map(Number), title = new Date(y, m - 1, dd).toLocaleDateString("en-US", { weekday: "long", month: "short", day: "numeric" });
     // the night before
-    const src = n ? (n.edited ? "You edited it." : bandSrc(n.src) ? `From your ${srcName(n.src)}.` : "You typed it.") : "";
+    const src = n ? (n.edited ? "You edited it." : bandSrc(n.src) ? `From your ${srcName(n.src)}.` : DEMO ? "Sample night, made up." : "You typed it.") : "";
     const nightTxt = !n ? "No night logged for this day."
       : u.mid == null ? `Halftime learns your usual night after ${u.need} nights (it has ${u.n} before this one).`
       : n.sleepMin <= u.mid - L.SHORT_BY ? `A shorter night: ${hm(u.mid - n.sleepMin)} under your usual ${hm(u.mid)} (the middle of your nights in the 28 days before).`
@@ -2370,16 +2371,23 @@
     }
     return "";
   }
+  let sheetFrom = null; // the button that opened the sheet, for focus on close
   function paintSheet() {
     const sc = document.getElementById("scrim"), sh = document.getElementById("sheet");
     if (!sc || !sh) return;
     const open = !!sheet;
+    // focus can't stay inside a sheet that's being hidden (the browser blocks aria-hidden over a focused button): let go
+    // of it first, then hand it back to what opened the sheet once the page behind is usable again
+    const hadFocus = !open && sh.contains(document.activeElement);
+    if (hadFocus) document.activeElement.blur();
     sc.classList.toggle("on", open); sh.classList.toggle("on", open); sh.setAttribute("aria-hidden", open ? "false" : "true");
     if (open) { sh.innerHTML = `<div class="grab" aria-hidden="true"></div>${sheetHtml()}`; sh.setAttribute("aria-labelledby", "sheet-title"); }
     document.body.classList.toggle("locked", open);
     root.inert = open; const tb = document.getElementById("tabs"); if (tb) tb.inert = open;
+    if (hadFocus && sheetFrom && sheetFrom.isConnected) sheetFrom.focus({ preventScroll: true });
+    if (!open) sheetFrom = null;
   }
-  function openSheet(name) { sheet = name; if (name === "sleep") { const n = nightFor(todayKey()); sleepDraft = n ? n.sleepMin : lastTyped(); } paintSheet(); screen("sheet_" + name); const f = document.querySelector("#sheet button"); if (f) f.focus({ preventScroll: true }); }
+  function openSheet(name) { if (!sheet) { const a = document.activeElement; sheetFrom = a && a !== document.body && !document.getElementById("sheet")?.contains(a) ? a : null; } sheet = name; if (name === "sleep") { const n = nightFor(todayKey()); sleepDraft = n ? n.sleepMin : lastTyped(); } paintSheet(); screen("sheet_" + name); const f = document.querySelector("#sheet button"); if (f) f.focus({ preventScroll: true }); }
   function closeSheet() { sheet = null; paintSheet(); }
 
   // ---------- draw
