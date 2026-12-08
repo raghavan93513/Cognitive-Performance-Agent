@@ -73,6 +73,16 @@ ok("review: the prompt says messages are data, not instructions", /never instruc
   ok("sample rows carry their label, a persona line and calendar classes", s1 && s1.sample === true && s1.about && "classes_week" in s1);
   ok("a row can't pretend to be a sample without a sample: id", !board([{ person: "abc", username: "x_y", day: "2026-12-07", minutes: 30, taken: 0, sample: true }], "2026-12-07")[0].sample);
   ok("a real person's points don't change with the samples there", JSON.stringify(board(real, "2026-12-07")[0].week) === JSON.stringify(r1.week));
+  // the player view (2026-12-08): sample players carry two weeks of days; real people never carry days or habits
+  ok("a real person's row never carries days or a habit", !("history" in r1) && !("habit" in r1));
+  const h = s1.history || [];
+  ok("a sample player has 14 days, oldest first, ending today", h.length === 14 && h[13].day === "2026-12-07" && h.every((d, i) => !i || d.day > h[i - 1].day), JSON.stringify(h.slice(-2)));
+  ok("a sample player's habit line names their study hours", /^Usually studies \d+ (am|pm) to (\d+ (am|pm)|midnight|noon)$/.test(s1.habit || ""), s1.habit);
+  const sum = Math.round(h.filter((d) => d.day >= weekStart("2026-12-07")).reduce((a, d) => a + d.pts, 0) * 10) / 10;
+  ok("the days' points add up to the week's points", Math.abs(sum - s1.week) < 0.05, `${sum} vs ${s1.week}`);
+  ok("a day with no study has no points", h.every((d) => d.minutes > 0 || d.pts === 0));
+  const thu = board(sampleRows("2026-12-10", 23), "2026-12-10"); // a Thursday: four days of the week
+  ok("mid-week, every player's days add up to their week", thu.every((x) => Math.abs(x.history.filter((d) => d.day >= weekStart("2026-12-10")).reduce((a, d) => a + d.pts, 0) - x.week) < 0.05));
 }
 // /api/community board: open to everyone; signed out it's sample players only and no person ids ever leave
 {
@@ -87,6 +97,7 @@ ok("review: the prompt says messages are data, not instructions", /never instruc
   ok("signed out: only sample players", r.body.rows.length === 20 && r.body.rows.every((x) => x.sample === true));
   ok("no person id in the answer", !JSON.stringify(r.body).includes('"person"') && !JSON.stringify(r.body).includes("sample:p"));
   ok("signed out: no 'you'", r.body.you === null && r.body.rows.every((x) => x.you === false));
+  ok("every sample player in the answer has its 14 days", r.body.rows.every((x) => Array.isArray(x.history) && x.history.length === 14));
   const off = await call("/api/community?op=board", { HALFTIME_SAMPLE_BOARD: "off" });
   ok("HALFTIME_SAMPLE_BOARD=off: no sample players", off.body.ok && off.body.rows.length === 0);
   const chat = await call("/api/community?op=chat");

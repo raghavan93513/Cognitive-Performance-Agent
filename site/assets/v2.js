@@ -295,7 +295,7 @@
   }
 
   // ---------- state
-  let root, S = null, view = "today", sheet = null, draft = null, tickT = null, booted = false, dead = false;
+  let root, S = null, view = "today", sheet = null, playerSel = "", draft = null, tickT = null, booted = false, dead = false;
   let typingUntil = 0, cardOpen = false, whyOpen = false, wrongOpen = false, endAsk = false, breakAsk = false, checkin = null, susA = null, delBusy = false;
   let notNowAsk = false, editNight = null, settingsFrom = null, apps = null, appsWeek = null, sites = null, browsers = [], siteErr = "", insight = null, extendAsk = false, notifWait = false;
   let notInvited = false;
@@ -1959,15 +1959,16 @@
     if (!b) return head + `<p class="fine">${COMM.boardErr ? "Couldn't load the leaderboard. Check the connection; it tries again in a minute." : "Loading…"}</p>` + rules;
     // synthetic players are always labelled (ground rule 6)
     const smpN = b.rows.filter((r) => r.sample).length;
-    const smpNote = smpN ? `<p class="fine">Players marked <span class="lb"><span class="smp">sample</span></span> are made up: ${smpN} synthetic Columbia students with different study habits, there to show how the board works. They aren't real people.${b.signedOut ? " Sign in to see real testers too." : ""}</p>` : "";
+    const smpNote = smpN ? `<p class="fine">Players marked <span class="smp">sample</span> are made up: ${smpN} synthetic Columbia students with different study habits, there to show how the board works. They aren't real people.${b.signedOut ? " Sign in to see real testers too." : ""}</p>` : "";
     const notOn = !b.you && !b.signedOut ? `<p class="lead">${DEMO ? "This is the sample week, so you're not on the board." : joined() ? "Finish a Halftime session to get on the board." : "You're not on the board: you use Halftime without sharing. To join, turn on <b>Share with the team</b> in Settings."}</p>` : "";
     const you = b.you ? `<div class="tiles"><div class="tile"><span class="tl">Your rank</span><b>${b.you.rank}</b><span class="ts">of ${b.rows.length >= 50 ? "50+" : b.rows.length}</span></div><div class="tile"><span class="tl">This week</span><b>${b.you.week}</b><span class="ts">points</span></div><div class="tile"><span class="tl">Streak</span><b>${b.you.streak}<small> ${b.you.streak === 1 ? "day" : "days"}</small></b><span class="ts">${b.you.streak >= 2 ? `×${Math.min(2, 1 + 0.1 * (b.you.streak - 1)).toFixed(1)} on today's points` : "study 25+ min to keep it"}</span></div><div class="tile"><span class="tl">All time</span><b>${b.you.total}</b><span class="ts">points</span></div></div>` : "";
     // a ranked list, not a table: the table's "n" cells picked up the dark count-badge style and hid the numbers (2026-12-06)
     // calendar (coming soon): sample players with one linked show their classes; real people don't have one yet
     const nCls = (n) => `${n} ${n === 1 ? "class" : "classes"}`;
     const cls = (r) => r.calendar ? ` · ${r.classes_today ? `${nCls(r.classes_today)} today` : `${nCls(r.classes_week || 0)} this week`}` : "";
-    const row = (r) => `<li class="${r.rank <= 3 ? "r" + r.rank : ""}${r.you ? " me" : ""}"><span class="rk" aria-label="Rank ${r.rank}">${r.rank}</span><span class="who"><b>${esc(r.username)}${r.you ? " (you)" : ""}${r.sample ? `<span class="smp" title="Made up, not a real person">sample</span>` : ""}</b><small>${r.sample && r.about ? `${esc(r.about)}<br>` : ""}${r.streak >= 1 ? `<em>${r.streak}-day streak</em> · ` : ""}${r.total} all time${esc(cls(r))}</small></span><span class="pts">${r.week}<small>this week</small></span></li>`;
-    const table = b.rows.length ? `<ol class="lb" aria-label="This week's ranking">${b.rows.map(row).join("")}</ol>` : `<p class="fine">Nobody has points yet this week.</p>`;
+    // the "sample" tag sits under the name, so a long name on a phone never pushes it out of view (2026-12-08); a tap opens the player
+    const row = (r) => `<li class="${r.rank <= 3 ? "r" + r.rank : ""}${r.you ? " me" : ""}"><button type="button" class="lbrow" data-s="player" data-v="${esc(r.username)}" aria-label="${esc(`Rank ${r.rank}, ${r.username}${r.you ? " (you)" : ""}${r.sample ? ", a made-up sample player" : ""}, ${r.week} points this week. Show details`)}"><span class="rk" aria-hidden="true">${r.rank}</span><span class="who"><b><span class="nm">${esc(r.username)}${r.you ? " (you)" : ""}</span></b><small>${r.sample ? `<span class="smp" title="Made up, not a real person">sample</span> ` : ""}${r.sample && r.about ? `${esc(r.about)}<br>` : ""}${r.streak >= 1 ? `<em>${r.streak}-day streak</em> · ` : ""}${r.total} all time${esc(cls(r))}</small></span><span class="pts">${r.week}<small>this week</small></span><span class="chev" aria-hidden="true">›</span></button></li>`;
+    const table = b.rows.length ? `<ol class="lb" aria-label="This week's ranking">${b.rows.map(row).join("")}</ol><p class="fine lbtap">Tap a player to see their week.</p>` : `<p class="fine">Nobody has points yet this week.</p>`;
     return `${head}${you}${notOn}<section class="card">${table}</section>${smpNote}${rules}`;
   }
   // Human support (2026-12-05): Columbia's Counseling and Psychological Services. Number and hours checked on
@@ -1985,7 +1986,35 @@
   }
 
   // ---------- sheets: last night's sleep, a past night, Report a problem, Done for tonight
+  // a player on the board (2026-12-08, Heramb: "click and see the details, so we can show someone how it's used").
+  // Sample players show their last two weeks, made up and labelled; real people show only the totals the board
+  // already lists, never their days.
+  function playerSheet() {
+    const r = COMM.board && COMM.board.rows.find((x) => x.username === playerSel);
+    if (!r) return `<h2 class="sh-t" id="sheet-title">Not on the board now</h2><p class="sh-p">The board changed since you opened it.</p><div class="col">${btn("Close", "sheet-close", "big")}</div>`;
+    const tiles = `<div class="tiles"><div class="tile"><span class="tl">Rank</span><b>${r.rank}</b><span class="ts">this week</span></div><div class="tile"><span class="tl">This week</span><b>${r.week}</b><span class="ts">points</span></div><div class="tile"><span class="tl">Streak</span><b>${r.streak}<small> ${r.streak === 1 ? "day" : "days"}</small></b><span class="ts">${r.streak >= 2 ? `×${Math.min(2, 1 + 0.1 * (r.streak - 1)).toFixed(1)} on a day's points` : "25+ min a day keeps it"}</span></div><div class="tile"><span class="tl">All time</span><b>${r.total}</b><span class="ts">points</span></div></div>`;
+    const title = `<h2 class="sh-t" id="sheet-title">${esc(r.username)}${r.you ? " (you)" : ""}${r.sample ? ` <span class="smp">sample</span>` : ""}</h2>`;
+    if (!r.sample || !Array.isArray(r.history)) return `${title}${tiles}
+      <p class="sh-p">${r.you ? "This is you." : "A Halftime tester."} Today: ${r.today} points · ${plural(r.days, "study day")} on the board.</p>
+      <p class="sh-p fine">Halftime shows other people only these totals and their username, never their days, sleep or what they study.</p>
+      <div class="col">${btn("Close", "sheet-close", "big")}</div>`;
+    const h = r.history, max = Math.max(60, ...h.map((d) => d.minutes)), studied = h.filter((d) => d.minutes > 0);
+    const brk = studied.filter((d) => d.minutes >= 25 && d.taken).length, long = studied.filter((d) => d.minutes >= 25).length;
+    const avg = studied.length ? Math.round(studied.reduce((a, d) => a + d.minutes, 0) / studied.length) : 0;
+    const today = COMM.board.today;
+    const rows = h.slice().reverse().map((d) => `<li><span class="dd">${d.day === today ? "Today" : esc(dayLabel(d.day))}</span><span class="bar day"><i style="width:${d.minutes ? clampN((d.minutes / max) * 100, 3, 100) : 0}%"></i></span><b>${d.minutes ? `${d.minutes}<small> min</small>` : `<span class="dash">–</span>`}</b><span class="pp">${d.pts ? `+${d.pts}` : ""}${d.taken && d.minutes >= 25 ? `<i class="brk" title="Took the suggested break">break</i>` : ""}${d.classes ? `<small>${d.classes} ${d.classes === 1 ? "class" : "classes"}</small>` : ""}</span></li>`).join("");
+    return `${title}
+      <p class="sh-p">${esc(r.about || "")}</p>
+      <p class="sh-note">Made up: a synthetic student generated from a fixed seed to show how Halftime is used. Not a real person; nothing here comes from anyone's data.</p>
+      ${tiles}
+      <h3 class="sh-h">Last ${h.length} days</h3>
+      <p class="sh-p">${r.habit ? `${esc(r.habit)}. ` : ""}Studied on ${studied.length} of ${h.length} days, about ${hm(avg)} a day, and took Halftime's suggested break on ${brk} of ${long} longer days.</p>
+      <ul class="pdays" aria-label="Study minutes and points for each day">${rows}</ul>
+      <p class="fine">Points: 1 per 12 minutes (10 a day at most), +2 for taking the suggested break, and a streak bonus of 10% a day in a row. Only study timed in Halftime counts.${r.calendar ? " Classes come from a linked calendar (coming soon; off for real people)." : ""}</p>
+      <div class="col">${btn("Close", "sheet-close", "big")}</div>`;
+  }
   function sheetHtml() {
+    if (sheet === "player") return playerSheet();
     if (sheet === "night" && editNight) return nightSheet();
     if (sheet === "tonight") {
       const done = todayActiveMin(), run = shortRun();
@@ -2180,6 +2209,7 @@
     if (k === "en-del") { saveTyped(editNight.key, null); sev("night_edit", "remove", {}); closeSheet(); toast(trackerNight(editNight.key) ? "Back to your tracker's number." : "Removed."); return draw(); }
     if (k === "tonight") { sev("stop_tonight", "home", { today_min: Math.round(todayActiveMin()) }); sflush(); return openSheet("tonight"); }
     if (k === "sheet-close") return closeSheet();
+    if (k === "player") { playerSel = v || ""; return openSheet("player"); }
     if (k === "report-open") { reportSent = false; return openSheet("report"); }
     if (k === "report-send") {
       const el = document.getElementById("report-text"), text = el ? el.value.trim() : "";

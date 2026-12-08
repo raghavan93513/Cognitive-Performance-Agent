@@ -86,4 +86,8 @@ export function sampleRows(today, hour, days = 28) {
   }
   return out;
 }
-const row = (P, day, minutes, taken, classes) => ({ person: `sample:${P.id}`, username: P.username, day, minutes, taken, sample: true, about: P.about, calendar: !!P.cal, classes });
+// their usual study hours in words, for the player view on the board (2026-12-08); how often they took the break is
+// counted from their days instead, so the two never disagree
+const clock = (h) => { h = ((h % 24) + 24) % 24; return h === 0 ? "midnight" : h === 12 ? "noon" : `${h % 12} ${h < 12 ? "am" : "pm"}`; };
+export const habitOf = (P) => `Usually studies ${clock(P.h[0])} to ${clock(P.h[1])}`;
+const row = (P, day, minutes, taken, classes) => ({ person: `sample:${P.id}`, username: P.username, day, minutes, taken, sample: true, about: P.about, habit: habitOf(P), calendar: !!P.cal, classes });

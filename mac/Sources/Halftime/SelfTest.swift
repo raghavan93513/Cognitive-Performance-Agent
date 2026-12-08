@@ -356,9 +356,14 @@ final class SelfTest {
         // the leaderboard and support (2026-12-05); Community and Support left the tab bar (2026-12-07)
         check("tab bar: Today, Week and Board only", (await js("[...document.querySelectorAll('#tabs [data-tab]')].filter(b => !b.hidden).map(b => b.dataset.tab).join(',')") as? String) == "today,week,board")
         check("Board tab: explains the points", both(await tap("tab", "board"), (await waitFor("/1 point per 12 minutes/.test(document.querySelector('main').textContent)", 3))))
-        check("Board: 20 sample players, each marked sample", await waitFor("document.querySelectorAll('.lb .smp').length >= 21 && /are made up/.test(document.querySelector('main').textContent)", 5))
+        check("Board: 20 sample players, each marked sample", await waitFor("document.querySelectorAll('.lb li').length >= 20 && [...document.querySelectorAll('.lb li')].every((li) => li.querySelector('.smp')) && /are made up/.test(document.querySelector('main').textContent)", 5))
         await snapshot("08a-board")
         await noOverflow("board tab")
+        // tap a player (Heramb, 2026-12-08): a sample player shows two weeks of made-up days, labelled
+        let pSheet = "document.getElementById('sheet')"
+        check("Board: tapping a sample player shows their two weeks, marked made up", both(await tap("player", "premed_pace"), await waitFor("\(pSheet).classList.contains('on') && \(pSheet).querySelectorAll('.pdays li').length === 14 && /Made up/.test(\(pSheet).textContent) && !!\(pSheet).querySelector('.smp')", 3)))
+        await snapshot("08b-board-player")
+        _ = await tap("sheet-close")
         _ = await tap("about")
         check("the Halftime name opens About and Check for updates", await waitFor("/Check for updates/.test(document.getElementById('sheet').textContent)", 3))
         await snapshot("08c-halftime-menu")
