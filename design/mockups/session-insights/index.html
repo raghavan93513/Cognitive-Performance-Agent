@@ -1,0 +1,122 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mockup: session insights on Today + one session's detail (2026-12-08)</title>
+<style>
+:root{--paper:#F4F3EF;--card:#FFF;--ink:#141414;--ink2:#46453F;--muted:#64625C;--line:#E3E1DB;--track:#E6E4DE;--mint:#8ED6BC;--mint-ink:#0F5E46;--now:#B42318;--ui:system-ui,-apple-system,sans-serif;--mono:ui-monospace,Menlo,monospace}
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:#d9d7d0;font:400 1rem/1.45 var(--ui);color:var(--ink);padding:24px;font-variant-numeric:tabular-nums}
+.intro{max-width:1100px;margin:0 auto 20px;font-size:.95rem;color:#333}.intro h1{font-size:1.3rem;margin-bottom:6px}.intro li{margin-left:18px}
+.wall{display:flex;flex-wrap:wrap;gap:28px;justify-content:center;align-items:flex-start}
+.phone{width:375px;background:var(--paper);border-radius:36px;padding:18px 20px 30px;box-shadow:0 10px 30px rgba(0,0,0,.15)}
+.cap{font:600 .8rem/1.2 var(--mono);color:#555;text-align:center;margin-bottom:8px;width:375px}
+.fine{font:400 .875rem/1.45 var(--ui);color:var(--muted);margin-top:8px}
+.card{background:var(--card);border-radius:20px;padding:16px;margin-top:14px}
+.card h2{font:600 1.0625rem/1.25 var(--ui)}
+.ghost{opacity:.35;pointer-events:none}
+.ghostbox{height:86px;border-radius:20px;background:var(--card);margin-top:14px}
+.smp{display:inline-block;margin-left:6px;padding:1px 6px;border-radius:6px;border:1px solid var(--line);font:500 .6875rem/1.4 var(--mono);color:var(--muted);text-transform:uppercase;vertical-align:middle}
+/* Today: Your sessions */
+.last{display:block;width:100%;text-align:left;margin-top:10px;padding:12px 14px;border-radius:14px;background:var(--paper)}
+.last .lw{font:500 .75rem/1.3 var(--mono);color:var(--muted)}
+.last .lt{font:600 1rem/1.3 var(--ui);margin-top:4px}
+.last .ln{font:400 .875rem/1.4 var(--ui);color:var(--ink2);margin-top:2px}
+.last .go{font:500 .875rem/1 var(--ui);text-decoration:underline;text-underline-offset:3px;margin-top:8px;display:inline-block}
+.pats{list-style:none;margin-top:12px;display:grid;gap:12px}
+.pats li{display:grid;gap:2px}
+.pats .pl{font:500 .8125rem/1.2 var(--ui);color:var(--muted)}
+.pats .pt{font:400 .9375rem/1.4 var(--ui);color:var(--ink2)}.pats .pt b{color:var(--ink);font-weight:600}
+.pats .pb{font:400 .75rem/1.3 var(--mono);color:var(--muted)}
+.pats .na{color:var(--muted)}
+/* detail */
+.back{font:500 1rem/1 var(--ui);min-height:44px;display:flex;align-items:center}
+.kick{font:500 .875rem/1.2 var(--ui);color:var(--muted);margin-top:8px}
+.title{font:600 1.75rem/1.1 var(--ui);letter-spacing:-.03em;margin-top:6px}
+.keptbar{height:14px;border-radius:7px;background:var(--track);margin-top:14px;overflow:hidden}.keptbar i{display:block;height:100%;background:var(--ink);border-radius:7px}
+.track{position:relative;height:16px;border-radius:8px;background:var(--track);margin-top:12px}
+.track .s{position:absolute;top:0;bottom:0;background:var(--ink);border-radius:8px}
+.track .b{position:absolute;top:0;bottom:0;background:var(--mint);border-radius:6px}
+.track .d{position:absolute;top:3px;bottom:3px;border-radius:5px;background:repeating-linear-gradient(135deg,#C9A227 0 4px,#E8D28A 4px 8px)}
+.ticks{display:flex;justify-content:space-between;margin-top:8px;font:500 .75rem/1.25 var(--mono);color:var(--muted)}
+.key{list-style:none;display:flex;flex-wrap:wrap;gap:6px 14px;margin-top:10px;font:500 .75rem/1.2 var(--ui);color:var(--muted)}.key li{display:flex;align-items:center;gap:6px}.key i{display:inline-block;width:14px;height:8px;border-radius:4px}
+.dl{display:grid;gap:8px;margin-top:10px}.dl div{display:flex;justify-content:space-between;gap:12px;font:400 .9375rem/1.35 var(--ui);color:var(--ink2)}.dl dd{font-weight:600;color:var(--ink);text-align:right}
+.bl{list-style:none;margin-top:10px}.bl li{display:grid;grid-template-columns:3.6rem 1fr;gap:10px;padding:8px 0;border-top:1px solid var(--line);font:400 .9rem/1.35 var(--ui);color:var(--ink2)}.bl li:first-child{border-top:0}.bl .at{font:500 .75rem/1.5 var(--mono);color:var(--muted)}.bl b{color:var(--ink);font-weight:600}
+.notes{max-width:1100px;margin:24px auto 0;font-size:.9rem;color:#333}.notes li{margin:4px 0 0 18px}
+</style></head><body>
+<div class="intro"><h1>Session insights: Today card, one session's page, one day's page</h1>
+<p>Mockup for Heramb, 2026-12-08. Sample numbers (synthetic). Look and type follow /v2. Nothing here is built yet.</p></div>
+<div class="wall">
+<div><p class="cap">1 · TODAY (new card under the two small boxes)</p>
+<div class="phone">
+  <div class="ghost"><div class="ghostbox" style="height:220px"></div><div class="ghostbox" style="height:58px;background:var(--ink)"></div><div style="display:grid;grid-template-columns:1fr 1fr;gap:10px"><div class="ghostbox"></div><div class="ghostbox"></div></div></div>
+  <section class="card">
+    <h2>Your sessions <span class="smp">sample</span></h2>
+    <button class="last"><span class="lw">YESTERDAY · 2:14 PM</span>
+      <span class="lt" style="display:block">Orgo problem set</span>
+      <span class="ln" style="display:block">52 of 60 min studied · 1 break · 6 min in distractions</span>
+      <span class="go">See how it went ›</span></button>
+    <ul class="pats">
+      <li><span class="pl">When you finish your plan</span><span class="pt">Afternoon sessions: <b>94%</b> of plan studied. Evening: <b>78%</b>.</span><span class="pb">9 sessions, last 14 days (5 afternoon, 4 evening)</span></li>
+      <li><span class="pl">After Halftime's breaks</span><span class="pt">You said your focus was <b>better 4 of 6 times</b>, the same twice.</span><span class="pb">your answers after 6 suggested breaks</span></li>
+      <li><span class="pl">Distractions</span><span class="pt"><b>Discord</b> took the most time: 34 min across 5 sessions. YouTube: 12 min.</span><span class="pb">9 sessions, last 14 days · names stay on this Mac</span></li>
+    </ul>
+    <p class="fine">Worked out in plain code from your sessions. A pattern to notice, not proof of a cause.</p>
+  </section>
+  <p class="fine" style="text-align:center;margin-top:18px">Too few sessions? Each row says so instead:</p>
+  <section class="card"><ul class="pats" style="margin-top:0">
+    <li><span class="pl">When you finish your plan</span><span class="pt na">Not enough data yet: shows after 3 sessions at two times of day (you have 2).</span></li>
+  </ul></section>
+</div></div>
+
+<div><p class="cap">2 · ONE SESSION (tap the last session, or any row in Week ▸ Sessions)</p>
+<div class="phone">
+  <span class="back">‹ Back</span>
+  <p class="kick">Yesterday · 2:14 – 3:31 pm · Halftime's timing</p>
+  <h1 class="title">Orgo problem set</h1>
+  <p style="font:300 2.4rem/1 var(--ui);letter-spacing:-.04em;margin-top:14px">52<small style="font:500 1rem/1 var(--ui);color:var(--muted)"> of 60 min studied</small></p>
+  <div class="keptbar"><i style="width:87%"></i></div>
+  <section class="card"><h2>How the time went</h2>
+    <div class="track"><span class="s" style="left:0;width:49%"></span><span class="b" style="left:49%;width:13%"></span><span class="s" style="left:62%;width:38%"></span><span class="d" style="left:28%;width:5%"></span><span class="d" style="left:80%;width:3%"></span></div>
+    <div class="ticks"><span>2:14</span><span>3:31 pm</span></div>
+    <ul class="key"><li><i style="background:var(--ink)"></i>Studied</li><li><i style="background:var(--mint)"></i>Break or away</li><li><i style="background:repeating-linear-gradient(135deg,#C9A227 0 3px,#E8D28A 3px 6px)"></i>Distraction</li></ul>
+    <dl class="dl"><div><dt>Studied</dt><dd>52 min</dd></div><div><dt>Breaks</dt><dd>10 min</dd></div><div><dt>Away from the Mac</dt><dd>none</dd></div><div><dt>In distraction apps</dt><dd>6 min</dd></div><div><dt>Longest stretch</dt><dd>38 min</dd></div></dl>
+  </section>
+  <section class="card"><h2>Breaks</h2>
+    <p class="fine" style="margin-top:4px">Halftime suggested 2 · you took 1 · Not now once (busy)</p>
+    <ul class="bl"><li><span class="at">32 min</span><span><b>Suggested, Not now</b> (busy). It asked again 10 min later.</span></li>
+      <li><span class="at">42 min</span><span><b>10 min break</b>, suggested. Back on time.</span></li></ul>
+  </section>
+  <section class="card"><h2>Distractions</h2>
+    <p class="fine" style="margin-top:4px;color:var(--ink2)"><b style="color:var(--ink)">6 min</b>, not counted as study: Discord 4 min (2 times), YouTube 2 min.</p>
+    <p class="fine">Kept on this Mac only.</p>
+  </section>
+  <section class="card"><h2>How it felt</h2>
+    <dl class="dl"><div><dt>Tiredness at the start</dt><dd>3 of 5</dd></div><div><dt>After the break</dt><dd>2 of 5 · focus better</dd></div><div><dt>Better place to study?</dt><dd>Yes</dd></div><div><dt>Break timing</dt><dd>Spot on</dd></div></dl>
+  </section>
+  <p class="fine" style="text-align:center">What Halftime recorded on this Mac during the session.</p>
+</div></div>
+<div><p class="cap">3 · ONE DAY (tap a day in Week; the night cell still edits the night)</p>
+<div class="phone">
+  <span class="back">‹ Week</span>
+  <p class="kick">Your day <span class="smp">sample</span></p>
+  <h1 class="title">Thursday, Dec 3</h1>
+  <section class="card"><h2>The night before</h2>
+    <p style="font:300 2rem/1 var(--ui);letter-spacing:-.03em;margin-top:10px">6 h 05</p>
+    <p class="fine" style="color:var(--ink2)">A shorter night: 1 h 05 under your usual 7 h 10 (the middle of your last 28 nights).</p>
+    <p class="fine"><u>Edit this night</u></p></section>
+  <section class="card"><h2>Studying</h2>
+    <p style="font:300 2rem/1 var(--ui);letter-spacing:-.03em;margin-top:10px">92<small style="font:500 1rem/1 var(--ui);color:var(--muted)"> of 120 min planned</small></p>
+    <div class="keptbar"><i style="width:77%"></i></div>
+    <dl class="dl"><div><dt>Sessions</dt><dd>2</dd></div><div><dt>Breaks</dt><dd>suggested 3 · taken 2</dd></div><div><dt>Away from the Mac</dt><dd>12 min</dd></div><div><dt>In distraction apps</dt><dd>14 min</dd></div></dl></section>
+  <section class="card"><h2>Distractions</h2><p class="fine" style="color:var(--ink2)">Discord 9 min (2 sessions), YouTube 5 min.</p></section>
+  <section class="card"><h2>Compared with your usual day</h2>
+    <dl class="dl"><div><dt>Of your plan</dt><dd>77% · usually 88%</dd></div><div><dt>Minutes studied</dt><dd>92 · usually 70</dd></div><div><dt>In distractions</dt><dd>14 min · usually 6</dd></div></dl>
+    <p class="fine">"Usually" is the middle of your other 9 study days in the last 4 weeks. With fewer than 3 other days it says "not enough data yet".</p></section>
+  <section class="card"><h2>Sessions</h2>
+    <ul class="bl"><li><span class="at">2:14 pm</span><span><b>Orgo problem set</b><br>52 of 60 min · 1 break ›</span></li><li><span class="at">7:40 pm</span><span><b>Read ch. 7</b><br>40 of 60 min · 1 break · 8 min distracted ›</span></li></ul></section>
+</div></div>
+</div>
+<div class="notes"><b>What's new under the hood</b><ul>
+<li>Each saved session also keeps its breaks (when, how long, suggested or your own, back on time / ran over / ended early), its distraction stretches by app name, and the "should a break have come?" answer. On this Mac only, like today's distraction totals.</li>
+<li>Sessions saved before this change open too; the parts that weren't recorded then say "not recorded for this session".</li>
+<li>Week: tapping a day (its date or its studied bar) opens that day; the night cell still opens the night editor, and the day page has its own Edit this night. Each session in the day opens page 2.</li><li>Week ▸ Sessions rows open the same page. Every number is plain code; no AI.</li></ul></div>
+</body></html>

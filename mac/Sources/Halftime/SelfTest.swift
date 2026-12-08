@@ -302,6 +302,14 @@ final class SelfTest {
         check("Today leads with the break as one number", await waitFor("document.querySelector('.plan .pn') && /min of study/.test(document.querySelector('.plan').textContent) && /How it's worked out/.test(document.querySelector('.plan').textContent)", 2), await js("(document.querySelector('.plan') || {}).innerText") ?? "")
         check("Today: two small boxes (sleep, studied)", await waitFor("document.querySelectorAll('.minis .mini').length === 2", 2))
         check("Today: no resting heart rate on Home", await waitFor("!/Resting heart rate/.test(document.querySelector('main').textContent)", 1))
+        // your sessions (2026-12-08): Today shows the last session and says when there isn't enough data; it opens its own page
+        check("Today: Your sessions, with the last session and 'not enough data yet'", await waitFor("(() => { const c = document.querySelector('[data-attn=\"v2-today-sessions\"]'); return !!c && !!c.querySelector('[data-s=\"sess-open\"]') && /Not enough data yet/.test(c.textContent); })()", 2), await js("(document.querySelector('[data-attn=\"v2-today-sessions\"]') || {}).innerText") ?? "")
+        check("the session keeps its breaks and distractions by name, on this Mac", (await js("(() => { const l = JSON.parse(localStorage.getItem('ht2-log'))[0]; return Array.isArray(l.brk) && l.brk.some((b) => b.from === 'away') && l.apps.some(([a]) => a === 'VideoSite') && !l.apps.some(([a]) => a === 'Distract') && l.studied.some(([a]) => a === 'Distract'); })()") as? Bool) ?? false, (await js("JSON.stringify((({ brk, apps, studied }) => ({ brk, apps, studied }))(JSON.parse(localStorage.getItem('ht2-log'))[0]))")) ?? "")
+        _ = await tap("sess-open")
+        check("a past session opens its own page: time, breaks, distractions, how it felt", await waitFor("(() => { const t = document.querySelector('main').textContent; return window.V2.view() === 'sess' && /How the time went/.test(t) && /Away from the Mac/.test(t) && /VideoSite \\d+ min/.test(t) && /Counted as study: Distract/.test(t) && /A better place to study\\?/.test(t) && !!document.querySelector('.sbar .fill'); })()", 3), await js("document.querySelector('main').innerText.replace(/\\n+/g, ' | ').slice(0, 700)") ?? "")
+        await noOverflow("A session's page at 600 wide")
+        _ = await tap("sess-back")
+        check("‹ Today goes back", await viewIs("today"))
 
         // Settings (it replaced the Sources & privacy sheet) and its sections
         check("Settings opens", both(await tap("privacy"), (await viewIs("settings"))))
@@ -390,6 +398,11 @@ final class SelfTest {
         app.goWeek()
         check("Week", await viewIs("week"))
         check("Week on the Mac: this week's distraction minutes, kept here", await waitFor("/Distractions, last 7 days/.test(document.querySelector('main').textContent) && /\\d+ min in your distraction apps and websites/.test(document.querySelector('main').textContent)", 3))
+        // one day from Week (2026-12-08): the studied bar opens the day, with its night, studying, distractions and sessions
+        _ = await js("(() => { const b = document.querySelector('button.pk[data-s=\"day-open\"]'); if (b) b.click(); return !!b; })()")
+        check("Week: a day opens its own page (night, studying, distractions by name, its sessions)", await waitFor("(() => { const t = document.querySelector('main').textContent; return window.V2.view() === 'day' && /The night before/.test(t) && /Studying/.test(t) && /VideoSite \\d+ min/.test(t) && document.querySelectorAll('[data-attn=\"v2-day-sessions\"] [data-s=\"sess-open\"]').length >= 1; })()", 3), await js("document.querySelector('main').innerText.replace(/\\n+/g, ' | ').slice(0, 600)") ?? "")
+        _ = await tap("day-back")
+        check("‹ Week goes back to Week", await viewIs("week"))
         if await tap("how") { check("How it's worked out opens", await waitFor("document.querySelector('.how')", 2)) }
         await noOverflow("Week at 600 wide")
         app.goToday()

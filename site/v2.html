@@ -342,6 +342,37 @@ body.has-stick main{padding-bottom:calc(env(safe-area-inset-bottom,0px) + 190px)
 .log li:last-child{border-bottom:0}
 .log .when{font:500 .75rem/1.35 var(--mono);color:var(--muted)}
 .log .what{font-size:.8125rem;color:var(--muted)}
+/* your sessions (2026-12-08): Today's card, a session row that opens its page, and the page itself */
+.log li:has(.srow2){display:block;padding:0}
+.srow2{display:grid;grid-template-columns:4.6rem 1fr auto;gap:10px;width:100%;padding:10px 0;text-align:left;font:400 .9375rem/1.35 var(--ui);min-height:44px}
+.srow2 .chev,.sess .lgo{color:var(--muted)}.srow2 .chev{align-self:center;font-size:1.25rem}
+.srow2:hover b,.sess .last:hover .lt{text-decoration:underline;text-underline-offset:3px}
+.sess .last{display:grid;gap:2px;width:100%;margin-top:10px;padding:12px 14px;border-radius:14px;background:var(--paper);text-align:left}
+.sess .lw{font:500 .75rem/1.3 var(--mono);color:var(--muted);text-transform:uppercase}
+.sess .lt{font:600 1rem/1.3 var(--ui);margin-top:2px;overflow-wrap:anywhere}
+.sess .ln{font:400 .875rem/1.4 var(--ui);color:var(--ink2)}
+.sess .lgo{font:500 .875rem/1.2 var(--ui);text-decoration:underline;text-underline-offset:3px;margin-top:6px}
+.pats{list-style:none;display:grid;gap:12px;margin-top:14px}
+.pats li{display:grid;gap:2px}
+.pats .pl{font:500 .8125rem/1.25 var(--ui);color:var(--muted)}
+.pats .pt{font:400 .9375rem/1.4 var(--ui);color:var(--ink2);text-wrap:pretty}.pats .pt b{font-weight:600;color:var(--ink)}
+.pats .pt.na{color:var(--muted)}
+.pats .pb{font:400 .75rem/1.35 var(--mono);color:var(--muted)}
+.sbig{font:300 2.75rem/1 var(--ui);letter-spacing:-.04em;margin-top:16px;white-space:nowrap}
+.sbig small{font:500 1rem/1 var(--ui);letter-spacing:0;color:var(--muted);margin-left:8px;white-space:normal}
+.sbar{margin-top:12px;overflow:hidden}
+.dl{display:grid;gap:8px;margin-top:12px}
+.dl div{display:flex;justify-content:space-between;align-items:baseline;gap:12px;font:400 .9375rem/1.35 var(--ui);color:var(--ink2)}
+.dl dd{font-weight:600;color:var(--ink);text-align:right}
+.fine.sh{color:var(--ink2);margin-top:6px}.fine.sh b{color:var(--ink);font-weight:600}
+.bl{list-style:none;margin-top:8px}
+.bl li{display:grid;grid-template-columns:3.8rem 1fr;gap:10px;padding:8px 0;border-top:1px solid var(--line);font:400 .9rem/1.4 var(--ui);color:var(--ink2)}
+.bl li:first-child{border-top:0}.bl .at{font:500 .75rem/1.6 var(--mono);color:var(--muted)}.bl b{font-weight:600;color:var(--ink)}
+/* one day from Week (2026-12-08): the date and the studied bar are buttons; the night cell still edits the night */
+button.pd{align-self:stretch;display:flex;align-items:center;text-align:left;text-decoration:underline;text-underline-offset:3px;text-decoration-color:var(--line)}
+button.pk{text-align:left;width:100%}button.pk:hover b,button.pd:hover{color:var(--ink);text-decoration-color:currentColor}
+.dbig{font:300 2.25rem/1 var(--ui);letter-spacing:-.04em;margin-top:12px;white-space:nowrap}
+.dbig small{font:500 1rem/1 var(--ui);letter-spacing:0;color:var(--muted);margin-left:8px}
 
 /* tab bar */
 .tabs{position:fixed;left:0;right:0;bottom:0;z-index:5;background:rgba(244,243,239,.96);border-top:1px solid var(--line);padding:0 max(12px,env(safe-area-inset-right,0px)) env(safe-area-inset-bottom,0px) max(12px,env(safe-area-inset-left,0px))}
