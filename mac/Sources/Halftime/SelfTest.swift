@@ -407,6 +407,9 @@ final class SelfTest {
         check("Board: tapping a sample player shows their three weeks, marked made up", both(await tap("player", "premed_pace"), await waitFor("\(pSheet).classList.contains('on') && \(pSheet).querySelectorAll('.pdays li').length === 21 && \(pSheet).querySelectorAll('.pwk').length === 3 && /Made up/.test(\(pSheet).textContent) && !!\(pSheet).querySelector('.smp')", 3)))
         await snapshot("08b-board-player")
         _ = await tap("sheet-close")
+        // Community chat is one row at the bottom of Board (Heramb, 2026-12-09); ‹ Board comes back
+        check("Board: the Community chat row opens Community", both(await tap("community-open"), await viewIs("community")))
+        check("Community ‹ Board returns to Board", both(await tap("community-back"), await viewIs("board")))
         _ = await tap("about")
         check("the Halftime name opens About and Check for updates", await waitFor("/Check for updates/.test(document.getElementById('sheet').textContent)", 3))
         await snapshot("08c-halftime-menu")

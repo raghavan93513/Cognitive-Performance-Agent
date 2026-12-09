@@ -2257,8 +2257,9 @@
   async function loadBoard() { const r = await cfetch("board").catch(() => null); COMM.boardErr = !(r && r.ok); if (r && r.ok) COMM.board = r; if (view === "board") draw(); }
   const notShared = (what) => `<section class="note"><h2>For people who share with the team</h2><p>${what} uses what you share. You chose to use Halftime without sharing, so nothing about you leaves ${here}. To join, turn on <b>Share with the team</b> in Settings.</p><div class="row">${btn("Open Settings", "privacy", "ghost sm")}</div></section>`;
   const offNote = `<section class="note"><h2>Not connected here</h2><p>This copy of Halftime isn't connected to the team's database, so the community and leaderboard are empty.</p></section>`;
+  // Community is one row at the bottom of Board (Heramb, 2026-12-09), so it opens as a page with "‹ Board"
   function drawCommunity() {
-    const head = `${topbar("One room for everyone")}<h1 class="title">Community</h1>
+    const head = `<header class="sub"><button type="button" class="back" data-s="community-back">‹ Board</button><span>One room for everyone</span></header><h1 class="title">Community</h1>
       <p class="fine">One message an hour each. Messages stay. No notifications. Every message is checked by AI before it's posted, and an AI reviews the day's chat once a day; anything harmful is hidden.</p>`;
     if (DEMO) return head + `<p class="lead">The community is live for signed-in testers, not in the sample week.</p>`;
     if (!joined()) return head + notShared("The community");
@@ -2290,8 +2291,10 @@
       <li><b>+2</b> on a day you take a break Halftime suggests.</li>
       <li><b>Streaks:</b> a day with 25+ minutes keeps your streak. Each day in a row adds 10% to that day's points, up to <b>double</b> from day 11. Missing a day ends the streak, not your points.</li>
       <li>Ranked by <b>this week</b> (Monday to Sunday). Only usernames are shown.</li></ul></details>`;
+    // the way to the community chat (Heramb, 2026-12-09: back on Board, quietly): one row like Settings', last on the page
+    const chat = `<div class="rows brd-more"><button type="button" class="srow" data-s="community-open"><span><b>Community chat</b><small>One room for everyone in the test</small></span><em aria-hidden="true">›</em></button></div>`;
     const b = COMM.board;
-    if (!b) return head + `<p class="fine">${COMM.boardErr ? "Couldn't load the leaderboard. Check the connection; it tries again in a minute." : "Loading…"}</p>` + rules;
+    if (!b) return head + `<p class="fine">${COMM.boardErr ? "Couldn't load the leaderboard. Check the connection; it tries again in a minute." : "Loading…"}</p>` + rules + chat;
     // synthetic players are always labelled (ground rule 6)
     const smpN = b.rows.filter((r) => r.sample).length;
     const smpNote = smpN ? `<p class="fine">Players marked <span class="smp">sample</span> are made up: ${smpN} synthetic Columbia students with different study habits, there to show how the board works. They aren't real people.${b.signedOut ? " Sign in to see real testers too." : ""}</p>` : "";
@@ -2304,7 +2307,7 @@
     // the "sample" tag sits under the name, so a long name on a phone never pushes it out of view (2026-12-08); a tap opens the player
     const row = (r) => `<li class="${r.rank <= 3 ? "r" + r.rank : ""}${r.you ? " me" : ""}"><button type="button" class="lbrow" data-s="player" data-v="${esc(r.username)}" aria-label="${esc(`Rank ${r.rank}, ${r.username}${r.you ? " (you)" : ""}${r.sample ? ", a made-up sample player" : ""}, ${r.week} points this week. Show details`)}"><span class="rk" aria-hidden="true">${r.rank}</span><span class="who"><b><span class="nm">${esc(r.username)}${r.you ? " (you)" : ""}</span></b><small>${r.sample ? `<span class="smp" title="Made up, not a real person">sample</span> ` : ""}${r.sample && r.about ? `${esc(r.about)}<br>` : ""}${r.streak >= 1 ? `<em>${r.streak}-day streak</em> · ` : ""}${r.total} all time${esc(cls(r))}</small></span><span class="pts">${r.week}<small>this week</small></span><span class="chev" aria-hidden="true">›</span></button></li>`;
     const table = b.rows.length ? `<ol class="lb" aria-label="This week's ranking">${b.rows.map(row).join("")}</ol><p class="fine lbtap">Tap a player to see their week.</p>` : `<p class="fine">Nobody has points yet this week.</p>`;
-    return `${head}${you}${notOn}<section class="card">${table}</section>${smpNote}${rules}`;
+    return `${head}${you}${notOn}<section class="card">${table}</section>${smpNote}${rules}${chat}`;
   }
   // Human support (2026-12-05): Columbia's Counseling and Psychological Services. Number and hours checked on
   // health.columbia.edu/content/hours-and-locations on 2026-12-05.
@@ -2537,6 +2540,8 @@
     // tabs and sheets
     if (k === "look") return Look.flip();
     if (k === "support-back") { supportBack = false; return go("settings"); }
+    if (k === "community-open") { COMM.note = ""; loadChat(); return go("community"); }
+    if (k === "community-back") { COMM.note = ""; loadBoard(); return go("board"); }
     if (k === "tab") { if (!tabView() && v !== "support") return; supportBack = v === "support" && view === "settings"; howOpen = false; COMM.note = ""; if (v === "community") loadChat(); if (v === "board") loadBoard(); return go(v); }
     if (k === "about") return openSheet("about");
     if (k === "sess-open") { if (!logList().some((x) => x.id === v)) return; if (view !== "sess") sessFrom = view === "week" || view === "day" ? view : "today"; sessSel = v; return go("sess"); }
