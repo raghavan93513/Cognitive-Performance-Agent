@@ -1,0 +1,9 @@
+/* A · Midnight: the room is night-sky blue instead of warm grey. Same accents and meanings; sleep bars turn moonlight. */
+html.mac-app[data-theme="dark"]{--paper:#0E1320;--card:#161D2D;--ink:#EEF1F8;--ink2:#C7CEDD;--ink-2:#C7CEDD;--muted:#97A1B6;--line:#253049;--track:#202A3F;--well:#26314A;--well2:#2F3C59}
+html.mac-app[data-theme="dark"] .scard{background:#1A2338;box-shadow:inset 0 0 0 1px #2E3B5A}
+html.mac-app[data-theme="dark"] .sheet{background:#121A2A;--card:#1C2539}
+html.mac-app[data-theme="dark"] .tabs button[aria-current="page"]{background:#2B3756}
+html.mac-app[data-theme="dark"] .demo,html.mac-app[data-theme="dark"] .toast{background:#222C44}
+html.mac-app[data-theme="dark"] .sw:not([aria-checked="true"]) i,html.mac-app[data-theme="dark"] .srow:not([aria-checked="true"]) .tg{background:#3A4663}
+html.mac-app[data-theme="dark"] .bar:not(.day):not(.meter):not(.short) i{background:#A9B8E8}
+html.mac-app[data-theme="dark"] .plan .pn{color:var(--mint)}

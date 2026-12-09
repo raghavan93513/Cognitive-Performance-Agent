@@ -12,7 +12,7 @@ lifecycle: draft
 lifecycle_changed: 2026-12-05
 tier: supporting
 created: 2026-12-05T22:00:00Z
-updated: 2026-12-05T22:00:00Z
+updated: 2026-12-09T18:30:00Z
 ---
 
 # ADR-007 — Usernames, community chat, leaderboard and human support
@@ -41,6 +41,11 @@ Raghavan's system design (2026-12-05) adds three boxes: **Human support** (Colum
 ## Consequences
 
 Consent v6 asks everyone again. Usernames, daily minutes, points and messages are visible to other users. Chat text goes to OpenAI moderation (CLAUDE.md rule 5 names this exception). Nobody moderates by hand yet: the team should check the chat in Supabase now and then.
+
+## Amended 2026-12-09: the way into Community (Heramb)
+- Community left the tab bar on 2026-12-07 (Heramb) and then had no way in.
+- It's back as one quiet row at the bottom of Board, under "How points work": "Community chat · One room for everyone in the test ›". It opens the Community page, which now has "‹ Board" at the top.
+- The chat itself, its rules and what it collects are unchanged (consent v6). This changes what users see, so it's flagged for the team.
 
 ## Revisit when
 

@@ -1,0 +1,10 @@
+/* B · Lamplight: a desk lamp at night. Warm brown-black room; amber marks "what to do now" (the main button, the tab you're on, the minutes to your break). Mint still means a break. */
+html.mac-app[data-theme="dark"]{--paper:#14110D;--card:#1F1A14;--ink:#F5EEE3;--ink2:#D5CABA;--ink-2:#D5CABA;--muted:#A6998A;--line:#342B20;--track:#2D261C;--well:#3A3126;--well2:#463B2E;--amber:#F2B866}
+html.mac-app[data-theme="dark"] .btn:not(.ghost):not(.danger){background:var(--amber);color:#2A1A05}
+html.mac-app[data-theme="dark"] .tabs button[aria-current="page"]{background:#4A3A22;color:#FBE3BC}
+html.mac-app[data-theme="dark"] .scard{background:#241E17;box-shadow:inset 0 0 0 1px #45392A}
+html.mac-app[data-theme="dark"] .sheet{background:#1A1611;--card:#262019}
+html.mac-app[data-theme="dark"] .demo,html.mac-app[data-theme="dark"] .toast{background:#2E261C}
+html.mac-app[data-theme="dark"] .sw:not([aria-checked="true"]) i,html.mac-app[data-theme="dark"] .srow:not([aria-checked="true"]) .tg{background:#4A3F31}
+html.mac-app[data-theme="dark"] .bar:not(.day):not(.meter):not(.short) i{background:#E9C48A}
+html.mac-app[data-theme="dark"] .plan .pn{color:var(--amber)}

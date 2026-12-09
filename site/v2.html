@@ -39,7 +39,7 @@ a{color:inherit}
 ::selection{background:rgba(142,214,188,.55);color:var(--ink)}
 [hidden]{display:none!important}
 main{max-width:520px;margin:0 auto;padding:calc(env(safe-area-inset-top,0px) + 14px) max(20px,env(safe-area-inset-right,0px)) calc(env(safe-area-inset-bottom,0px) + 104px) max(20px,env(safe-area-inset-left,0px))}
-body:not([data-view="today"]):not([data-view="week"]) main{padding-bottom:calc(env(safe-area-inset-bottom,0px) + 28px)}
+body:not([data-view="today"]):not([data-view="week"]):not([data-view="board"]):not([data-view="support"]) main{padding-bottom:calc(env(safe-area-inset-bottom,0px) + 28px)} /* Board and Support have the tab bar too: their last row sat under it on phones (2026-12-09) */
 
 /* top of the tab screens */
 .top{display:flex;align-items:center;justify-content:space-between;min-height:44px}
@@ -93,6 +93,7 @@ button.brand{min-height:44px;padding:0 6px;margin-left:-6px;border-radius:10px}b
 .plan li::before{content:"";flex:none;width:7px;height:7px;border-radius:50%;background:var(--ink);margin-top:.5em}
 .plan li b{font-weight:600;color:var(--ink)}
 .plan .pf{font:400 .8125rem/1.45 var(--ui);color:var(--muted);margin-top:14px;padding-top:10px;border-top:1px solid var(--line)}
+.plan .how{font-size:.8125rem;margin-top:8px} /* Today, shorter (Heramb 2026-12-09): the working opens under its source line */
 .minis{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:20px}
 .mini{display:flex;flex-direction:column;padding:14px 16px;border-radius:18px;background:var(--card);min-width:0}
 .mini .mb{font:300 1.875rem/1 var(--ui);letter-spacing:-.04em;margin-top:10px;white-space:nowrap}
@@ -297,6 +298,7 @@ body.has-stick main{padding-bottom:calc(env(safe-area-inset-bottom,0px) + 190px)
 .lb .lbrow:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
 .lb .chev{font:400 1.25rem/1 var(--ui);color:var(--muted)}
 .lbtap{margin-top:10px}
+.brd-more{margin-top:14px}.brd-more .srow:focus-visible{outline-offset:-3px} /* Community chat, last on Board (2026-12-09); the ring sits inside, since .rows clips */
 .lb li.me{background:#E9F6F0;box-shadow:inset 0 0 0 1.5px var(--mint-ink)}
 .lb .rk{width:32px;height:32px;border-radius:50%;display:grid;place-items:center;font:600 .875rem/1 var(--mono);background:var(--card);color:var(--ink2);box-shadow:inset 0 0 0 1px var(--line)}
 .lb li.r1 .rk{background:#F3D778;color:#5A4200;box-shadow:none}
@@ -452,28 +454,32 @@ html.mac-app .toast{bottom:24px}
    into data-theme before the first paint (mac/Sources/Halftime/MainWindow.swift). Only inside the app: a browser
    never gets data-theme. Same room after dark: every surface steps down, nothing moves. The card is lifted a step
    lighter; last night stays the darkest thing on screen; mint still means a break or rest. ?mac=1&theme=dark shows it
-   on the local test server. */
+   on the local test server.
+   2026-12-09 (Heramb): near-black and neutral, after a navy try ("dark blue looks bad"); the colour is in the accents:
+   the minutes to your break in mint, last nights in moonlight (design/mockups/mac-dark-mode-colour/). */
 html.mac-app[data-theme="dark"]{
-  --paper:#121211; --card:#1C1C1A; --ink:#F1F0EC; --ink2:#C9C7C0; --ink-2:#C9C7C0; --muted:#9A978F; --line:#2C2B28; --line-2:rgba(255,255,255,.22); --track:#2A2926;
-  --night:#000; --well:#302F2B; --well2:#3A3935;
+  --paper:#101011; --card:#1B1B1C; --ink:#F2F2F2; --ink2:#C8C8CA; --ink-2:#C8C8CA; --muted:#9B9BA0; --line:#2A2A2C; --line-2:rgba(255,255,255,.22); --track:#262628;
+  --night:#000; --well:#2E2E31; --well2:#38383B;
   --mint:#8ED6BC; --mint-ink:#8ED6BC; --now:#F07A6A; --cue:#9BA3F5; --cue-bg:rgba(155,163,245,.16);
   color-scheme:dark}
 html.mac-app[data-theme="dark"] ::selection{background:rgba(142,214,188,.32)}
-html.mac-app[data-theme="dark"] .scard{background:#262521;box-shadow:inset 0 0 0 1px #3B3A35}
+html.mac-app[data-theme="dark"] .scard{background:#1E1E20;box-shadow:inset 0 0 0 1px #333336}
 html.mac-app[data-theme="dark"] .half.night{box-shadow:inset -1px 0 0 var(--line)}
 html.mac-app[data-theme="dark"] .dot{box-shadow:0 0 0 2px var(--paper) inset}
-html.mac-app[data-theme="dark"] .demo{background:#2C2B28;color:var(--ink)}
+html.mac-app[data-theme="dark"] .demo{background:#262628;color:var(--ink)}
 html.mac-app[data-theme="dark"] .demo a{color:var(--ink)}
-html.mac-app[data-theme="dark"] .toast{background:#2C2B28;color:var(--ink);box-shadow:0 0 0 1px #3B3A35,0 8px 24px rgba(0,0,0,.4)}
+html.mac-app[data-theme="dark"] .toast{background:#262628;color:var(--ink);box-shadow:0 0 0 1px #333336,0 8px 24px rgba(0,0,0,.4)}
 html.mac-app[data-theme="dark"] .btn.danger{color:#2A0E0A}
 html.mac-app[data-theme="dark"] .note.care{background:#16302A;border-color:#24473D}
 html.mac-app[data-theme="dark"] .chat li.me,html.mac-app[data-theme="dark"] .lb li.me{background:#16302A}
 html.mac-app[data-theme="dark"] .lb .lbrow:active{background:rgba(255,255,255,.05)}
-html.mac-app[data-theme="dark"] .sw:not([aria-checked="true"]) i,html.mac-app[data-theme="dark"] .srow:not([aria-checked="true"]) .tg{background:#45443F}
+html.mac-app[data-theme="dark"] .sw:not([aria-checked="true"]) i,html.mac-app[data-theme="dark"] .srow:not([aria-checked="true"]) .tg{background:#414145}
+html.mac-app[data-theme="dark"] .bar:not(.day):not(.meter):not(.short) i{background:#A9B8E8} /* last nights in moonlight */
+html.mac-app[data-theme="dark"] .plan .pn{color:var(--mint)} /* the minutes to your break, in the break colour */
 html.mac-app[data-theme="dark"] .scrim{background:rgba(0,0,0,.56)}
-html.mac-app[data-theme="dark"] .sheet{background:#181817;box-shadow:0 -1px 0 var(--line);--card:#232320} /* cards on the lifted sheet: one step up, or they melt into it (1.04:1; light lifts them 1.11:1). dark-parity, 2026-12-09 */
-html.mac-app[data-theme="dark"] .tabs button[aria-current="page"]{background:#3A3935;box-shadow:0 1px 2px rgba(0,0,0,.4)}
-@media (hover:hover) and (pointer:fine){ html.mac-app[data-theme="dark"] .btn.ghost:hover,html.mac-app[data-theme="dark"] .chip:hover,html.mac-app[data-theme="dark"] .opt:hover{background:#24231F} }
+html.mac-app[data-theme="dark"] .sheet{background:#161617;box-shadow:0 -1px 0 var(--line);--card:#222224} /* cards on the lifted sheet: one step up, or they melt into it (1.04:1; light lifts them 1.11:1). dark-parity, 2026-12-09 */
+html.mac-app[data-theme="dark"] .tabs button[aria-current="page"]{background:#333336;box-shadow:0 1px 2px rgba(0,0,0,.4)}
+@media (hover:hover) and (pointer:fine){ html.mac-app[data-theme="dark"] .btn.ghost:hover,html.mac-app[data-theme="dark"] .chip:hover,html.mac-app[data-theme="dark"] .opt:hover{background:#222224} }
 /* the light/dark button: the right end of the Mac title strip, every tab (Heramb 2026-12-08). 28 pt drawn, 44 pt to press. */
 .tabs button.look{display:none} /* outranks .tabs button{display:flex}: browsers and older apps get no button */
 html.mac-app.can-look .tabs .look{display:grid;place-items:center;position:absolute;right:12px;top:4px;width:44px;height:44px;min-height:44px;padding:0;border:0;border-radius:10px;background:none;color:var(--muted);cursor:default;visibility:visible}

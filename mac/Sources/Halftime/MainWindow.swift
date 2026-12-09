@@ -195,7 +195,7 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, WKNaviga
         let html = """
         <!doctype html><html lang="en"><head><meta charset="utf-8"><style>
         :root{--paper:#F4F3EF;--card:#FFF;--ink:#141414;--ink2:#46453F;--muted:#64625C;--line:#E3E1DB;--mint:#8ED6BC;--focus:#0F5E46;--ring:#141414}
-        @media (prefers-color-scheme:dark){:root{--paper:#121211;--card:#1C1C1A;--ink:#F1F0EC;--ink2:#C9C7C0;--muted:#9A978F;--line:#2C2B28;--focus:#8ED6BC;--ring:#121211;color-scheme:dark}}
+        @media (prefers-color-scheme:dark){:root{--paper:#101011;--card:#1B1B1C;--ink:#F2F2F2;--ink2:#C8C8CA;--muted:#9B9BA0;--line:#2A2A2C;--focus:#8ED6BC;--ring:#101011;color-scheme:dark}}
         *{box-sizing:border-box;margin:0;padding:0}html,body{background:var(--paper);color:var(--ink);font:400 16px/1.45 -apple-system,system-ui,sans-serif;-webkit-user-select:none;cursor:default}
         .strip{position:fixed;top:0;left:0;right:0;height:52px;border-bottom:1px solid var(--line);background:var(--paper)}
         main{max-width:520px;margin:0 auto;padding:76px 32px 32px}
@@ -353,7 +353,7 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, WKNaviga
         let html = """
         <!doctype html><html><head><meta charset="utf-8"><style>
         :root{--paper:#F4F3EF;--ink:#141414;--muted:#64625C}
-        @media (prefers-color-scheme:dark){:root{--paper:#121211;--ink:#F1F0EC;--muted:#9A978F;color-scheme:dark}}
+        @media (prefers-color-scheme:dark){:root{--paper:#101011;--ink:#F2F2F2;--muted:#9B9BA0;color-scheme:dark}}
         html,body{margin:0;height:100%;background:var(--paper);color:var(--ink);font:15px/1.5 -apple-system,system-ui}
         body{display:grid;place-items:center;-webkit-user-select:none;cursor:default}div{text-align:center;max-width:360px}
         b{display:block;font-size:20px;margin-bottom:6px}p{margin:0 0 18px;color:var(--muted)}

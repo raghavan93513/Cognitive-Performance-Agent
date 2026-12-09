@@ -138,7 +138,7 @@ final class SelfTest {
         check("the light/dark button sits at the right of the title strip", (await js("(() => { const b = document.getElementById('look'); if (!b || getComputedStyle(b).display === 'none') return false; const r = b.getBoundingClientRect(); return r.top < 52 && r.right > innerWidth - 60 && r.width >= 44; })()") as? Bool) == true)
         _ = await js("document.getElementById('look').click(); true")
         check("the button switches the window to dark, and it's kept", await until(4) { Config.look == .dark && window.appearance?.name == .darkAqua }, Config.look.rawValue)
-        check("the page follows at once, no reload", await waitFor("document.documentElement.dataset.theme === 'dark' && getComputedStyle(document.body).backgroundColor === 'rgb(18, 18, 17)' && document.getElementById('look').getAttribute('aria-pressed') === 'true'", 4))
+        check("the page follows at once, no reload", await waitFor("document.documentElement.dataset.theme === 'dark' && getComputedStyle(document.body).backgroundColor === 'rgb(16, 16, 17)' && document.getElementById('look').getAttribute('aria-pressed') === 'true'", 4))
         await snapshot("01b-today-dark")
         main.onMessage?("appearance", ["to": "system"])
         main.onMessage?("appearance", ["to": "purple"])
@@ -407,6 +407,9 @@ final class SelfTest {
         check("Board: tapping a sample player shows their three weeks, marked made up", both(await tap("player", "premed_pace"), await waitFor("\(pSheet).classList.contains('on') && \(pSheet).querySelectorAll('.pdays li').length === 21 && \(pSheet).querySelectorAll('.pwk').length === 3 && /Made up/.test(\(pSheet).textContent) && !!\(pSheet).querySelector('.smp')", 3)))
         await snapshot("08b-board-player")
         _ = await tap("sheet-close")
+        // Community chat is one row at the bottom of Board (Heramb, 2026-12-09); ‹ Board comes back
+        check("Board: the Community chat row opens Community", both(await tap("community-open"), await viewIs("community")))
+        check("Community ‹ Board returns to Board", both(await tap("community-back"), await viewIs("board")))
         _ = await tap("about")
         check("the Halftime name opens About and Check for updates", await waitFor("/Check for updates/.test(document.getElementById('sheet').textContent)", 3))
         await snapshot("08c-halftime-menu")
