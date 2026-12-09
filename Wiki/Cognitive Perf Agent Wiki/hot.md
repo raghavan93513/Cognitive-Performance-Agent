@@ -1,6 +1,6 @@
 ---
 title: Hot Cache
-updated: 2026-12-09T03:30:00Z
+updated: 2026-12-09T04:00:00Z
 ---
 
 # Hot Cache
@@ -9,7 +9,7 @@ updated: 2026-12-09T03:30:00Z
 
 ## Recent Activity
 
-- [2026-12-08] **The phone part (branch `phone-viewer`, pushed and deployed 2026-12-09 by Heramb's call; no PR yet).** Heramb picked a read-only phone view and the phone as the break notifier ([[20-decisions/adr-008-phone-read-only-view-and-break-relay]], team to confirm). On an iPhone, `/v2` signs in with Google and shows what the Mac already shared (no new collection); "Get your Mac's breaks on this phone" makes the Mac session's notifications reach the phone. Fits every iPhone, the iPhone Duo and common Android sizes; every button tapped and the relay checked on a local server (two buttons fixed). **Waiting:** the 2026-12-08 SQL section in Supabase (until then the phone view says it couldn't reach the server and the relay links nothing; the laptop is unaffected), the team's OK, a PR into `main`, and a check on a real iPhone.
+- [2026-12-08] **The phone part (branch `phone-viewer`, pushed and deployed 2026-12-09 by Heramb's call; no PR yet).** Heramb picked a read-only phone view and the phone as the break notifier ([[20-decisions/adr-008-phone-read-only-view-and-break-relay]], team to confirm). On an iPhone, `/v2` signs in with Google and shows what the Mac already shared (no new collection); "Get your Mac's breaks on this phone" makes the Mac session's notifications reach the phone. Fits every iPhone, the iPhone Duo and common Android sizes; every button tapped and the relay checked on a local server (two buttons fixed). The 2026-12-08 SQL section ran in Supabase on 2026-12-09. **Waiting:** the team's OK, a PR into `main`, and a check on a real iPhone.
 
 - [2026-12-08] **Simpler sign-up and a calmer Settings (local commit on `main`, not pushed).** Approved by Heramb from `design/signup-settings-proposal.md`. The username is asked after the first session, not before it, and the consent screen opens with a three-line "In short" above the unchanged full list (both Heramb's calls, flagged for the team). "Ask to join" sits behind a link, the first-run screens say "Step 1 of 3", the distraction-apps step moved to a note on Today after the first session, setup folds timing, other study and "Working on" under More options, and Settings is one short page with sub-pages. Every control is kept.
 

@@ -12,7 +12,7 @@ lifecycle: draft
 lifecycle_changed: 2026-12-08
 tier: supporting
 created: 2026-12-08T23:59:00Z
-updated: 2026-12-09T03:30:00Z
+updated: 2026-12-09T04:00:00Z
 ---
 
 # ADR-008 — The phone: a read-only view of your Mac's sessions, and your Mac's breaks on your phone
@@ -40,7 +40,7 @@ Since 2026-12-01 Halftime runs in the Mac app; on a phone `/v2` said "Halftime r
 ## Consequences
 
 - The phone needs no new consent version. The consent screen on a phone adds "On this phone" and says the push address carries the coded number. **The team should decide whether this needs consent v7.**
-- **Before deploy (Heramb or Raghavan):** run the `2026-12-08 · phone` section of `tools/site/supabase.sql` in Supabase. Until then the phone says it couldn't reach the server, and the relay links nothing.
+- **Before deploy (done 2026-12-09):** run the `2026-12-08 · phone` section of `tools/site/supabase.sql` in Supabase. Until then the phone says it couldn't reach the server, and the relay links nothing.
 - People who use the Mac without sharing see "Nothing from your Mac yet" on the phone. That is honest, but it may confuse; the copy says sharing must be on.
 - Not checked: a real iPhone, a real push through Apple, and the live database (the SQL was run against a throwaway local Postgres with synthetic rows).
 
@@ -55,6 +55,7 @@ Against a local server, a throwaway Postgres and a synthetic test account; no re
 - **The relay on the server** (decision 2 and 3): turning it on links the phone; a Mac break is queued for the phone; answering on the Mac cancels the phone's copy; Turn off unlinks the phone and later breaks stop coming; Delete my data from the Mac removes the phone's link and queue; a link is refused when signed out or without Halftime's own header.
 - **In the Simulator (iPhone Duo, Safari):** sign-in, Today, Check again, Show me how / Hide the steps, Settings, and the fixed row.
 - **Deployed** to https://halftime-study.vercel.app on 2026-12-09 from `phone-viewer` (commit e39961b), at Heramb's request, before the team's confirmation and before the Supabase SQL section. The live site had matched `main`, so only the phone work changed. Checked live: `/v2` at phone and laptop sizes, no console errors; the laptop view unchanged; the phone APIs refuse when signed out.
+- **Supabase:** the `2026-12-08 · phone` section ran on the live project on 2026-12-09, at Heramb's request, as migration `halftime_2026_12_08_phone`. Checked first: every helper, table and column it uses existed, and the live `halftime_forget` and `halftime_push_take` differed from the new versions only by the phone additions. Checked after: the five functions and three columns exist; without the server key they answer `key`; the `authenticated` role can't call them; no phone linked yet.
 - **Not checked:** adding to the Home Screen and allowing notifications in the Simulator (Safari's share menu kept missing taps), "Send a test", a notification arriving through Apple, sign-out in a browser (it runs the same unlink as Turn off), a real iPhone, and the live database.
 
 ## Related
