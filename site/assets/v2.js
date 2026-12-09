@@ -83,6 +83,7 @@
   // what the Mac already sends reaches it: never the plan text, app names, break-by-break detail or tracker readings.
   // ?demo=week on a phone shows the same view over the labelled sample.
   const PHONEVIEW = !COMPUTER && !PHONE;
+  if (PHONEVIEW) document.documentElement.classList.add("phone-view"); // v2.html: the wide (open Duo, Fold) and short (sideways) phone layouts
   const onHere = DEMO ? "in the sample" : PHONEVIEW ? "shared from your Mac" : `on ${here}`;
   // your sessions from the server (GET /api/me?op=sessions, site/api/_mine.js), kept on this phone as ht2-remote
   const REMOTE = { state: "idle", at: 0, sessions: [], busy: false, tried: 0 };
@@ -1150,7 +1151,7 @@
       : !REMOTE.at ? (REMOTE.busy || REMOTE.state === "idle" ? "Looking for your Mac's sessions…" : "")
       : n ? `Updated ${when}.` : `Nothing from your Mac yet (checked ${when}). Sessions show here once you run one on your Mac with Share with the team on.`;
     return `<section class="card" data-attn="v2-phone-mac"><h2>From your Mac</h2>
-      <p class="fine sh">Halftime runs on your Mac. Here: when you studied, your breaks and your answers, as your Mac shared them. What you worked on, app names and tracker readings stay on the Mac.</p>
+      <p class="fine sh">When you studied, your breaks and your answers, as your Mac shared them. What you worked on, app names and tracker readings stay on the Mac.</p>
       <p class="fine" aria-live="polite">${esc(status)}</p>${DEMO ? "" : `<div class="row">${btn(REMOTE.busy ? "Checking…" : "Check again", "remote-refresh", "ghost sm")}</div>`}</section>`;
   }
   function relayCard() {
@@ -1167,13 +1168,16 @@
     const link = L.compute({ nights: nights(), sessions: logList() }), run = shortRun();
     return `${topbar(longDate(new Date(todayKey() + "T12:00").getTime()))}
       <h1 class="sr">Today</h1>
+      <div class="pcols"><div class="pcol">
       <div class="minis">${sleepMini(null)}${studyMini()}</div>
       ${macCard()}
       ${relayCard()}
+      </div><div class="pcol">
       ${sessionsCard()}
       <p class="fine lk">${esc(linkLine(link))} <button type="button" class="link sm" data-s="tab" data-v="week">How your sleep affects your studying ›</button></p>
       ${run ? `<section class="note care" data-attn="v2-care"><h2>Several short nights</h2><p>${run.short} of your last ${run.of} nights were under 6 hours.</p></section>` : ""}
       ${laterAsk()}
+      </div></div>
       <p class="foot">A class project (BINF 4070). A wellness tool, not medical advice.</p>`;
   }
   function drawToday() {
