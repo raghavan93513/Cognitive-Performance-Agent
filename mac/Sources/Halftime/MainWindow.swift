@@ -42,11 +42,18 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, WKNaviga
         let bridge = """
         (function () {
           var handler = null;
-          var api = { version: \(jsString(Config.version)), build: \(jsString(Config.build)),
+          var api = { version: \(jsString(Config.version)), build: \(jsString(Config.build)), appearance: true,
             on: function (f) { if (typeof f === "function" && !handler) handler = f; },
             run: function (c, a) { try { return handler ? handler(c, a) === true : false; } catch (e) { return false; } } };
           try { Object.defineProperty(window, "halftimeMac", { value: Object.freeze(api), writable: false, configurable: false }); } catch (e) {}
           document.documentElement.classList.add("mac-app");
+          // light or dark: the window's appearance reaches the page as prefers-color-scheme; data-theme carries it to
+          // /v2's CSS before the first paint and on every switch (Config.Look, 2026-12-08)
+          try {
+            var mq = matchMedia("(prefers-color-scheme: dark)");
+            var set = function () { document.documentElement.setAttribute("data-theme", mq.matches ? "dark" : "light"); };
+            set(); mq.addEventListener("change", set);
+          } catch (e) {}
         })();
         """
         controller.addUserScript(WKUserScript(source: bridge, injectionTime: .atDocumentStart, forMainFrameOnly: true))
@@ -66,7 +73,7 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, WKNaviga
         window.tabbingMode = .disallowed
         window.minSize = NSSize(width: 460, height: 560)
         window.backgroundColor = Config.paper
-        window.appearance = NSAppearance(named: .aqua) // /v2 is a light page; the title strip matches it
+        window.appearance = Config.look.appearance // Match Mac, Light or Dark; /v2 follows (Config.Look)
         window.collectionBehavior.insert(.fullScreenPrimary)
         window.delegate = self
         window.isReleasedWhenClosed = false
@@ -168,6 +175,13 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, WKNaviga
         }
     }
 
+    /// Light, dark or match the Mac (the button in /v2's title strip, or View ▸ Appearance). The window's paper and the
+    /// page follow at once; nothing reloads.
+    func setLook(_ look: Config.Look) {
+        Config.look = look
+        window?.appearance = look.appearance
+    }
+
     func windowDidResize(_ notification: Notification) { placeTrafficLights() }
     func windowDidEndLiveResize(_ notification: Notification) { placeTrafficLights() }
     func windowDidExitFullScreen(_ notification: Notification) { placeTrafficLights() }
@@ -180,11 +194,12 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, WKNaviga
         pageReady = false
         let html = """
         <!doctype html><html lang="en"><head><meta charset="utf-8"><style>
-        :root{--paper:#F4F3EF;--card:#FFF;--ink:#141414;--ink2:#46453F;--muted:#64625C;--line:#E3E1DB;--mint:#8ED6BC}
+        :root{--paper:#F4F3EF;--card:#FFF;--ink:#141414;--ink2:#46453F;--muted:#64625C;--line:#E3E1DB;--mint:#8ED6BC;--focus:#0F5E46;--ring:#141414}
+        @media (prefers-color-scheme:dark){:root{--paper:#121211;--card:#1C1C1A;--ink:#F1F0EC;--ink2:#C9C7C0;--muted:#9A978F;--line:#2C2B28;--focus:#8ED6BC;--ring:#121211;color-scheme:dark}}
         *{box-sizing:border-box;margin:0;padding:0}html,body{background:var(--paper);color:var(--ink);font:400 16px/1.45 -apple-system,system-ui,sans-serif;-webkit-user-select:none;cursor:default}
         .strip{position:fixed;top:0;left:0;right:0;height:52px;border-bottom:1px solid var(--line);background:var(--paper)}
         main{max-width:520px;margin:0 auto;padding:76px 32px 32px}
-        .brand{display:flex;align-items:center;gap:8px;font-weight:600}.dot{width:9px;height:9px;border-radius:50%;background:var(--mint);box-shadow:0 0 0 2px var(--ink) inset}
+        .brand{display:flex;align-items:center;gap:8px;font-weight:600}.dot{width:9px;height:9px;border-radius:50%;background:var(--mint);box-shadow:0 0 0 2px var(--ring) inset}
         h1{font:600 30px/1.08 -apple-system,system-ui;letter-spacing:-.03em;margin-top:22px}
         .lead{font-size:17px;color:var(--ink2);margin-top:10px}
         .rows{margin-top:16px;border-radius:16px;overflow:hidden;background:var(--card)}
@@ -193,7 +208,7 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, WKNaviga
         .note{margin-top:10px;padding:12px 16px;border-radius:16px;border:1px solid var(--line);font-size:15px;color:var(--ink2)}.note b{color:var(--ink)}
         .fine{font-size:14px;color:var(--muted);margin-top:12px}.c{text-align:center}
         button{display:block;width:100%;min-height:56px;margin-top:22px;border:0;border-radius:18px;background:var(--ink);color:var(--paper);font:600 18px -apple-system,system-ui;cursor:pointer}
-        button:focus-visible{outline:3px solid #0F5E46;outline-offset:3px}
+        button:focus-visible{outline:3px solid var(--focus);outline-offset:3px}
         a{color:var(--ink2)}.skip{display:inline-block;min-height:44px;line-height:44px;padding:0 12px}
         </style></head><body><div class="strip" onmousedown="window.webkit.messageHandlers.halftime.postMessage({type:event.detail===2?'zoom':'drag'})"></div><main>
         <p class="brand"><span class="dot"></span>Halftime for Mac</p>
@@ -337,10 +352,12 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, WKNaviga
         let back = (returnTo ?? Config.url("/v2")).absoluteString
         let html = """
         <!doctype html><html><head><meta charset="utf-8"><style>
-        html,body{margin:0;height:100%;background:#F4F3EF;color:#141414;font:15px/1.5 -apple-system,system-ui}
+        :root{--paper:#F4F3EF;--ink:#141414;--muted:#64625C}
+        @media (prefers-color-scheme:dark){:root{--paper:#121211;--ink:#F1F0EC;--muted:#9A978F;color-scheme:dark}}
+        html,body{margin:0;height:100%;background:var(--paper);color:var(--ink);font:15px/1.5 -apple-system,system-ui}
         body{display:grid;place-items:center;-webkit-user-select:none;cursor:default}div{text-align:center;max-width:360px}
-        b{display:block;font-size:20px;margin-bottom:6px}p{margin:0 0 18px;color:#64625C}
-        button{font:600 14px -apple-system,system-ui;border:0;border-radius:12px;padding:10px 18px;background:#141414;color:#F4F3EF}
+        b{display:block;font-size:20px;margin-bottom:6px}p{margin:0 0 18px;color:var(--muted)}
+        button{font:600 14px -apple-system,system-ui;border:0;border-radius:12px;padding:10px 18px;background:var(--ink);color:var(--paper)}
         </style></head><body><div><b>Can't reach Halftime</b><p>Check your connection. Halftime opens again the moment it's back. A session that's running keeps its time.</p>
         <button onclick="location.href=decodeURIComponent('\(back.addingPercentEncoding(withAllowedCharacters: .alphanumerics) ?? "")')">Try again</button></div>
         <div style="position:fixed;top:0;left:0;right:0;height:52px" onmousedown="window.webkit.messageHandlers.halftime.postMessage({type:'drag'})"></div></body></html>

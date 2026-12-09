@@ -68,12 +68,29 @@ Page → app (`window.webkit.messageHandlers.halftime.postMessage`), sent on cha
   this drives the menu bar and the notification timer. The app works out the live clock from `studyMin` + `at`.
 - `notify` `{ kind: "consider"|"break-over", title, body }`: the page writes the words, so they match the card.
 - `signin-done`, `route` (the page is ready for commands), `drag` (window drag from the title strip).
+- `appearance` `{ to: "light"|"dark" }`: the light/dark button in the title strip (2026-12-08, see "Appearance").
 
 App → page (`window.halftimeMac.run(cmd, arg)`, added to `v2.js`):
 - `away` `{ from, to, why: "idle"|"lock"|"sleep" }` (the page decides whether it's a break, using the rule above, and
   stores it in the session's `away` list), `back`, `start`, `take`, `keep`, `break` (5|15), `end`, `go` ("today"|"week"),
   `settings`.
 - Messages are accepted only from the main frame of halftime-study.vercel.app (or the local test server).
+
+## Appearance (2026-12-08, Heramb; ADR-009)
+
+The app follows the Mac's light or dark mode until the person picks one. Dark is "Lamp off" (`design/mockups/mac-dark-mode/`, direction A).
+- **Where it's set:** `Config.look` is `system|light|dark`, saved in UserDefaults `Appearance`.
+  `MainWindowController.setLook` sets `window.appearance` (`nil` / `.aqua` / `.darkAqua`). The window's paper is a
+  dynamic colour, so it follows with no flash.
+- **How the page follows:** WebKit passes the window's appearance to the page as `prefers-color-scheme`. The bridge
+  script copies it into `html[data-theme]` before the first paint and on every change. `/v2`'s dark colours key on
+  `html.mac-app[data-theme="dark"]`. The first-run and offline pages use the media query directly.
+- **Ways to switch:**
+  - The button at the right of the title strip (`#look` in `site/v2.html`) posts `appearance`. The page can only ask
+    for light or dark.
+  - View ▸ Appearance ▸ Match Mac / Light / Dark.
+- **Older apps:** they don't set `halftimeMac.appearance`, so the button hides and they stay light.
+- **The menu-bar mark:** the full-colour logo has a light rim, so it holds on a dark menu bar.
 
 ## `/v2` changes (agree each one with Heramb before touching `site/`; another session is editing it too)
 

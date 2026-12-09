@@ -881,12 +881,37 @@
     },
     listen() {
       if (!MAC) return;
+      Look.init();
       this.post("prefs", prefs());
       if (window.halftimeMac && typeof window.halftimeMac.on === "function") window.halftimeMac.on((c, a) => Mac.run(c, a));
       else window.__halftimeMacRun = (c, a) => Mac.run(c, a); // ?mac=1 on the test server
       // the title strip moves the window (a press that isn't on Today · Week); a double-click zooms, as in any Mac app
       const strip = document.getElementById("tabs");
       if (strip) strip.addEventListener("mousedown", (e) => { if (e.button === 0 && !e.target.closest("button")) Mac.post(e.detail === 2 ? "zoom" : "drag"); });
+    },
+  };
+  // ---------- light or dark (2026-12-08, Heramb: "Lamp off", design/mockups/mac-dark-mode/). The app owns the look:
+  // Match Mac (until the button is first pressed), Light or Dark, saved on this Mac. Its bridge keeps data-theme in
+  // step with the window before the first paint; the button only asks the app to switch. Older apps don't offer it
+  // (no halftimeMac.appearance), so they get no button and stay light. ?mac=1&theme=dark fakes it on the test server.
+  const Look = {
+    app: () => { try { return !!(window.halftimeMac && window.halftimeMac.appearance === true); } catch { return false; } },
+    dark: () => document.documentElement.dataset.theme === "dark",
+    paint() {
+      const b = document.getElementById("look"); if (!b) return;
+      const d = this.dark(); b.setAttribute("aria-pressed", String(d)); b.title = d ? "Switch to light" : "Switch to dark";
+    },
+    init() {
+      const fake = !window.halftimeMac, h = document.documentElement;
+      if (!this.app() && !fake) return;
+      if (fake) h.dataset.theme = Qs.get("theme") === "dark" ? "dark" : "light";
+      h.classList.add("can-look");
+      this.paint();
+      try { new MutationObserver(() => this.paint()).observe(h, { attributes: true, attributeFilter: ["data-theme"] }); } catch {}
+    },
+    flip() {
+      const to = this.dark() ? "light" : "dark";
+      if (this.app()) Mac.post("appearance", { to }); else document.documentElement.dataset.theme = to;
     },
   };
   function closeAway(at) { if (S && S.hidAt) { const ms = Math.max(0, at - S.hidAt); if (ms * SPEED >= 5000) S.away.push({ at: S.hidAt, ms }); S.hidAt = 0; } }
@@ -2500,6 +2525,7 @@
     if (Date.now() - drawnAt < 280 && /^(break-ask|end-ask|sus|sus-start|fin|pull|task-skip|start|done|take|keep|band|consent-yes|consent-no|begin)$/.test(lastKey)) return; // the second half of a double tap
     drawnAt = Date.now(); lastKey = k;
     // tabs and sheets
+    if (k === "look") return Look.flip();
     if (k === "support-back") { supportBack = false; return go("settings"); }
     if (k === "tab") { if (!tabView() && v !== "support") return; supportBack = v === "support" && view === "settings"; howOpen = false; COMM.note = ""; if (v === "community") loadChat(); if (v === "board") loadBoard(); return go(v); }
     if (k === "about") return openSheet("about");

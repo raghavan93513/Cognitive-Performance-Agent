@@ -188,6 +188,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenu
             let before = session
             session = Session(body)
             sessionChanged(from: before)
+        case "appearance":
+            // the button in /v2's title strip: light or dark, kept on this Mac (View ▸ Appearance also has Match Mac)
+            if let to = body["to"] as? String, let look = Config.Look(rawValue: to), look != .system { main.setLook(look) }
         case "prefs":
             prefs = ["front": body["front"] as? Bool ?? false, "eye": body["eye"] as? Bool ?? false, "nudge": body["nudge"] as? Bool ?? false]
         case "eye":
@@ -525,6 +528,17 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenu
         view.addItem(.separator())
         view.addItem(item("Reload", #selector(reload), "r"))
         view.addItem(.separator())
+        let looks = NSMenu(title: "Appearance")
+        for look in Config.Look.allCases {
+            let i = item(look.title, #selector(pickLook(_:)))
+            i.representedObject = look.rawValue
+            looks.addItem(i)
+            if look == .system { looks.addItem(.separator()) }
+        }
+        let appearance = NSMenuItem(title: "Appearance", action: nil, keyEquivalent: "")
+        appearance.submenu = looks
+        view.addItem(appearance)
+        view.addItem(.separator())
         let fs = NSMenuItem(title: "Enter Full Screen", action: #selector(NSWindow.toggleFullScreen(_:)), keyEquivalent: "f")
         fs.keyEquivalentModifierMask = [.command, .control]
         view.addItem(fs)
@@ -582,9 +596,17 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenu
         ])
     }
 
+    @objc func pickLook(_ sender: NSMenuItem) {
+        guard let raw = sender.representedObject as? String, let look = Config.Look(rawValue: raw) else { return }
+        main.setLook(look)
+    }
+
     func validateMenuItem(_ menuItem: NSMenuItem) -> Bool {
         let s = session
         switch menuItem.action {
+        case #selector(pickLook(_:)):
+            menuItem.state = (menuItem.representedObject as? String) == Config.look.rawValue ? .on : .off
+            return true
         case #selector(startStudying): return !s.running && s.signedIn
         case #selector(break5), #selector(break15): return s.state == "live" || s.state == "card"
         case #selector(endSession): return s.running
@@ -604,12 +626,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenu
         updateStatus()
     }
 
-    /// The pill with its dot: a template image the system tints, or the full-colour logo while a suggestion waits.
+    /// The pill with its dot: a template image the system tints, or the full-colour logo while a suggestion waits. The
+    /// logo gets a light rim so the black pill holds on a dark menu bar (on a light bar the rim melts in; 2026-12-08).
     static func mark(alert: Bool) -> NSImage {
         let img = NSImage(size: NSSize(width: 22, height: 12), flipped: false) { r in
-            let pill = NSBezierPath(roundedRect: r.insetBy(dx: alert ? 0.5 : 1, dy: alert ? 0.5 : 1), xRadius: alert ? 5.5 : 5, yRadius: alert ? 5.5 : 5)
+            let pill = NSBezierPath(roundedRect: r.insetBy(dx: alert ? 0.7 : 1, dy: alert ? 0.7 : 1), xRadius: alert ? 5.3 : 5, yRadius: alert ? 5.3 : 5)
             if alert {
                 Config.ink.setFill(); pill.fill()
+                pill.lineWidth = 1.4; Config.rim.setStroke(); pill.stroke()
                 Config.mint.setFill(); NSBezierPath(ovalIn: NSRect(x: 3, y: 3, width: 6, height: 6)).fill()
             } else {
                 pill.lineWidth = 1.4; NSColor.black.setStroke(); pill.stroke()

@@ -1,0 +1,384 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Halftime for Mac in dark mode</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@300;400;500;600;700&family=Geist+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+/* A review page: the Mac in dark appearance, drawn four ways (as built today, A, B, C). Page chrome follows the
+   viewer's theme; the stages are drawings of a Mac in dark mode and keep their own colours. Every number is sample
+   data. URL: ?dir=now|a|b|c&state=today|live|card|break|nowatch|first|offline&mb=live|card */
+:root{
+  --bg:#ECEAE4; --fg:#141414; --fg2:#46453F; --mute:#64625C; --rule:#D8D5CD; --panel:#F7F6F2; --chip:#FFFFFF; --chipOn:#141414; --chipOnFg:#F4F3EF; --mintInk:#0F5E46;
+  /* macOS in dark appearance (drawing tokens) */
+  --desk:#27302C; --desk2:#212925; --bar:rgba(30,30,32,.78); --menu:rgba(40,40,42,.95); --menuFg:#F5F5F7; --menuMute:#A1A1A6; --menuRule:rgba(255,255,255,.12); --sys:#0A84FF;
+  --ui:"Geist", system-ui, -apple-system, sans-serif; --mono:"Geist Mono", ui-monospace, Menlo, monospace; --sf:-apple-system, BlinkMacSystemFont, "Helvetica Neue", system-ui, sans-serif;
+}
+@media (prefers-color-scheme:dark){:root{--bg:#121211;--fg:#F1F0EC;--fg2:#C9C7C0;--mute:#9A988F;--rule:#2E2D2A;--panel:#1B1B19;--chip:#24231F;--chipOn:#F1F0EC;--chipOnFg:#121211;--mintInk:#8ED6BC;color-scheme:dark}}
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:var(--bg);color:var(--fg);font:400 16px/1.5 var(--ui);font-variant-numeric:tabular-nums}
+.page{max-width:1120px;margin:0 auto;padding-block:40px 72px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));display:grid;gap:48px}
+header.top{display:grid;gap:12px;max-width:70ch}
+.mark{display:flex;align-items:center;gap:10px;font:600 15px/1 var(--ui)}
+.mark svg{width:34px;height:auto}
+h1{font:600 clamp(2rem,5vw,3rem)/1.04 var(--ui);letter-spacing:-.035em;text-wrap:balance}
+.intro{font-size:1.0625rem;color:var(--fg2)}
+.meta{display:flex;flex-wrap:wrap;gap:8px;font:500 .8125rem/1 var(--mono);color:var(--mute)}
+.meta span{border:1px solid var(--rule);border-radius:999px;padding:6px 10px}
+code{font:500 .9em/1 var(--mono)}
+section.surface{display:grid;gap:16px}
+.sh{display:grid;grid-template-columns:auto 1fr;gap:4px 14px;align-items:baseline}
+.sh .no{font:500 .875rem/1 var(--mono);color:var(--mute);grid-row:span 2;padding-top:6px}
+.sh h2{font:600 1.5rem/1.15 var(--ui);letter-spacing:-.02em}
+.sh p{color:var(--fg2);max-width:72ch}
+.tabs{display:flex;flex-wrap:wrap;gap:6px}
+.tabs button{font:500 .875rem/1 var(--ui);min-height:44px;padding:0 16px;border-radius:22px;border:1px solid var(--rule);background:var(--chip);color:var(--fg);cursor:pointer}
+.tabs button[aria-pressed="true"]{background:var(--chipOn);color:var(--chipOnFg);border-color:var(--chipOn)}
+.tabs button:focus-visible{outline:3px solid var(--mintInk);outline-offset:2px}
+.dirs{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:10px}
+.dirs button{display:grid;gap:4px;text-align:left;padding:14px 16px;border-radius:14px;border:1px solid var(--rule);background:var(--chip);color:var(--fg);cursor:pointer;font:inherit;min-height:44px}
+.dirs button b{font:600 1rem/1.25 var(--ui)}
+.dirs button span{font-size:.875rem;color:var(--fg2)}
+.dirs button small{font:500 .75rem/1.2 var(--mono);color:var(--mute)}
+.dirs button[aria-pressed="true"]{border-color:var(--fg);box-shadow:inset 0 0 0 1px var(--fg)}
+.dirs button:focus-visible{outline:3px solid var(--mintInk);outline-offset:2px}
+.stagewrap{position:relative;width:100%;border-radius:14px;overflow:hidden;background:var(--desk)}
+.stage{position:absolute;left:0;top:0;transform-origin:0 0}
+.card-adc{display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:12px}
+.card-adc div{background:var(--panel);border:1px solid var(--rule);border-radius:12px;padding:14px 16px;min-width:0}
+.card-adc h3{font:600 .8125rem/1.2 var(--mono);color:var(--mute);letter-spacing:.02em;margin-bottom:6px}
+.card-adc p,.card-adc li{font-size:.9375rem;color:var(--fg2)}
+.card-adc ul{padding-left:18px;display:grid;gap:4px}
+.card-adc b{color:var(--fg)}
+.ask{background:var(--panel);border:1px solid var(--rule);border-radius:16px;padding:20px;display:grid;gap:10px}
+.ask h2{font:600 1.25rem/1.2 var(--ui)}
+.ask ol{padding-left:20px;display:grid;gap:8px;color:var(--fg2)}
+.ask b{color:var(--fg)}
+footer{font-size:.8125rem;color:var(--mute)}
+
+/* ---------- the Mac (drawn, dark appearance) */
+.desk{position:absolute;inset:0;background:var(--desk);overflow:hidden;font-family:var(--sf);color:var(--menuFg)}
+.desk::after{content:"";position:absolute;inset:auto -10% -40% 30%;height:90%;border-radius:50%;background:var(--desk2)}
+.mbar{position:absolute;left:0;right:0;top:0;height:28px;z-index:5;display:flex;align-items:center;gap:18px;padding:0 14px;background:var(--bar);backdrop-filter:blur(20px);font:500 13px/1 var(--sf);color:var(--menuFg)}
+.mbar b{font-weight:700}
+.mbar .r{margin-left:auto;display:flex;align-items:center;gap:14px}
+.mbar .r svg{display:block}
+.si{display:flex;align-items:center;gap:6px;height:22px;padding:0 7px;border-radius:5px;font:500 13px/1 var(--sf);font-variant-numeric:tabular-nums}
+.si.open{background:rgba(255,255,255,.18)}
+.sample{position:absolute;right:12px;bottom:10px;z-index:9;padding:5px 10px;border-radius:999px;background:#1B1B19;border:1px solid #3A3934;font:500 12px/1 var(--mono);color:#C9C7C0}
+.doc{position:absolute;z-index:2;border-radius:10px;background:#1E1E1E;box-shadow:0 0 0 .5px rgba(255,255,255,.14),0 14px 40px rgba(0,0,0,.4);padding:44px 28px;display:grid;gap:11px;align-content:start}
+.doc::before{content:"";position:absolute;left:14px;top:14px;width:52px;height:12px;background:radial-gradient(circle at 6px 6px,#4A4A4A 5.5px,transparent 6px),radial-gradient(circle at 26px 6px,#4A4A4A 5.5px,transparent 6px),radial-gradient(circle at 46px 6px,#4A4A4A 5.5px,transparent 6px)}
+.doc i{display:block;height:9px;border-radius:5px;background:#353534}
+.doc i.h{height:14px;width:45%;background:#454543}
+
+/* the Halftime window. Default tokens = /v2 today (light, as site/v2.html). */
+.win{
+  --paper:#F4F3EF; --card:#FFFFFF; --ink:#141414; --ink2:#46453F; --muted:#64625C; --line:#E3E1DB; --track:#E6E4DE;
+  --night:#000; --on:#FFF; --on2:rgba(255,255,255,.76); --on3:rgba(255,255,255,.56); --well2:#2C2C2E;
+  --mint:#8ED6BC; --now:#B42318; --btn:#141414; --btnFg:#F4F3EF; --toast:#141414; --toastFg:#F4F3EF; --segOn:#FFFFFF; --rim:rgba(0,0,0,.25);
+  /* the suggestion card */
+  --cBg:var(--night); --cBorder:transparent; --cOn:var(--on); --cOn2:var(--on2); --cOn3:var(--on3); --cWell:var(--well2); --cSub:var(--mint); --cYes:#FFF; --cYesFg:#000;
+  position:absolute;z-index:3;border-radius:12px;overflow:hidden;background:var(--paper);box-shadow:0 0 0 .5px var(--rim),0 22px 60px rgba(0,0,0,.5)}
+/* A and B: the page in a dark set (the same values /admin already uses, plus the few /v2 needs) */
+.win.t-a,.win.t-b{
+  --paper:#121211; --card:#1C1C1A; --ink:#F1F0EC; --ink2:#C9C7C0; --muted:#9A978F; --line:#2C2B28; --track:#2A2926;
+  --night:#000; --now:#F07A6A; --btn:#E9E7E1; --btnFg:#121211; --toast:#2C2B28; --toastFg:#F1F0EC; --segOn:#3A3935; --rim:rgba(255,255,255,.16)}
+/* A: the card is lifted (a lighter surface and a hairline), the way dark interfaces show what's in front */
+.win.t-a{--cBg:#262521; --cBorder:#3B3A35; --cWell:#3A3935}
+/* B: the card keeps the light on: paper in a dark room, dimmed so it doesn't glare at 1 am */
+.win.t-b{--cBg:#E6E4DE; --cBorder:transparent; --cOn:#141414; --cOn2:#46453F; --cOn3:#5E5C54; --cWell:#D2D0C9; --cSub:#0F5E46; --cYes:#141414; --cYesFg:#F4F3EF}
+
+.tbar{position:relative;height:52px;display:flex;align-items:center;justify-content:center;border-bottom:1px solid var(--line);background:var(--paper)}
+.lights{position:absolute;left:20px;top:20px;display:flex;gap:8px}
+.lights i{width:12px;height:12px;border-radius:50%;background:#FF5F57;box-shadow:inset 0 0 0 .5px rgba(0,0,0,.2)}
+.lights i:nth-child(2){background:#FEBC2E}.lights i:nth-child(3){background:#28C840}
+.seg{display:flex;padding:2px;border-radius:8px;background:var(--track);font:500 13px/1 var(--ui)}
+.seg span{padding:6px 16px;border-radius:6px;color:var(--muted)}
+.seg span.on{background:var(--segOn);color:var(--ink);box-shadow:0 1px 2px rgba(0,0,0,.12)}
+.tlink{position:absolute;right:18px;top:18px;font:500 13px/1 var(--ui);color:var(--ink2);text-decoration:underline;text-underline-offset:3px}
+
+/* /v2 inside the window (sizes from design/mockups/mac-app, colours through the tokens above) */
+.v2{padding:20px 40px 0;font:400 16px/1.45 var(--ui);color:var(--ink);font-variant-numeric:tabular-nums}
+.v2 .date{font:500 14px/1.2 var(--ui);color:var(--muted)}
+.v2 .title{font:600 32px/1.08 var(--ui);letter-spacing:-.03em;margin-top:6px}
+.v2 .halves{position:relative;display:grid;grid-template-columns:1fr 1fr;margin-top:18px;border-radius:26px;overflow:hidden;background:var(--card);min-height:200px}
+.v2 .half{display:flex;flex-direction:column;padding:18px 16px 16px;min-width:0}
+.v2 .half.night{background:var(--night);color:var(--on)}
+.win.t-a .v2 .half.night,.win.t-b .v2 .half.night{box-shadow:inset -1px 0 0 var(--line)}
+.v2 .hl{font:500 13px/1 var(--ui);letter-spacing:.02em;color:var(--muted)}.v2 .night .hl{color:var(--on3)}
+.v2 .big{font:300 52px/1 var(--ui);letter-spacing:-.05em;margin-top:18px;white-space:nowrap}
+.v2 .big.none{font-size:40px;color:var(--on3)}
+.v2 .big small{font:500 16px/1 var(--ui);letter-spacing:0;margin:0 3px 0 2px;color:var(--muted)}.v2 .night .big small{color:var(--on3)}
+.v2 .hs{font:400 15px/1.35 var(--ui);margin-top:10px;color:var(--ink2)}.v2 .night .hs{color:var(--on2)}
+.v2 .src{font:400 13px/1.35 var(--ui);color:var(--muted);margin-top:auto;padding-top:12px}.v2 .night .src{color:var(--on3)}
+.v2 .linkline{font:500 17px/1.45 var(--ui);margin-top:16px}
+.v2 .btn{display:flex;align-items:center;justify-content:center;width:100%;min-height:58px;border-radius:18px;background:var(--btn);color:var(--btnFg);font:600 18px/1.2 var(--ui)}
+.v2 .btn.ghost{min-height:52px;border-radius:16px;background:var(--card);color:var(--ink);border:1px solid var(--line);font-size:17px}
+.v2 .row{display:flex;gap:8px;margin-top:10px}.v2 .row>*{flex:1}
+.v2 .go{margin-top:22px}
+.v2 .fine{font:400 14px/1.45 var(--ui);color:var(--muted);margin-top:8px}.v2 .fine.c{text-align:center}
+.v2 .ul{text-decoration:underline;text-underline-offset:3px;color:var(--ink2)}
+.v2 .hero{margin-top:14px}.v2 .hero.dim{opacity:.35}
+.v2 .subj{display:flex;justify-content:space-between;font:500 14px/1.2 var(--ui);color:var(--muted)}
+.v2 .clock{font:300 84px/.95 var(--ui);letter-spacing:-.055em;margin-top:16px;white-space:nowrap}
+.v2 .clock small{font:500 16px/1 var(--ui);letter-spacing:0;color:var(--muted);margin-left:8px}
+.v2 .since{font:400 16px/1.35 var(--ui);color:var(--ink2);margin-top:8px}
+.v2 .line{margin-top:26px}
+.v2 .ll{display:flex;justify-content:space-between;font:500 14px/1 var(--ui);color:var(--muted)}
+.v2 .track{position:relative;height:16px;border-radius:8px;background:var(--track);margin-top:14px}
+.v2 .track .done{position:absolute;left:0;top:0;bottom:0;border-radius:8px;background:var(--ink)}
+.v2 .track .fill{position:absolute;top:0;bottom:0;border-radius:8px;background:var(--mint)}
+.v2 .nowm{position:absolute;top:-10px;bottom:-10px;width:3px;margin-left:-1.5px;border-radius:2px;background:var(--now)}
+.v2 .stop{position:absolute;right:0;top:50%;width:20px;height:20px;margin-top:-10px;border-radius:6px;background:var(--paper);border:3px solid var(--ink)}
+.v2 .ticks{display:flex;justify-content:space-between;margin-top:12px;font:500 12px/1.25 var(--mono);color:var(--muted)}.v2 .ticks .tn{color:var(--now)}
+.v2 .scard{margin-top:18px;padding:20px 20px 14px;border-radius:28px;background:var(--cBg);color:var(--cOn);box-shadow:inset 0 0 0 1px var(--cBorder)}
+.v2 .status{display:flex;justify-content:space-between;font:500 12px/1.2 var(--mono);color:var(--cOn3)}
+.v2 .q{font:600 32px/1.05 var(--ui);letter-spacing:-.03em;margin-top:14px}
+.v2 .subq{font:500 16px/1.35 var(--ui);color:var(--cSub);margin-top:6px}
+.v2 .why{font:400 16px/1.5 var(--ui);color:var(--cOn2);margin-top:10px}.v2 .why b{color:var(--cOn);font-weight:500}
+.v2 .n{display:inline-flex;align-items:center;justify-content:center;min-width:22px;height:22px;border-radius:7px;background:var(--cWell);color:var(--cOn2);font:500 12px/1 var(--mono);margin-left:4px;vertical-align:1px}
+.v2 .sure{display:flex;gap:10px;margin-top:12px;font:400 14px/1.4 var(--ui);color:var(--cOn2)}
+.v2 .sure .tag{flex:none;font:500 12px/1 var(--mono);color:var(--cOn);border:1px solid var(--cOn3);border-radius:999px;padding:5px 9px;height:24px}
+.v2 .acts{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:16px}
+.v2 .a{display:flex;align-items:center;justify-content:center;min-height:52px;border-radius:26px;font:600 16px/1.2 var(--ui)}
+.v2 .a.yes{background:var(--cYes);color:var(--cYesFg)}.v2 .a.no{background:var(--cWell);color:var(--cOn)}
+.v2 .links{display:flex;gap:16px;margin-top:6px;font:500 14px/44px var(--ui);color:var(--cOn2)}.v2 .links span{text-decoration:underline;text-underline-offset:3px;text-decoration-color:var(--cOn3)}
+.v2 .bleft{font:300 72px/1 var(--ui);letter-spacing:-.05em;color:var(--cSub);margin-top:14px}
+.v2 .toast{position:absolute;left:50%;bottom:22px;transform:translateX(-50%);width:max-content;max-width:500px;padding:12px 16px;border-radius:14px;background:var(--toast);color:var(--toastFg);font:500 15px/1.35 var(--ui);box-shadow:0 0 0 1px var(--line),0 8px 24px rgba(0,0,0,.3)}
+.v2 .brand{display:flex;align-items:center;gap:8px;font:600 16px/1 var(--ui);letter-spacing:-.01em;margin-top:4px}
+.v2 .dot{width:9px;height:9px;border-radius:50%;background:var(--mint);box-shadow:0 0 0 2px var(--paper) inset}
+.win:not(.t-a):not(.t-b) .v2 .dot{box-shadow:0 0 0 2px var(--ink) inset}
+.v2 .lead{font:400 17px/1.5 var(--ui);color:var(--ink2);margin-top:10px}
+.v2 .rows{display:grid;margin-top:16px;border-radius:16px;overflow:hidden;background:var(--card)}
+.v2 .srow{display:grid;gap:2px;padding:12px 16px;border-bottom:1px solid var(--line)}.v2 .srow:last-child{border-bottom:0}
+.v2 .srow b{font:500 16px/1.3 var(--ui)}.v2 .srow small{font:400 13px/1.4 var(--ui);color:var(--muted)}
+.v2 .note{margin-top:10px;padding:12px 16px;border-radius:16px;border:1px solid var(--line);font:400 15px/1.45 var(--ui);color:var(--ink2)}
+.v2 .note b{color:var(--ink);font-weight:600}
+.v2 .off{display:grid;place-items:center;height:100%;text-align:center}
+.v2 .off div{max-width:360px;margin-top:-80px}
+.v2 .off b{display:block;font:600 20px/1.3 var(--ui);margin-bottom:6px}
+.v2 .off p{color:var(--muted);font-size:15px;margin-bottom:18px}
+.v2 .off span{display:inline-block;font:600 14px/1 var(--ui);border-radius:12px;padding:12px 18px;background:var(--btn);color:var(--btnFg)}
+
+/* native: menu (dark) */
+.menu{position:absolute;z-index:6;width:300px;padding:5px;border-radius:11px;background:var(--menu);backdrop-filter:blur(30px);box-shadow:0 0 0 .5px rgba(255,255,255,.18),0 12px 34px rgba(0,0,0,.5);font:400 13px/1.25 var(--sf);color:var(--menuFg)}
+.menu .it{display:flex;align-items:center;gap:8px;padding:4px 10px;border-radius:6px;min-height:24px}
+.menu .it .k{margin-left:auto;color:var(--menuMute);font-size:12.5px}
+.menu .it.hi{background:var(--sys);color:#fff}.menu .it.hi .k{color:rgba(255,255,255,.85)}
+.menu .hd{padding:6px 10px 3px;font:600 11px/1.2 var(--sf);color:var(--menuMute)}
+.menu .info{padding:3px 10px;color:var(--menuFg)}
+.menu .info.m{color:var(--menuMute);font-size:12px}
+.menu .info.big{font:600 15px/1.25 var(--sf)}
+.menu .sep{height:1px;margin:5px 10px;background:var(--menuRule)}
+.menu .chev{margin-left:auto;color:var(--menuMute)}
+
+/* the menu-bar mark, close up */
+.zoomrow{display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:12px}
+.zoom{border-radius:12px;overflow:hidden;border:1px solid var(--rule);background:var(--panel)}
+.zoom .bar{display:flex;align-items:center;justify-content:flex-end;gap:12px;height:84px;padding:0 22px;font:500 39px/1 var(--sf)}
+.zoom .bar.dk{background:#2A2B2D;color:#F5F5F7}.zoom .bar.lt{background:#E9E9EA;color:#1D1D1F}
+.zoom .bar svg{width:72px;height:36px}
+.zoom p{padding:10px 14px;font-size:.875rem;color:var(--fg2)}
+.zoom p b{color:var(--fg)}
+@media (prefers-reduced-motion:no-preference){.v2 .scard,.menu{animation:rise .28s cubic-bezier(.23,1,.32,1) both}}
+@keyframes rise{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+</style>
+</head>
+<body>
+<div class="page">
+  <header class="top">
+    <p class="mark"><svg viewBox="0 0 64 64" aria-hidden="true"><rect width="64" height="64" rx="14" fill="#F4F3EF"/><rect x="8" y="22" width="48" height="20" rx="10" fill="#0A0A0A"/><circle cx="19" cy="32" r="4.5" fill="#8ED6BC"/></svg>Halftime for Mac</p>
+    <h1>Halftime for Mac when the Mac is in dark mode</h1>
+    <p class="intro">The Mac is in dark mode in every drawing. "As built today" is what happens now: the window stays light, and the menu-bar mark almost disappears when a break is suggested. A, B and C are three ways forward. Pick one to compare, then pick a state under the window.</p>
+    <p class="meta"><span>Sample data</span><span>Mockup · Dec 8, 2026</span><span>Nothing in the app has changed</span></p>
+  </header>
+
+  <section class="surface" aria-labelledby="h-dir">
+    <div class="sh"><span class="no">0</span><h2 id="h-dir">Direction</h2><p>The same Mac, drawn four ways.</p></div>
+    <div class="dirs" role="group" aria-label="Direction">
+      <button type="button" data-d="now"><b>As built today</b><span>Light window, the system dark around it.</span><small>for comparison</small></button>
+      <button type="button" data-d="a" aria-pressed="true"><b>A · Lamp off</b><span>The whole window goes dark. The card is lifted, a step lighter.</span><small>cost M · changes /v2</small></button>
+      <button type="button" data-d="b"><b>B · The card keeps the light on</b><span>The window goes dark; only the card stays paper.</span><small>cost M · changes /v2</small></button>
+      <button type="button" data-d="c"><b>C · Paper stays</b><span>The window stays light on purpose. Only the menu-bar mark is fixed.</span><small>cost S · Mac app only</small></button>
+    </div>
+  </section>
+
+  <section class="surface" aria-labelledby="h-window">
+    <div class="sh"><span class="no">1</span><h2 id="h-window">Main window</h2><p><code>/v2</code> in the native window, plus the app's own first-run and offline pages.</p></div>
+    <div class="tabs" role="group" aria-label="Main window state" data-for="window">
+      <button type="button" data-v="today">Today</button>
+      <button type="button" data-v="nowatch">Today, no watch</button>
+      <button type="button" data-v="live">Studying</button>
+      <button type="button" data-v="card" aria-pressed="true">Consider a break?</button>
+      <button type="button" data-v="break">On a break</button>
+      <button type="button" data-v="back">Back after stepping away</button>
+      <button type="button" data-v="first">First run</button>
+      <button type="button" data-v="offline">Offline</button>
+    </div>
+    <div class="stagewrap" data-w="1040" data-h="760"><div class="stage" id="window" style="width:1040px;height:760px"></div></div>
+    <div class="card-adc" id="adc"></div>
+  </section>
+
+  <section class="surface" aria-labelledby="h-menubar">
+    <div class="sh"><span class="no">2</span><h2 id="h-menubar">Menu bar</h2><p>The menu is the system's and already turns dark on its own. The mark is the gap. While a break is suggested it becomes the full-colour logo, a black pill, and on a dark menu bar the black pill nearly vanishes, leaving a floating mint dot. A, B and C all fix it the same way.</p></div>
+    <div class="tabs" role="group" aria-label="Menu bar state" data-for="menubar">
+      <button type="button" data-v="live">Studying</button>
+      <button type="button" data-v="card" aria-pressed="true">Break suggested</button>
+    </div>
+    <div class="stagewrap" data-w="1040" data-h="420"><div class="stage" id="menubar" style="width:1040px;height:420px"></div></div>
+    <div class="zoomrow" id="zoom"></div>
+  </section>
+
+  <section class="ask" aria-labelledby="h-ask">
+    <h2 id="h-ask">Decisions for Heramb (and the team)</h2>
+    <ol>
+      <li><b>Which direction: A, B or C?</b> A and B change <code>/v2</code>, the page iPhones see too, so they're a team call (CLAUDE.md). C changes only the Mac app.</li>
+      <li><b>If A or B: who gets it?</b> Only inside the Mac app (scoped to <code>html.mac-app</code>), or everyone whose phone or laptop is in dark mode? The site already counts how many visitors use dark mode (<code>/admin</code>, "Use dark mode").</li>
+      <li><b>A setting, or just follow the Mac?</b> Following macOS needs no setting. A Light / Dark / Match Mac choice is one more row in Settings.</li>
+    </ol>
+  </section>
+  <footer>Halftime, a class project (BINF 4070). A wellness tool, not medical advice. Every number here is sample data. Mockup only: nothing in the app or the site has changed.</footer>
+</div>
+
+<script>
+(() => {
+  "use strict";
+  const Q = new URLSearchParams(location.search);
+  let dir = /^(now|a|b|c)$/.test(Q.get("dir") || "") ? Q.get("dir") : "a";
+
+  // ---------- the menu-bar mark
+  // template (any appearance): drawn in the bar's text colour. Alert, as built: black pill, mint dot. Alert, fixed:
+  // the same pill with a light rim, so it holds on a dark bar (and the rim melts into a light bar).
+  const MARK = (kind, fg = "#F5F5F7") => kind === "template"
+    ? `<svg width="24" height="12" viewBox="0 0 24 12" aria-hidden="true"><rect x="1" y="1" width="22" height="10" rx="5" fill="none" stroke="${fg}" stroke-width="1.4"/><circle cx="6.2" cy="6" r="2.3" fill="${fg}"/></svg>`
+    : kind === "broken"
+    ? `<svg width="24" height="12" viewBox="0 0 24 12" aria-hidden="true"><rect x=".5" y=".5" width="23" height="11" rx="5.5" fill="#0A0A0A"/><circle cx="6" cy="6" r="3" fill="#8ED6BC"/></svg>`
+    : `<svg width="24" height="12" viewBox="0 0 24 12" aria-hidden="true"><rect x=".7" y=".7" width="22.6" height="10.6" rx="5.3" fill="#0A0A0A" stroke="#F5F5F7" stroke-width="1.4"/><circle cx="6.2" cy="6" r="2.7" fill="#8ED6BC"/></svg>`;
+  const WIFI = `<svg width="16" height="12" viewBox="0 0 16 12" aria-hidden="true"><path d="M8 11.2 5.6 8.6a3.4 3.4 0 0 1 4.8 0zM3.4 6.4a6.6 6.6 0 0 1 9.2 0l-1.1 1.1a5 5 0 0 0-7 0zM1.1 4.1a9.9 9.9 0 0 1 13.8 0l-1.1 1.1a8.3 8.3 0 0 0-11.6 0z" fill="#F5F5F7"/></svg>`;
+  const BATT = `<svg width="26" height="12" viewBox="0 0 26 12" aria-hidden="true"><rect x=".6" y=".6" width="21.8" height="10.8" rx="3" fill="none" stroke="#F5F5F7" stroke-opacity=".5"/><rect x="2.2" y="2.2" width="14" height="7.6" rx="1.6" fill="#F5F5F7"/><rect x="23.6" y="4" width="1.6" height="4" rx=".8" fill="#F5F5F7" fill-opacity=".5"/></svg>`;
+  const alertKind = () => (dir === "now" ? "broken" : "fixed");
+  const mbar = ({ app = "Halftime", clock, title = "", alert = false, open = false }) => `<div class="mbar"><b>${app}</b><span>File</span><span>Edit</span><span>View</span><span>Go</span><span>Window</span><span>Help</span>
+    <span class="r"><span class="si${open ? " open" : ""}" aria-label="Halftime menu-bar item">${MARK(alert ? alertKind() : "template")}${title ? `<span>${title}</span>` : ""}</span>${WIFI}${BATT}<span>Tue Dec 8&nbsp;&nbsp;${clock}</span></span></div>`;
+  const desk = (inner) => `<div class="desk">${inner}<span class="sample">Sample data</span></div>`;
+  const doc = (x, y, w, h) => `<div class="doc" style="left:${x}px;top:${y}px;width:${w}px;height:${h}px"><i class="h"></i><i></i><i style="width:92%"></i><i style="width:84%"></i><i></i><i style="width:60%"></i><i></i><i style="width:88%"></i><i style="width:72%"></i><i></i><i style="width:95%"></i><i style="width:40%"></i></div>`;
+  const theme = () => (dir === "a" ? "t-a" : dir === "b" ? "t-b" : "");
+  const win = (inner, { x = 220, y = 48, w = 600, h = 690, tab = "today", plain = false } = {}) => `<div class="win ${theme()}" style="left:${x}px;top:${y}px;width:${w}px;height:${h}px">
+    <div class="tbar"><span class="lights"><i></i><i></i><i></i></span>${plain ? "" : `<span class="seg"><span class="${tab === "today" ? "on" : ""}">Today</span><span class="${tab === "week" ? "on" : ""}">Week</span></span><span class="tlink">Sources &amp; privacy</span>`}</div>
+    <div class="v2" style="position:relative;height:${h - 52}px;overflow:hidden">${inner}</div></div>`;
+
+  // ---------- 1. the main window (content as design/mockups/mac-app, sample data)
+  const hero = (clock, since, quiet, dim) => `<section class="hero${dim ? " dim" : ""}"><p class="subj"><span>Orgo problem set</span><span>Started 11:09 pm</span></p>
+    <p class="clock">${clock}<small>studying</small></p><p class="since">${since}</p><p class="fine">${quiet}</p></section>`;
+  const line = (done, now, fills = "") => `<section class="line"><div class="ll"><span>This session</span><span>to your planned end</span></div>
+    <div class="track"><span class="done" style="width:${done}%"></span>${fills}<span class="nowm" style="left:${done}%"></span><span class="stop"></span></div>
+    <div class="ticks"><span>11:09 pm</span><span class="tn">now ${now}</span><span>1:09 am</span></div></section>`;
+  const actions = `<div class="row" style="margin-top:22px"><span class="btn ghost">Take a break</span><span class="btn ghost">End session</span></div>`;
+  const today = (watch) => `<p class="date">Tuesday, Dec 8</p><h1 class="title">Your two halves</h1>
+      <div class="halves">${watch
+        ? `<section class="half night"><p class="hl">Last night</p><p class="big">6<small>h</small>10</p><p class="hs">An hour under your usual 7 h 20 min</p><p class="src">WHOOP · synced 7:42 am</p></section>`
+        : `<section class="half night"><p class="hl">Last night</p><p class="big none">Not enough data</p><p class="hs">No watch connected. Halftime uses your study time only.</p><p class="src">Connect a watch in Sources</p></section>`}
+      <section class="half"><p class="hl">Today</p><p class="big">42<small>min</small></p><p class="hs">kept of 50 planned · 1 session</p><p class="src">Away from the Mac twice</p></section></div>
+      <p class="linkline">${watch ? "After shorter nights you've kept about 15 minutes less of your plan." : "Two more sessions and Halftime can compare your days."}</p>
+      <div class="go"><span class="btn">Start studying</span><p class="fine c">Halftime counts your active study minutes and speaks up once, when a break would help, with its reasons.</p></div>`;
+  const W = {
+    today: () => win(today(true)),
+    nowatch: () => win(today(false)),
+    live: () => win(`${hero("0:42", "No break yet. Halftime's timing.", "Break meter 90% · a break suggestion at about 11:58 pm.")}
+      ${line(35, "11:51 pm")}
+      <p class="fine c" style="margin-top:22px"><span class="ul">How tired are you? Tap to rate</span></p>${actions}
+      <p class="fine c" style="margin-top:18px">Halftime for Mac shows the suggestion as a notification. Five minutes away from the keyboard counts as a break.</p>`),
+    card: () => win(`${hero("0:49", "No break yet. Halftime's timing.", "Halftime has a suggestion for you.", true)}
+      <section class="scard"><div class="status"><span>Halftime · 49 min in</span><span></span></div>
+      <h2 class="q">Consider a break?</h2><p class="subq">10 minutes, away from the screen if you can. Back by 12:08 am.</p>
+      <p class="why">You've been going <b>49 min</b> since you started<span class="n">1</span>, and over your last 3 nights you slept about <b>1 h</b> less than your usual<span class="n">2</span>. Together that reaches your break threshold.</p>
+      <p class="sure"><span class="tag">How sure</span><span>A starting formula the team is testing, the same for everyone at first. Not used: tiredness (not rated), HRV (learning: 9 of 14 nights).</span></p>
+      <div class="acts"><span class="a yes">Start break</span><span class="a no">Not now</span></div>
+      <div class="links"><span>See why</span><span>Looks wrong</span><span>Talk to someone</span></div></section>`),
+    break: () => win(`<section class="scard"><div class="status"><span>Halftime · on a break</span><span>back by 12:08 am</span></div>
+      <p class="bleft">7:42</p><p class="why">Step away from the screen if you can. Halftime for Mac will tell you when it's over. If you're away longer, that's fine: the study clock waits for you.</p>
+      <div class="acts"><span class="a no">+5 min</span><span class="a yes">End break</span></div></section>
+      <section class="hero dim" style="margin-top:26px"><p class="subj"><span>Orgo problem set</span><span>Started 11:09 pm</span></p><p class="clock">0:49<small>studying</small></p><p class="since">The study clock is paused while you're on a break.</p></section>`),
+    back: () => win(`${hero("0:31", "1 break so far: away from the Mac, 12 min.", "Break meter 22% · the next suggestion at about 12:39 am.")}
+      ${line(36, "11:52 pm", `<span class="fill" style="left:24%;width:10%"></span>`)}
+      <p class="fine c" style="margin-top:22px"><span class="ul">How tired are you? Tap to rate</span></p>${actions}
+      <div class="toast">Welcome back. You were away 12 min (no input, then the screen locked), so Halftime counted it as a break.</div>`),
+    first: () => win(`<p class="brand"><span class="dot"></span>Halftime for Mac</p>
+      <h1 class="title" style="margin-top:22px">What this app reads from your Mac.</h1>
+      <p class="lead">So Halftime can tell studying from stepping away. It reads only while a session is running.</p>
+      <div class="rows"><div class="srow"><b>How long since you last used the keyboard or trackpad</b><small>A number of seconds. Not which keys, and not what you typed.</small></div>
+        <div class="srow"><b>When the screen locks or the Mac sleeps</b><small>Only that it happened, and when.</small></div></div>
+      <p class="note"><b>5 minutes away counts as a break.</b> Those minutes aren't study minutes.</p>
+      <p class="fine" style="margin-top:12px">Never your screen, keystrokes, files, browsing history, camera or microphone. macOS won't ask for Accessibility or Screen Recording.</p>
+      <div class="go"><span class="btn">Sign in with Google</span><p class="fine c">Opens Google's own sign-in window. Halftime gets your name and email, only to check you're on the team's test list.</p></div>`, { plain: true, h: 700, y: 40 }),
+    offline: () => win(`<div class="off"><div><b>Can't reach Halftime</b><p>Check your connection. Halftime opens again the moment it's back. A session that's running keeps its time.</p><span>Try again</span></div></div>`, { plain: true }),
+  };
+  const CLOCKS = { today: "9:30 PM", nowatch: "9:30 PM", live: "11:51 PM", card: "11:58 PM", break: "12:00 AM", back: "11:52 PM", first: "9:05 PM", offline: "11:40 PM" };
+  const TITLES = { live: "0:42", card: "Break?", break: "Break 8 min", back: "0:31" };
+  const drawWindow = (s) => desk(mbar({ clock: CLOCKS[s], title: TITLES[s] || "", alert: s === "card" }) + doc(40, 90, 300, 520) + W[s]());
+
+  // ---------- 2. the menu bar (menu as design/mockups/mac-app, in the system's dark menu)
+  const item = (t, k = "", hi = false) => `<div class="it${hi ? " hi" : ""}"><span>${t}</span>${k ? `<span class="k">${k}</span>` : ""}</div>`;
+  const sub = (t) => `<div class="it"><span>${t}</span><span class="chev">›</span></div>`;
+  const tail = `<div class="sep"></div>${item("Open Halftime", "⌥⌘0")}${item("What Halftime Reads…")}<div class="sep"></div>${item("Quit Halftime", "⌘Q")}`;
+  const MENUS = {
+    live: `<div class="hd">Studying · Orgo problem set</div><div class="info big">0:42 · no break yet</div><div class="info m">Break meter 90%</div><div class="info m">A break suggestion at about 11:58 pm</div><div class="sep"></div>${sub("Take a Break")}${item("End Session…", "⌘E")}${tail}`,
+    card: `<div class="hd">Halftime suggests</div><div class="info big">Consider a break?</div><div class="info m">49 min since you started, on about 1 h less sleep than usual</div><div class="sep"></div>${item("Start 10-Minute Break", "", true)}${item("Not Now", "asks again in 15 min")}${item("See Why in Halftime")}<div class="sep"></div>${item("End Session…", "⌘E")}${tail}`,
+  };
+  const MB = { live: ["11:51 PM", "0:42", false], card: ["11:58 PM", "Break?", true] };
+  const drawMenubar = (s) => { const [clock, title, alert] = MB[s];
+    return desk(mbar({ app: "Preview", clock, title, alert, open: true }) + doc(90, 70, 520, 320) + `<div class="menu" style="right:186px;top:32px">${MENUS[s]}</div>`); };
+
+  const drawZoom = () => {
+    const z = (bg, kind, fg, text) => `<div class="zoom"><div class="bar ${bg}">${MARK(kind, fg)}<span>Break?</span></div><p>${text}</p></div>`;
+    return z("dk", "broken", "#F5F5F7", "<b>As built, dark menu bar.</b> The black pill barely shows; a mint dot floats beside “Break?”.")
+      + z("dk", "fixed", "#F5F5F7", "<b>Fixed, dark menu bar.</b> A light rim keeps the pill's shape. Same logo, same mint dot.")
+      + z("lt", "fixed", "#1D1D1F", "<b>Fixed, light menu bar.</b> The rim melts into the bar, so light mode looks as it does today.");
+  };
+
+  // ---------- the Art Direction Card for each direction
+  const ADC = {
+    now: `<div><h3>WHAT HAPPENS TODAY</h3><p>The window is locked to light (<code>window.appearance = .aqua</code>). On a dark desktop at night it's the brightest thing on screen. The system menus and notifications are already dark.</p></div>
+      <div><h3>THE GAP THAT'S A BUG</h3><p>When a break is suggested, the menu-bar mark is a black pill, and on a dark menu bar it nearly disappears (section 2). That's the one moment the mark should be easiest to see.</p></div>
+      <div><h3>WHY IT'S LIKE THIS</h3><p>The app was built on Nov 30 around <code>/v2</code>, which only has a light look. No one decided against dark mode; it just wasn't built.</p></div>`,
+    a: `<div><h3>CONCEPT</h3><p><b>Lamp off.</b> The same room after dark: every surface steps down, nothing changes place.</p></div>
+      <div><h3>SIGNATURE FRAME</h3><p>"Consider a break?": the card is the lightest surface on a dark page, lifted with a hairline. Last night's half goes the other way, the darkest thing on screen, so night still reads as night.</p></div>
+      <div><h3>COLOUR</h3><p>Warm near-black ground (#121211), surfaces one step up, off-white ink. These are the values <code>/admin</code> already uses in dark mode. Mint still means a break or rest and nothing else. The "now" marker becomes a softer coral so it doesn't buzz on black.</p></div>
+      <div><h3>COST AND AGAINST</h3><p><b>M.</b> A dark set of colours in <code>v2.html</code>, plus its 18 fixed colours (chat bubbles, leaderboard medals, the care note), dark first-run and offline pages, and the app follows macOS instead of forcing light. <b>Against:</b> the card loses its strongest move, black on paper. "Lifted" is quieter than "inverted".</p></div>`,
+    b: `<div><h3>CONCEPT</h3><p><b>The card keeps the light on.</b> The room goes dark; the one thing that speaks stays paper.</p></div>
+      <div><h3>SIGNATURE FRAME</h3><p>"Consider a break?" as a paper card on a dark page. It keeps today's idea (the card is always the opposite of the room), so the card looks the same kind of different in both modes.</p></div>
+      <div><h3>COLOUR</h3><p>Same dark page as A. The card is dimmed paper (#E6E4DE, not white), ink text, and the deep mint (#0F5E46) for the break line, so mint keeps its meaning on a light card.</p></div>
+      <div><h3>COST AND AGAINST</h3><p><b>M</b>, A's work plus the card's own light set. <b>Against:</b> at 1 am, the brightest thing on screen is the thing asking you to rest. A bright card in a dark room pulls the eye, which is what a break nudge should not do to someone trying to wind down.</p></div>`,
+    c: `<div><h3>CONCEPT</h3><p><b>Paper stays.</b> Halftime is a paper page, by choice, in either mode. Only the native edges follow the Mac.</p></div>
+      <div><h3>SIGNATURE FRAME</h3><p>Section 2: the rimmed mark on a dark menu bar. The window itself is today's, unchanged.</p></div>
+      <div><h3>COLOUR</h3><p>Unchanged. PRODUCT.md says light or dark is chosen for the scene, not by habit. C says the scene is a desk, and paper is the look.</p></div>
+      <div><h3>COST AND AGAINST</h3><p><b>S.</b> One change in <code>AppDelegate.swift</code> (the mark gets a light rim). Nothing on the site. <b>Against:</b> at night the window is a bright rectangle on a dark desktop, and people who chose dark mode notice. It's also what A would fix later anyway.</p></div>`,
+  };
+
+  // ---------- switching and scaling
+  const DRAW = { window: drawWindow, menubar: drawMenubar };
+  const cur = {};
+  const paint = (id) => { document.getElementById(id).innerHTML = DRAW[id](cur[id]); };
+  const paintAll = () => { paint("window"); paint("menubar"); document.getElementById("adc").innerHTML = ADC[dir]; document.getElementById("zoom").innerHTML = drawZoom(); };
+  const want = { window: Q.get("state"), menubar: Q.get("mb") };
+  document.querySelectorAll(".tabs").forEach((g) => {
+    const id = g.dataset.for;
+    const pick = want[id] && g.querySelector(`[data-v="${want[id]}"]`);
+    if (pick) g.querySelectorAll("button").forEach((x) => x.setAttribute("aria-pressed", String(x === pick)));
+    cur[id] = g.querySelector('[aria-pressed="true"]').dataset.v;
+    g.addEventListener("click", (e) => { const b = e.target.closest("button"); if (!b) return;
+      g.querySelectorAll("button").forEach((x) => x.setAttribute("aria-pressed", String(x === b))); cur[id] = b.dataset.v; paint(id); });
+  });
+  const dg = document.querySelector(".dirs");
+  dg.querySelectorAll("button").forEach((x) => x.setAttribute("aria-pressed", String(x.dataset.d === dir)));
+  dg.addEventListener("click", (e) => { const b = e.target.closest("button"); if (!b) return; dir = b.dataset.d;
+    dg.querySelectorAll("button").forEach((x) => x.setAttribute("aria-pressed", String(x === b))); paintAll(); });
+  paintAll();
+  const fit = () => document.querySelectorAll(".stagewrap").forEach((w) => {
+    const s = w.clientWidth / +w.dataset.w; w.style.height = Math.round(+w.dataset.h * s) + "px"; w.firstElementChild.style.transform = `scale(${s})`; });
+  fit(); try { new ResizeObserver(fit).observe(document.body); } catch { addEventListener("resize", fit); }
+})();
+</script>
+</body>
+</html>
