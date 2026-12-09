@@ -12,7 +12,7 @@ lifecycle: draft
 lifecycle_changed: 2026-12-08
 tier: supporting
 created: 2026-12-08T23:59:00Z
-updated: 2026-12-09T03:00:00Z
+updated: 2026-12-09T03:30:00Z
 ---
 
 # ADR-008 — The phone: a read-only view of your Mac's sessions, and your Mac's breaks on your phone
@@ -54,6 +54,7 @@ Against a local server, a throwaway Postgres and a synthetic test account; no re
   - In the sample, the same row did nothing. It is now plain information.
 - **The relay on the server** (decision 2 and 3): turning it on links the phone; a Mac break is queued for the phone; answering on the Mac cancels the phone's copy; Turn off unlinks the phone and later breaks stop coming; Delete my data from the Mac removes the phone's link and queue; a link is refused when signed out or without Halftime's own header.
 - **In the Simulator (iPhone Duo, Safari):** sign-in, Today, Check again, Show me how / Hide the steps, Settings, and the fixed row.
+- **Deployed** to https://halftime-study.vercel.app on 2026-12-09 from `phone-viewer` (commit e39961b), at Heramb's request, before the team's confirmation and before the Supabase SQL section. The live site had matched `main`, so only the phone work changed. Checked live: `/v2` at phone and laptop sizes, no console errors; the laptop view unchanged; the phone APIs refuse when signed out.
 - **Not checked:** adding to the Home Screen and allowing notifications in the Simulator (Safari's share menu kept missing taps), "Send a test", a notification arriving through Apple, sign-out in a browser (it runs the same unlink as Turn off), a real iPhone, and the live database.
 
 ## Related
