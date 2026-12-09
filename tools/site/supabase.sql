@@ -1116,3 +1116,107 @@ revoke all on function public.halftime_member_get(text, text), public.halftime_m
 grant execute on function public.halftime_member_get(text, text), public.halftime_member_set(text, text, text), public.halftime_chat_list(text, int),
   public.halftime_chat_wait(text, text), public.halftime_chat_post(text, text, text), public.halftime_board_days(text),
   public.halftime_forget(text, text), public.halftime_admin_profiles(text), public.halftime_chat_review_list(text), public.halftime_chat_review_save(text, jsonb, text, text) to anon;
+
+-- ================================================================ 2026-12-08 · phone (Heramb: a read-only phone view, and the phone as the break notifier)
+-- Nothing new is collected. (1) A signed-in person reads back their own session events, which their Mac already sent
+-- because they agreed to share. (2) A phone's push address can carry the person's coded id, so the Mac's session can
+-- queue the same fixed-template notifications for that person's phones. Both need the server key (HALFTIME_DB_KEY),
+-- so the site's public key can't read anyone's sessions or make anyone's phone buzz.
+
+-- (1) your own session events, last 35 days, from your Mac or a browser (test-speed and load-test rows left out)
+create or replace function public.halftime_my_events(p_key text, p_person text) returns jsonb
+language sql stable security definer set search_path = halftime, public, extensions as $$
+  select case when not halftime._server_ok(p_key) then jsonb_build_object('ok', false, 'error', 'key')
+    when p_person is null or p_person !~ '^p_[0-9a-f]{20}$' then jsonb_build_object('ok', false, 'error', 'person')
+    else jsonb_build_object('ok', true, 'rows', coalesce((select jsonb_agg(jsonb_build_object('event', event, 'value', value, 'at', at, 'extra', extra) order by at) from (
+      select e.event, e.value, coalesce(e.client_time, e.received_at) at, e.extra
+      from halftime.events e
+      where e.person = p_person and not e.test and coalesce(e.extra->>'qa', 'false') <> 'true'
+        and e.event in ('study_start', 'study_end', 'study_checkin', 'study_feedback', 'study_extend')
+        and e.received_at > now() - interval '35 days'
+      order by e.received_at desc limit 3000) t), '[]')) end $$;
+
+-- (2) push addresses that belong to a signed-in person, and notifications relayed from their Mac session
+alter table halftime.push_subs add column if not exists person text;
+alter table halftime.push_subs add column if not exists relay boolean not null default false;
+create index if not exists push_subs_person on halftime.push_subs (person) where relay;
+alter table halftime.push_jobs add column if not exists relay boolean not null default false;
+
+-- the phone says "send my Mac's breaks here" (relay on) or stops it. Only an address that already exists.
+create or replace function public.halftime_push_link(p_key text, p_visitor text, p_person text, p_relay boolean) returns jsonb
+language plpgsql security definer set search_path = halftime, public, extensions as $$
+declare n int;
+begin
+  if not halftime._server_ok(p_key) then return jsonb_build_object('ok', false, 'error', 'key'); end if;
+  if p_person is null or p_person !~ '^p_[0-9a-f]{20}$' then return jsonb_build_object('ok', false, 'error', 'person'); end if;
+  update halftime.push_subs set person = case when p_relay then p_person else null end, relay = coalesce(p_relay, false), updated_at = now()
+    where visitor = p_visitor;
+  get diagnostics n = row_count;
+  if not coalesce(p_relay, false) then update halftime.push_jobs set state = 'cancelled' where visitor = p_visitor and relay and state = 'pending'; end if;
+  return jsonb_build_object('ok', true, 'linked', n > 0);
+end $$;
+
+-- p = { from, study, jobs: [{kind, at, m}], replace, cancel: [kinds] | null, test }. From the Mac (p.from = its own visitor
+-- id, which never receives these): queue or cancel the session's notifications on each of the person's relay phones.
+-- The same kinds, limits and 12-hour window as halftime_push_schedule.
+create or replace function public.halftime_push_relay(p_key text, p_person text, p jsonb) returns jsonb
+language plpgsql security definer set search_path = halftime, public, extensions as $$
+declare st text := halftime._s(p->'study', 64); src text := halftime._s(p->'from', 64); v text; n int := 0; k int; phones int := 0;
+begin
+  if not halftime._server_ok(p_key) then return jsonb_build_object('ok', false, 'error', 'key'); end if;
+  if p_person is null or p_person !~ '^p_[0-9a-f]{20}$' or st is null then return jsonb_build_object('ok', false, 'error', 'bad'); end if;
+  for v in select s.visitor from halftime.push_subs s where s.person = p_person and s.relay and s.visitor <> coalesce(src, '') loop
+    phones := phones + 1;
+    if jsonb_typeof(p->'cancel') = 'array' or p ? 'cancel' then
+      update halftime.push_jobs set state = 'cancelled' where visitor = v and relay and study = st and state = 'pending'
+        and (jsonb_typeof(p->'cancel') <> 'array' or kind in (select jsonb_array_elements_text(p->'cancel')));
+      continue;
+    end if;
+    if jsonb_typeof(p->'jobs') <> 'array' then continue; end if;
+    if coalesce((p->>'replace')::boolean, true) then update halftime.push_jobs set state = 'cancelled' where visitor = v and relay and study = st and state = 'pending'; end if;
+    if (select count(*) from halftime.push_jobs where visitor = v and state = 'pending') + least(jsonb_array_length(p->'jobs'), 24) > 30
+       or (select count(*) from halftime.push_jobs where visitor = v and created_at > now() - interval '1 day') > 400 then continue; end if;
+    insert into halftime.push_jobs (visitor, study, kind, m, fire_at, test, relay)
+    select v, st, halftime._s(j->'kind', 24), coalesce(halftime._num(j->'m')::int, 0), halftime._ts(halftime._s(j->'at', 40)), coalesce((p->>'test')::boolean, false), true
+    from jsonb_array_elements(p->'jobs') with ordinality as r(j, i)
+    where i <= 24 and halftime._s(j->'kind', 24) in ('suggest_walk', 'suggest_break', 'suggest_keep', 'break_over', 'pomo_break', 'pomo_work')
+      and halftime._ts(halftime._s(j->'at', 40)) between now() - interval '1 minute' and now() + interval '12 hours';
+    get diagnostics k = row_count; n := n + k;
+  end loop;
+  return jsonb_build_object('ok', true, 'phones', phones, 'scheduled', n);
+end $$;
+
+-- the sender needs to know a job was relayed (its words say the reasons are on the Mac)
+create or replace function public.halftime_push_take(p_id bigint, p_token text) returns jsonb
+language sql security definer set search_path = halftime, public, extensions as $$
+  select coalesce((select jsonb_build_object('ok', true, 'kind', j.kind, 'm', j.m, 'study', j.study, 'relay', j.relay, 'endpoint', s.endpoint, 'p256dh', s.p256dh, 'auth', s.auth)
+    from halftime.push_jobs j join halftime.push_subs s on s.visitor = j.visitor
+    where j.id = p_id and j.token = p_token and j.state = 'claimed'), jsonb_build_object('ok', false)) $$;
+
+-- "Delete my data" also unlinks every phone of that person (their addresses and anything queued for them)
+create or replace function public.halftime_forget(p_visitor text, p_person text default null) returns jsonb
+language plpgsql security definer set search_path = halftime, public, extensions as $$
+declare n int; np int := 0;
+begin
+  if p_visitor is null or length(p_visitor) < 16 then return jsonb_build_object('ok', false, 'error', 'bad'); end if;
+  if p_person is not null and p_person !~ '^p_[0-9a-f]{20}$' then p_person := null; end if;
+  delete from halftime.push_jobs where visitor = p_visitor or (p_person is not null and visitor in (select visitor from halftime.push_subs where person = p_person));
+  delete from halftime.push_subs where visitor = p_visitor or (p_person is not null and person = p_person);
+  delete from halftime.events where visitor = p_visitor or (p_person is not null and person = p_person);
+  get diagnostics n = row_count;
+  if p_person is not null then
+    delete from halftime.profiles where person = p_person; get diagnostics np = row_count;
+    delete from halftime.chat where person = p_person;
+    delete from halftime.members where person = p_person;
+  end if;
+  delete from halftime.issues where kind = 'report' and people <@ array_remove(array[p_visitor, p_person], null);
+  update halftime.issues set people = array_remove(array_remove(people, p_visitor), p_person)
+    where people && array_remove(array[p_visitor, p_person], null);
+  if n + np > 0 then insert into halftime.events (visitor, event, value) values ('deleted', 'data_deleted', (n + np)::text); end if;
+  return jsonb_build_object('ok', true, 'deleted', n, 'profile', np > 0);
+end $$;
+
+revoke all on function public.halftime_my_events(text, text), public.halftime_push_link(text, text, text, boolean), public.halftime_push_relay(text, text, jsonb),
+  public.halftime_push_take(bigint, text), public.halftime_forget(text, text) from public, anon, authenticated;
+grant execute on function public.halftime_my_events(text, text), public.halftime_push_link(text, text, text, boolean), public.halftime_push_relay(text, text, jsonb),
+  public.halftime_push_take(bigint, text), public.halftime_forget(text, text) to anon;

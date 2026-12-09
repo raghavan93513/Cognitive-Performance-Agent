@@ -533,3 +533,10 @@ Run the section of `tools/site/supabase.sql` headed `2026-12-01 · raghavan-feed
 - **Supabase (SQL editor, once):** run the section of `tools/site/supabase.sql` headed `2026-12-05 · community`.
 - Consent is version 6: everyone is asked again.
 - **Daily chat review** (`site/api/review.js`): a Vercel cron (`site/vercel.json`, 13:00 UTC) re-checks the last 24 hours of chat and reads it as a conversation; harmful messages are hidden (never deleted) and one report lands in `/admin` → Issues ("Chat review"). Needs **`CRON_SECRET`** in Vercel (any long random value); without it the review does nothing.
+
+## The phone (2026-12-08, branch `phone-viewer`, ADR-008)
+- On an iPhone, `/v2` signs in with Google and shows **what the Mac already sent**, read-only: `GET /api/me?op=sessions` rebuilds your finished sessions of the last 35 days from your own `study_*` events (`site/api/_mine.js`). Nothing new is collected; people who don't share see "Nothing from your Mac yet".
+- **Your Mac's breaks on your phone:** the phone links its push address to the person's coded id (`POST /api/push?op=link`); a session on the Mac or a laptop browser then also queues its break notifications for those phones (`op=relay`, worded "The reasons are on your Mac", never a reading). Answering on the Mac or ending the session cancels them. Sign-out on the phone and "Delete my data" unlink it.
+- **Supabase (SQL editor, once, before deploying):** run the section of `tools/site/supabase.sql` headed `2026-12-08 · phone` (`halftime_my_events`, `halftime_push_link`, `halftime_push_relay`, and new versions of `halftime_push_take` and `halftime_forget`). Needs `HALFTIME_DB_KEY` (already set). No new Vercel function: the ops live in `me.js` and `push.js` (the Hobby plan's 12 are all used).
+- Tests: `node tools/qa/phone-test.mjs`. Walk the phone offline from a cached sign-in: `node tools/qa/device-walk.mjs --block=/api/me` with `ht2-me` and `ht2-remote` set (synthetic) in the steps file; `/v2?demo=week` on a phone shows the same view from the sample.
+- Not yet checked: a real iPhone, a real push through Apple, the live database.

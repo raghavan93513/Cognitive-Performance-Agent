@@ -7,10 +7,15 @@
 //   POST ?op=signout clears Halftime's sign-in cookie (not the person's Google session)
 //   POST ?op=request {email, tracker, tracker_email, note, source} "Request access": someone asks to join the test.
 //                    Stored with halftime_request (tools/site/supabase.sql); the team reads them in /admin → Requests.
+//   GET  ?op=sessions { ok, sessions, at } | { ok:false, off|why }: the phone's read-only view (2026-12-08). Your own
+//                    finished sessions of the last 35 days, rebuilt from the events your Mac already sent (_mine.js).
+//                    Signed in only, and only your own coded id; the database call needs the server key.
 import { configured, origin, cookie, seal, loginUrl, readUser, userCookie, STATE_COOKIE } from "./_oauth.js";
 import crypto from "node:crypto";
 import { rpc, configured as dbConfigured, clientIp, readJson } from "./_db.js";
 import { saveProfile, getProfile, deleteProfile, profilesOn } from "./_profile.js";
+import { personFor } from "./_person.js";
+import { sessionsFrom } from "./_mine.js";
 
 const EMAIL = /^[^@\s]+@[^@\s]+\.[^@\s]+$/;
 
@@ -29,6 +34,21 @@ export default async function handler(req, res) {
     if (u && profilesOn()) prof = await getProfile(u); // read only: the row is made by op=settings, for people who share
     return res.status(200).json({ ok: true, configured: configured(), signedIn: !!u, accounts: profilesOn(),
       ...(u ? { name: u.name || "", email: u.email, picture: u.picture || "" } : {}), ...(prof ? { settings: prof.settings || {}, since: prof.created } : {}) });
+  }
+  if (req.method === "GET" && op === "sessions") {
+    const u = readUser(req);
+    if (!u) return res.status(401).json({ ok: false, why: "signin" });
+    if (!profilesOn()) return res.status(200).json({ ok: false, off: true }); // no team database here (a local run)
+    const person = personFor(u.email);
+    if (!person) return res.status(200).json({ ok: false, off: true });
+    try {
+      const r = await rpc("halftime_my_events", { p_key: process.env.HALFTIME_DB_KEY || "", p_person: person }, { timeout: 8000 });
+      if (!r || !r.ok) return res.status(503).json({ ok: false, why: (r && r.error) || "server" });
+      return res.status(200).json({ ok: true, sessions: sessionsFrom(r.rows), at: Date.now() });
+    } catch (e) {
+      console.error("sessions failed", String(e).slice(0, 120)); // never the email
+      return res.status(503).json({ ok: false, why: "server" });
+    }
   }
   if (req.method === "POST" && op === "settings") {
     if (req.headers["x-halftime"] !== "1") return res.status(403).json({ ok: false });
