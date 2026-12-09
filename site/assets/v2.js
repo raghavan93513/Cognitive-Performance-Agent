@@ -1289,7 +1289,9 @@
     const awayMinAll = sum(away);
     const facts = [row("Studied", dur(s.minutes)),
       // time away counts as a break (as in the saved count, s.breaks, and the list below), so the total includes it
-      row("Breaks", detail ? `${plural(real.length + away.length, "break")}${brk.length > paused.length ? `, ${minTxt(sum(real) + awayMinAll)}` : ""}` : plural(s.breaks || 0, "break")),
+      row("Breaks", detail ? `${plural(real.length + away.length, "break")}${brk.length > paused.length ? `, ${minTxt(sum(real) + awayMinAll)}` : ""}`
+        // a session from the Mac, on the phone: only the rounded total was shared, so 0 with a break means under a minute
+        : `${plural(s.breaks || 0, "break")}${s.remote && s.breaks && s.breakMin != null ? `, ${s.breakMin ? dur(s.breakMin) : "under 1 min"}` : ""}`),
       paused.length ? row("Paused", minTxt(sum(paused))) : "",
       (detail && MAC) || awayMinAll ? row(`Away from ${MAC ? "the Mac" : "the computer"}`, awayMinAll ? `${minTxt(awayMinAll)}${real.length ? ` <small>(${away.length === 1 ? "1 of the breaks" : `${away.length} of the breaks`})</small>` : ""}` : "none") : "",
       PHONE && s.awayN ? row("Out of view", `${s.awayN}× · ${dur(s.awayMin || 0)}`) : "",

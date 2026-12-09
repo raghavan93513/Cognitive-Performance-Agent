@@ -34,7 +34,7 @@ export function sessionsFrom(rows) {
     const fb = s.fb.filter((f) => f.focus || f.rating);
     out.push({
       id: s.id, n: s.n, arm: s.arm || "halftime", startAt: s.startAt, endAt: s.endAt, minutes: s.minutes, planned: s.planned || s.plannedStart || s.minutes || 1,
-      extended: s.extended || 0, plan: "", breaks: s.breaks || 0, cues: s.cues || 0, offers: s.cues || 0, taken: s.taken || 0,
+      extended: s.extended || 0, plan: "", breaks: s.breaks || 0, breakMin: s.breakMin != null ? s.breakMin : null, cues: s.cues || 0, offers: s.cues || 0, taken: s.taken || 0,
       distractMin: s.distractMin, watch: s.distractMin != null, apps: [], place: s.place || null, timing: s.timing != null ? s.timing : null, needed: s.needed || null,
       ...(s.pomo ? { pomo: s.pomo } : {}),
       ...(s.notNow != null || fb.length || s.rating ? { bf: { notNow: s.notNow || 0, answers: s.answers, ratingStart: s.rating, fb } } : {}),

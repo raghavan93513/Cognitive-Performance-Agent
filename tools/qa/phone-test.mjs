@@ -31,6 +31,7 @@ ok(out[0].id === "b2" && out[1].id === "a1", "newest first");
 const a = out.find((s) => s.id === "a1"), b = out.find((s) => s.id === "b2");
 ok(a.minutes === 68 && a.planned === 75 && a.extended === 15, "minutes, planned with Extend, and the extension");
 ok(a.breaks === 1 && a.cues === 1 && a.offers === 1 && a.taken === 1, "breaks, suggested and taken");
+ok(a.breakMin === 12, "the rounded break total, for the phone's Breaks line");
 ok(a.sleepH === 6.25, "typed sleep comes along");
 ok(a.distractMin === 4 && a.watch === true && Array.isArray(a.apps) && a.apps.length === 0, "distraction total only, never names");
 ok(a.place === "yes" && a.timing === 0.2, "check-in answers");
