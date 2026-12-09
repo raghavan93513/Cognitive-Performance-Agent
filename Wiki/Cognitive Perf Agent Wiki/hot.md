@@ -1,6 +1,6 @@
 ---
 title: Hot Cache
-updated: 2026-12-08T23:30:00Z
+updated: 2026-12-08T23:45:00Z
 ---
 
 # Hot Cache
@@ -8,6 +8,8 @@ updated: 2026-12-08T23:30:00Z
 *A ~500-word semantic snapshot of recent activity. Updated after every major write operation.*
 
 ## Recent Activity
+
+- [2026-12-08] **Dark mode for Halftime for Mac, "Lamp off" (branch `mac-dark-mode`, local commit, not pushed; ADR-009).** The app follows the Mac's light or dark mode; a one-click light/dark button sits at the right of the title strip; View ▸ Appearance has Match Mac / Light / Dark. Dark colours apply inside the app only. The menu-bar logo gets a light rim so "Break?" shows on a dark menu bar. Needs a new app build (Heramb's go-ahead) and a site deploy; either order is safe. See [[20-decisions/adr-009-mac-dark-mode]].
 
 - [2026-12-08] **Simpler sign-up and a calmer Settings (local commit on `main`, not pushed).** Approved by Heramb from `design/signup-settings-proposal.md`. The username is asked after the first session, not before it, and the consent screen opens with a three-line "In short" above the unchanged full list (both Heramb's calls, flagged for the team). "Ask to join" sits behind a link, the first-run screens say "Step 1 of 3", the distraction-apps step moved to a note on Today after the first session, setup folds timing, other study and "Working on" under More options, and Settings is one short page with sub-pages. Every control is kept.
 

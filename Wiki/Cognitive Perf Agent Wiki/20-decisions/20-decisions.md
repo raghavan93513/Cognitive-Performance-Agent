@@ -9,7 +9,7 @@ lifecycle: draft
 lifecycle_changed: 2026-10-26
 tier: core
 created: 2026-10-26T20:00:00Z
-updated: 2026-12-01T22:00:00Z
+updated: 2026-12-08T23:45:00Z
 ---
 
 # 20 · Decisions
@@ -27,6 +27,7 @@ updated: 2026-12-01T22:00:00Z
 - [[20-decisions/adr-005-distraction-apps|ADR-005 — Count minutes in picked distraction apps (Mac)]] — accepted 2026-12-01
 - [[20-decisions/adr-006-require-tracker-and-notifications|ADR-006 — Require a connected tracker and Mac notifications]] — accepted 2026-12-05 (team to confirm)
 - [[20-decisions/adr-007-community-leaderboard-support|ADR-007 — Usernames, community chat, leaderboard and human support]] — accepted 2026-12-05 (team to confirm)
+- [[20-decisions/adr-009-mac-dark-mode|ADR-009 — Dark mode in Halftime for Mac ("Lamp off"), with a light/dark button]] — accepted 2026-12-08 by Heramb (team to confirm)
 - [[24-synthesis/open-decisions|Open decisions]] — The queue of decisions waiting to be made
 
 ## Planned pages

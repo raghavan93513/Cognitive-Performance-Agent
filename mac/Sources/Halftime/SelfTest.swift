@@ -129,6 +129,24 @@ final class SelfTest {
         check("View ▸ Zoom In", abs(web.pageZoom - 1.1) < 0.001, web.pageZoom)
         app.zoomReset()
         check("View ▸ Actual Size", abs(web.pageZoom - 1) < 0.001, web.pageZoom)
+
+        // light or dark (2026-12-08): the button asks, the app switches the window, the page follows, the pick is kept.
+        // The test shares this Mac's settings, so it puts the person's own pick back after.
+        let lookBefore = Config.look
+        main.setLook(.light)
+        check("View ▸ Appearance ▸ Light: the page is light", await waitFor("document.documentElement.dataset.theme === 'light'", 4))
+        check("the light/dark button sits at the right of the title strip", (await js("(() => { const b = document.getElementById('look'); if (!b || getComputedStyle(b).display === 'none') return false; const r = b.getBoundingClientRect(); return r.top < 52 && r.right > innerWidth - 60 && r.width >= 44; })()") as? Bool) == true)
+        _ = await js("document.getElementById('look').click(); true")
+        check("the button switches the window to dark, and it's kept", await until(4) { Config.look == .dark && window.appearance?.name == .darkAqua }, Config.look.rawValue)
+        check("the page follows at once, no reload", await waitFor("document.documentElement.dataset.theme === 'dark' && getComputedStyle(document.body).backgroundColor === 'rgb(18, 18, 17)' && document.getElementById('look').getAttribute('aria-pressed') === 'true'", 4))
+        await snapshot("01b-today-dark")
+        main.onMessage?("appearance", ["to": "system"])
+        main.onMessage?("appearance", ["to": "purple"])
+        check("the page can only pick light or dark", Config.look == .dark, Config.look.rawValue)
+        main.setLook(.system)
+        check("View ▸ Appearance ▸ Match Mac follows the Mac", window.appearance == nil && Config.look == .system)
+        main.setLook(lookBefore)
+
         check("menu bar: no session, no clock", app.statusTitle.isEmpty, app.statusTitle)
 
         // a session, from the menu
