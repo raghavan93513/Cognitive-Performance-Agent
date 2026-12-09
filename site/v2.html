@@ -162,8 +162,9 @@ body.has-stick main{padding-bottom:calc(env(safe-area-inset-bottom,0px) + 190px)
 .back{min-height:44px;padding-right:12px;font:500 1rem/1 var(--ui);color:var(--ink)}
 
 /* the session */
-.hero{margin-top:22px;transition:opacity .3s ease}
-.hero.dim{opacity:.35}.hero.dim2{opacity:.5;margin-top:26px}
+.hero{margin-top:22px}.hero .clock,.hero .since{transition:color .3s ease}
+/* behind the break card the session steps back by colour, not opacity: opacity .35/.5 put its text at 1.6–3.6:1; --muted is AA in both looks (Heramb, 2026-12-09) */
+.hero.dim2{margin-top:26px}.hero.dim .clock,.hero.dim .since,.hero.dim2 .clock,.hero.dim2 .since{color:var(--muted)}
 .subj{display:flex;justify-content:space-between;gap:12px;font:500 .875rem/1.2 var(--ui);color:var(--muted)}
 .subj span:first-child{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .clock{font:300 5.25rem/.95 var(--ui);letter-spacing:-.055em;margin-top:16px;white-space:nowrap}
