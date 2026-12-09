@@ -179,7 +179,7 @@
     const debt = lastShort + carry;
     const avg = mean(recent.map((n) => n.sleepMin));
     const fromWho = lastShort > 0 && carry > 0.5 ? "both" : lastShort >= carry ? "last" : "prior";
-    return { S: clip(debt / DEBT_CAP2), debt: Math.round(debt), avg: Math.round(avg), nights: recent.length, usual: Math.round(usual), ownUsual: own, cappedAtFloor, usualNights: prior.length, lastShort: Math.round(lastShort), priorShort: Math.round(priorShort), carry: Math.round(carry), last: last ? last.sleepMin : null, from: fromWho };
+    return { S: clip(debt / DEBT_CAP2), debt: Math.round(debt), avg: Math.round(avg), nights: recent.length, usual: Math.round(usual), ownUsual: own, ownMid: own ? Math.round(ownUsual) : null, cappedAtFloor, usualNights: prior.length, lastShort: Math.round(lastShort), priorShort: Math.round(priorShort), carry: Math.round(carry), last: last ? last.sleepMin : null, from: fromWho };
   }
 
   function hrvV2(nights, key) {

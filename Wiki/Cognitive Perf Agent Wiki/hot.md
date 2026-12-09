@@ -1,6 +1,6 @@
 ---
 title: Hot Cache
-updated: 2026-12-06T20:00:00Z
+updated: 2026-12-08T23:30:00Z
 ---
 
 # Hot Cache
@@ -8,6 +8,10 @@ updated: 2026-12-06T20:00:00Z
 *A ~500-word semantic snapshot of recent activity. Updated after every major write operation.*
 
 ## Recent Activity
+
+- [2026-12-08] **Simpler sign-up and a calmer Settings (local commit on `main`, not pushed).** Approved by Heramb from `design/signup-settings-proposal.md`. The username is asked after the first session, not before it, and the consent screen opens with a three-line "In short" above the unchanged full list (both Heramb's calls, flagged for the team). "Ask to join" sits behind a link, the first-run screens say "Step 1 of 3", the distraction-apps step moved to a note on Today after the first session, setup folds timing, other study and "Working on" under More options, and Settings is one short page with sub-pages. Every control is kept.
+
+- [2026-12-08] **Session insights (local commit on `main`, not pushed).** Any past session opens its own page (breaks in order, on time or over, distractions by app, tiredness and check-in answers), from Today's new "Your sessions" card or Week ▸ Sessions; a day in Week opens that day (night, studying, distractions, against your usual day, its sessions). The card adds three plain-code patterns over 14 days with session counts and "not enough data yet" under 3. Per-session detail is kept on the device only. Mockup approved by Heramb; flagged for the team.
 
 - [2026-12-06] **Distraction apps, round 2 (branch `distraction-improvements`, PR for Raghavan).** A 30 s grace before a picked app counts; more apps (iPhone Mirroring, Telegram, Signal, Prime Video, Games, News, Roblox); opt-in **websites** read from the front tab on the Mac (Safari and Chrome-family, host compared locally, never kept or sent); "was for studying" on the summary; an opt-in nudge ("back to it, or make it your break?"); Week shows the Mac's 7-day per-app minutes; /admin shows distraction minutes by arm; Delete my data clears the Mac too. See [[20-decisions/adr-005-distraction-apps]]. **Waiting:** the team's OK on websites; Raghavan's review; the `halftime_admin_study` SQL in Supabase after merge.
 

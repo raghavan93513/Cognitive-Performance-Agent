@@ -16,6 +16,8 @@ ditto -c -k --keepParent dist/Halftime.app ../site/mac/Halftime.zip
 # what Settings → Check for updates compares with (mac/Sources/Halftime/Updater.swift): this build and the zip's checksum
 BUILD_N="$(/usr/libexec/PlistBuddy -c 'Print :CFBundleVersion' dist/Halftime.app/Contents/Info.plist)"
 SUM="$(shasum -a 256 ../site/mac/Halftime.zip | awk '{print $1}')"
-printf '{"build":"%s","sha256":"%s"}\n' "$BUILD_N" "$SUM" > ../site/mac/version.json
+# NOTES="One line on what changed" ./release.sh: shown as "What's new" in the update prompt (U4, Ethan's Mac test)
+BUILD_N="$BUILD_N" SUM="$SUM" NOTES="${NOTES:-}" python3 -c 'import json, os; n = os.environ["NOTES"].strip()[:200]; print(json.dumps({"build": os.environ["BUILD_N"], "sha256": os.environ["SUM"], **({"notes": n} if n else {})}))' > ../site/mac/version.json
+[ -n "${NOTES:-}" ] || echo "release: no NOTES given, so the update prompt won't say what's new" >&2
 [ -f ../site/mac/install.sh ] || { echo "release: site/mac/install.sh is missing" >&2; exit 1; }
 ls -lh ../site/mac/Halftime.zip | awk '{print "download: site/mac/Halftime.zip, " $5}'

@@ -44,7 +44,7 @@ Click **Start studying**. The first time, Halftime asks two things.
 |---|---|
 | **WHOOP** | Click **WHOOP** and sign in to WHOOP. Leave **sleep** ticked and click **Grant**. Your WHOOP membership must be active. |
 | **Fitbit** | Click **Fitbit** and choose the Google account your Fitbit uses. If Google says *"Google hasn't verified this app"*, click **Continue**. Tick both boxes (sleep, and heart rate & HRV), then click **Continue**. |
-| **Neither** | Click **No tracker**. You'll type roughly how long you slept when you start a session. |
+| **Neither yet** | Halftime needs a WHOOP or a Fitbit to time your breaks, so connect one before your first session. Sleep you type can fill in a night your tracker missed. |
 
 When it works, you'll see *"WHOOP connected"* or *"Fitbit connected"*.
 
@@ -53,10 +53,10 @@ When it works, you'll see *"WHOOP connected"* or *"Fitbit connected"*.
 1. **Open Halftime.** The big number tells you when your first break comes, for example *"First break after about 50 min of study"*. The lines under it say why.
 2. **Click Start studying.** Pick how long you plan to study. Optionally, tap how tired you are (1–5). Then click **Start the timer**.
 3. **Study.** The clock in the menu bar (top right) shows how long you've been studying. You can close or hide the window.
-4. **When it's time, you get a notification: "Consider a break?"** Click **Start break**, or **Not now** and it asks again in 15 minutes. The first time, macOS asks to allow notifications: click **Allow**.
+4. **When it's time, you get a notification: "Consider a break?"** Click **Start break**, or **Not now** and it asks once more later (15 minutes, or 10 if you said you're busy). The first time, macOS asks to allow notifications: click **Allow**.
 5. **Walking away counts.** Away from the keyboard for 5 minutes, or screen locked, counts as a break, and Halftime says *"Welcome back"*. If you're gone an hour or more, it asks whether you were still studying.
-6. **When you're done,** click **End session** and answer one question: did you finish what you planned?
-7. **Tired evening?** Halftime shows **Stop for tonight** next to Start studying. Sometimes that's the better call.
+6. **When you're done,** click **End session**. It asks two quick questions: were you in a better place to study than usual, and did the breaks come at the right time? Both can be skipped.
+7. **Late or tired?** Halftime shows **Stop for tonight**. Late in the evening it asks "Time to stop for tonight?" instead of offering more time and, once it knows when you usually wake, says when you'd need to be in bed.
 
 The **Week** tab puts your nights next to your study days. After about a week, it tells you whether short nights cost you study time.
 
@@ -64,11 +64,12 @@ The **Week** tab puts your nights next to your study days. After about a week, i
 
 - How many seconds since you last touched the keyboard or trackpad, and when the screen locks. Only while a session is running.
 - Your sleep, from your WHOOP or Fitbit, or the number you type.
-- **Never** which apps, websites or keys you use, your screen, your files, your camera or your microphone. No AI reads your data.
+- **Only if you turn them on:** the app in front during a session, so minutes in apps you ticked don't count as study (names and minutes stay on your Mac; only a session's total is sent); the front tab's address in Safari, Chrome, Arc, Brave, Edge or Vivaldi, checked against websites you ticked and not kept; the **AI session summary** (each session's numbers, never your name, email or notes, go to OpenAI; your break itself is always plain code); and, if you share, community chat messages, checked by OpenAI's moderation model before they're shown.
+- **Never** the keys you type, your screen, your files, your camera or your microphone.
 
 The installer tells the team it ran: your macOS version, Apple or Intel chip, and whether it worked. No name or email. To skip that, paste `curl -fsSL https://halftime-study.vercel.app/mac/install.sh | HALFTIME_NO_COUNT=1 bash` instead.
 
-To change any of this, open **Sources & privacy** (top right of the window). You can turn sharing off, disconnect your tracker, sign out, or delete everything.
+To change any of this, open **Settings** (top right of the window). You can turn sharing off, change your tracker, apps and websites, the AI summary, sign out, or delete everything. **Everything that's collected** there has the full list.
 
 ## If something's off
 
@@ -76,7 +77,7 @@ To change any of this, open **Sources & privacy** (top right of the window). You
 |---|---|
 | *"That Google account isn't in the test yet"* or Google's *"Access blocked"* | Ask to join with that account (step 1) and wait for the email, or sign in with the account you asked to join with. |
 | *"Too many requests from here"* | Try the request again in an hour. |
-| *"Halftime needs the sleep permission"* | Connect again (Sources & privacy → Sleep tracker) and leave sleep ticked. |
+| *"Halftime needs the sleep permission"* | Connect again (Settings → Sleep tracker) and leave sleep ticked. |
 | *"WHOOP couldn't connect"* or *"Fitbit couldn't connect"* | Try again. For WHOOP, check that your membership is active. |
 | No notifications | System Settings → Notifications → Halftime → turn on **Allow notifications**. |
 | *"Can't reach Halftime"* | Check your internet. Halftime reopens by itself when you're back online. |

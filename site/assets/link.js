@@ -13,7 +13,7 @@
 (function (root) {
   "use strict";
   const VERSION = "link-v0";
-  const NEED_NIGHTS = 7, NEED_DAYS = 5, MIN_SIDE = 2, SHORT_BY = 45, LOOKBACK = 28, DAY_START_H = 5;
+  const NEED_NIGHTS = 7, NEED_DAYS = 5, MIN_SIDE = 2, PCT_SIDE = 3, SHORT_BY = 45, LOOKBACK = 28, DAY_START_H = 5;
 
   const pad = (n) => String(n).padStart(2, "0");
   const dateKey = (d) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
@@ -54,7 +54,9 @@
       const u = usual(nights, n.date); if (u.mid == null) continue;
       // a day's totals as studied (never capped: 119 of 90 is 119 of 90), and how much of the plan got done: a session
       // marked finished in its check-in counts as all of its plan, otherwise its minutes up to the plan (Anika, 2026-12-01)
-      const planned = day.reduce((a, s) => a + s.planned, 0), credit = day.reduce((a, s) => a + (s.finished === "yes" ? s.planned : Math.min(s.minutes, s.planned)), 0);
+      // L2 (Ethan, Mac test): against the plan set at the start; minutes added with Extend don't count against the day
+      const plan0 = (s) => Math.max(1, s.planned - (s.extended || 0));
+      const planned = day.reduce((a, s) => a + plan0(s), 0), credit = day.reduce((a, s) => a + (s.finished === "yes" ? plan0(s) : Math.min(s.minutes, plan0(s))), 0);
       pairs.push({ date: n.date, sleepMin: n.sleepMin, usualMin: u.mid, short: n.sleepMin <= u.mid - SHORT_BY,
         kept: day.reduce((a, s) => a + s.minutes, 0), planned, done: planned ? Math.round((credit / planned) * 100) : 0,
         finished: day.filter((s) => s.finished === "yes").length, sessions: day.length });
@@ -78,10 +80,16 @@
     if (shortP.length >= 1 && usualP.length >= 1) {
       out.state = "ready";
       out.early = pairs.length < NEED_DAYS || shortP.length < MIN_SIDE || usualP.length < MIN_SIDE;
+      // L2: no big percentages until each side has PCT_SIDE days; one odd day can flip the lesson
+      out.hidePct = shortP.length < PCT_SIDE || usualP.length < PCT_SIDE;
       const s = out.shorter, u = out.usualSide;
+      if (out.hidePct) {
+        out.sentence = `So far: ${pl(shortP.length, "study day")} after a shorter night and ${pl(usualP.length, "day")} after a usual one. The comparison shows once each side has ${PCT_SIDE} days; until then, each day is below on its own.`;
+        out.diff = null; return out;
+      }
       // plain words (2026-12-01, after five testers asked "kept what?"): minutes studied of the minutes planned, on average
-      out.sentence = `After shorter nights you got through about ${s.done}% of what you planned; after usual nights, about ${u.done}%. A session you marked finished counts as all of its plan. ` +
-        (out.early ? `Only ${pl(pairs.length, "day")} so far (${shortP.length} after a shorter night, ${usualP.length} after a usual one), so this could easily be chance.` : `Only ${pairs.length} nights so far, so this could be chance.`);
+      out.sentence = `After shorter nights you got through about ${s.done}% of what you planned; after usual nights, about ${u.done}%. ` +
+        (out.early ? `Only ${pl(pairs.length, "day")} so far (${shortP.length} after a shorter night, ${usualP.length} after a usual one), so this could easily be chance.` : `Only ${pl(pairs.length, "study day")} so far, so this could be chance.`);
     } else if (pairs.length >= NEED_DAYS) {
       out.state = "one_side";
       out.sentence = shortP.length < 1
@@ -103,7 +111,7 @@
     return out;
   }
 
-  const api = { VERSION, NEED_NIGHTS, NEED_DAYS, SHORT_BY, compute, usual, nightWords, dayOf, dateKey, addDays, hm, median };
+  const api = { VERSION, NEED_NIGHTS, NEED_DAYS, PCT_SIDE, SHORT_BY, compute, usual, nightWords, dayOf, dateKey, addDays, hm, median };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   else root.HalftimeLink = api;
 })(typeof window !== "undefined" ? window : globalThis);

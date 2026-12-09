@@ -72,7 +72,7 @@ p code{font:500 .875em var(--mono);background:var(--card);border:1px solid var(-
     <ol>
       <li><p>Go to <a href="https://halftime-study.vercel.app"><b>halftime-study.vercel.app</b></a> and click <b>Request access</b>.</p></li>
       <li><p>Type <b>your Google email</b>: the one you'll sign in with. Have a Fitbit? Use the Google account your Fitbit is on.</p></li>
-      <li><p>Pick your sleep tracker: <b>WHOOP</b>, <b>Fitbit</b> or <b>None</b>. With WHOOP, add your WHOOP account's email if it's a different one.</p></li>
+      <li><p>Pick your sleep tracker: <b>WHOOP</b> or <b>Fitbit</b>. With WHOOP, add your WHOOP account's email if it's a different one. No tracker yet? Pick <b>Neither yet</b>; you'll need one connected before your first session.</p></li>
       <li><p>Click <b>Request access</b>.</p></li>
     </ol>
     <p class="ok">The team adds you and emails you when you're in, usually within a day. Install Halftime while you wait. The same form is on Halftime's sign-in screen, under <em class="say">"Not in yet? Ask to join."</em></p>
@@ -97,40 +97,49 @@ p code{font:500 .875em var(--mono);background:var(--card);border:1px solid var(-
 
   <section aria-labelledby="s3">
     <h2 id="s3"><span class="n">4</span>Connect your sleep <small>once</small></h2>
-    <p>Click <b>Start studying</b>. The first time, Halftime asks two things.</p>
+    <p>Click <b>Start studying</b>. The first time, Halftime takes you through up to three short steps (it says <em class="say">"Step 1 of 3"</em>), and skips any you've already done.</p>
     <ol>
       <li><p><b>What's saved.</b> Read it, then click <b>Agree and join</b> (shares your sessions with the class project) or <b>Use it without sharing</b>.</p></li>
-      <li><p><b>Do you wear a sleep tracker?</b> Pick yours:</p></li>
+      <li><p><b>Do you wear a sleep tracker?</b> Pick yours (table below).</p></li>
+      <li><p><b>Notifications.</b> Click <b>Allow</b> when macOS asks, so your break reaches you while the window is hidden.</p></li>
     </ol>
     <div class="tw"><table>
       <thead><tr><th>You have</th><th>Do this</th></tr></thead>
       <tbody>
         <tr><td>WHOOP</td><td>Click <b>WHOOP</b> and sign in to WHOOP. Leave <b>sleep</b> ticked and click <b>Grant</b>. Your WHOOP membership must be active.</td></tr>
         <tr><td>Fitbit</td><td>Click <b>Fitbit</b> and choose the Google account your Fitbit uses. If Google says <em class="say">"Google hasn't verified this app"</em>, click <b>Continue</b>. Tick both boxes (sleep, and heart rate &amp; HRV), then <b>Continue</b>.</td></tr>
-        <tr><td>Neither</td><td>Click <b>No tracker</b>. You'll type roughly how long you slept when you start a session.</td></tr>
+        <tr><td>Neither yet</td><td>Halftime needs a WHOOP or a Fitbit to time your breaks, so connect one before your first session. Sleep you type can fill in a night your tracker missed.</td></tr>
       </tbody>
     </table></div>
     <p class="ok">It worked when you see <em class="say">"WHOOP connected"</em> or <em class="say">"Fitbit connected"</em>.</p>
+    <p class="note">After your first session, Today asks once whether <b>some apps pull you away</b>. It's optional: click <b>Pick apps</b> or <b>Not now</b>, or pick them later in Settings. See "What it can see" below.</p>
   </section>
 
   <section aria-labelledby="s4">
     <h2 id="s4"><span class="n">5</span>Use it <small>every study session</small></h2>
     <ol>
       <li><p><b>Open Halftime.</b> The big number says when your first break comes, like <em class="say">"First break after about 50 min of study"</em>. The lines under it say why.</p></li>
-      <li><p><b>Click Start studying.</b> Pick how long you plan to study, optionally tap how tired you are (1–5), then click <b>Start the timer</b>.</p></li>
+      <li><p><b>Click Start studying.</b> Pick how long you plan to study and your timing: <b>Halftime timing</b>, <b>25 on, 5 off</b>, <b>50 on, 10 off</b>, <b>My own length</b>, or <b>Pick for me (random)</b>, which picks Halftime's timing or 25/5 at random so the team can compare them. Optionally tap how tired you are (1–5), then click <b>Start the timer</b>.</p></li>
       <li><p><b>Study.</b> The clock in the menu bar (top right of your screen) shows your study time. You can hide the window.</p></li>
-      <li><p><b>When it's time, you get a notification:</b> <em class="say">"Consider a break?"</em> Click <b>Start break</b>, or <b>Not now</b> and it asks again in 15 minutes. The first time, click <b>Allow</b> when macOS asks about notifications.</p></li>
-      <li><p><b>Walking away counts.</b> Five minutes away from the keyboard, or a locked screen, is a break, and Halftime says <em class="say">"Welcome back"</em>. Gone an hour or more? It asks if you were still studying.</p></li>
-      <li><p><b>Done?</b> Click <b>End session</b> and answer one question: did you finish what you planned?</p></li>
-      <li><p><b>Tired evening?</b> Halftime shows <b>Stop for tonight</b> next to Start studying. Sometimes that's the better call.</p></li>
+      <li><p><b>When it's time, you get a notification:</b> <em class="say">"Consider a break?"</em> Click <b>Start break</b>, or <b>Not now</b> and it asks once more later (15 minutes, or 10 if you said you're busy). The first time, click <b>Allow</b> when macOS asks about notifications. You also get a notice when your planned time is up.</p></li>
+      <li><p><b>Walking away counts.</b> Five minutes away from the keyboard, or a locked screen, is a break, and Halftime says <em class="say">"Welcome back"</em>. If a break runs over, the extra minutes count as break, not study. Gone an hour or more? It asks if you were still studying.</p></li>
+      <li><p><b>Done?</b> Click <b>End session</b>. It asks two quick questions: were you in a better place to study than usual, and did the breaks come at the right time? Both can be skipped.</p></li>
+      <li><p><b>Late or tired?</b> Halftime shows <b>Stop for tonight</b>. Late in the evening it asks <em class="say">"Time to stop for tonight?"</em> instead of offering more time, and, once it knows when you usually wake, says when you'd need to be in bed. Sometimes stopping is the better call.</p></li>
     </ol>
     <p class="note">The <b>Week</b> tab puts your nights next to your study days. After about a week, it tells you whether short nights cost you study time.</p>
   </section>
 
   <section aria-labelledby="s5">
     <h2 id="s5">What it can see</h2>
-    <p>How many seconds since you last touched the keyboard or trackpad, and when the screen locks (only during a session). Your sleep, from your WHOOP or Fitbit, or the number you type.</p>
-    <p><b>Never</b> which apps, websites or keys you use, your screen, files, camera or microphone. No AI reads your data. Change any of it in <b>Sources &amp; privacy</b> (top right of the window): sharing, your tracker, sign out, or delete everything.</p>
+    <p><b>Always:</b> how many seconds since you last touched the keyboard or trackpad, and when the screen locks (only during a session). Your sleep, from your WHOOP or Fitbit, or the number you type.</p>
+    <p><b>Only if you turn them on:</b></p>
+    <ul style="padding-left:20px;display:grid;gap:6px">
+      <li><p><b>Apps that pull you away.</b> During a session, Halftime notes which app is in front so minutes in the apps you ticked don't count as study. App names and per-app minutes stay on your Mac; only a session's total is sent.</p></li>
+      <li><p><b>Websites that pull you away.</b> Off until you tick one. During a session, when Safari, Chrome, Arc, Brave, Edge or Vivaldi is in front, Halftime asks that browser for the front tab's address every few seconds, checks it against your list on your Mac and keeps nothing else. macOS asks you once per browser. Firefox isn't covered.</p></li>
+      <li><p><b>AI session summary.</b> Off by default. When on, each session's numbers (minutes, breaks, sleep hours, your taps; never your name, email or notes) go to OpenAI to write the end-of-session summary, which is checked in code before you see it. Your break itself is always plain code, never AI.</p></li>
+      
+    </ul>
+    <p><b>Never</b> the keys you type, your screen, files, camera or microphone, or the contents of any page or message outside the chat. Change any of it in <b>Settings</b> (top right of the window): sharing, your tracker, apps and websites, the AI summary, sign out, or delete everything. <b>Everything that's collected</b> there has the full list.</p>
     <p>The installer tells the team it ran: your macOS version, Apple or Intel chip, and whether it worked. No name or email. To skip that, put <code>HALFTIME_NO_COUNT=1</code> before <code>bash</code> in the install line.</p>
   </section>
 
@@ -141,7 +150,7 @@ p code{font:500 .875em var(--mono);background:var(--card);border:1px solid var(-
       <tbody>
         <tr><td>"Isn't in the test yet" or "Access blocked"</td><td>Ask to join with that account (step 1) and wait for the email, or sign in with the account you asked to join with.</td></tr>
         <tr><td>"Too many requests from here"</td><td>Send the request again in an hour.</td></tr>
-        <tr><td>"Needs the sleep permission"</td><td>Connect again (Sources &amp; privacy → Sleep tracker) and leave sleep ticked.</td></tr>
+        <tr><td>"Needs the sleep permission"</td><td>Connect again (Settings → Sleep tracker) and leave sleep ticked.</td></tr>
         <tr><td>"Couldn't connect"</td><td>Try again. For WHOOP, check your membership is active.</td></tr>
         <tr><td>No notifications</td><td>System Settings → Notifications → Halftime → turn on <b>Allow notifications</b>.</td></tr>
         <tr><td>"Can't reach Halftime"</td><td>Check your internet. It reopens by itself when you're back online.</td></tr>

@@ -33,6 +33,7 @@ final class AwayWatcher {
     private(set) var awayWhy = ""
     private var lockedAt: Date?
     private var sleptAt: Date?
+    private var lastSleep: (slept: Date, wake: Date)? // the last sleep, for a break that ran out while the lid was shut
     private var timer: Timer?
     private var lockTimer: Timer?
     private var observers: [NSObjectProtocol] = []
@@ -87,6 +88,19 @@ final class AwayWatcher {
         }
     }
 
+    /// L4 (Ethan, days 1–2): a break just ran out. If nobody has touched the Mac for a while (or it's locked), they're
+    /// still on the break: say "away" from now, so the page counts the overrun as part of the break, not as study.
+    /// `end` is the break's scheduled end: the away stretch starts there (or at the lock, sleep or last input if that
+    /// came later), so a lid closed through the end of a break still counts as break (code review, 2026-12-07).
+    func breakRanOut(end: Date? = nil, now: Date = Date()) {
+        guard active, awaySince == nil else { return }
+        let from = min(end ?? now, now)
+        if let l = lockedAt { begin(max(l, from), "lock"); return }
+        if let sl = lastSleep, sl.wake > from { begin(max(sl.slept, from), "sleep"); return }
+        let secs = idle.secondsSinceInput()
+        if secs >= max(1, 30 / max(1, speed)) { begin(max(now.addingTimeInterval(-secs), from), "idle") }
+    }
+
     // MARK: Lock and sleep
 
     func locked(at: Date = Date()) {
@@ -116,6 +130,7 @@ final class AwayWatcher {
     func woke(at: Date = Date()) {
         guard let s = sleptAt else { return }
         sleptAt = nil
+        lastSleep = (s, at)
         // asleep 5 minutes or more: away from when it went to sleep. It ends at the first input or the unlock.
         if active, awaySince == nil, at.timeIntervalSince(s) >= threshold { begin(s, "sleep") }
     }
