@@ -235,7 +235,12 @@
       return false;
     } catch { return false; }
   }
+  // why this phone can't get notifications yet ("" when it can): the relay card and Settings both use it
+  const relayWhy = () => ({ install: `iPhones send notifications only to Home Screen apps. ${hintOpen ? "" : "Add Halftime to your Home Screen first."}`, denied: "Notifications are off for Halftime in Settings → Notifications → Halftime.", unsupported: "This browser can't get notifications.", server_off: "Notifications aren't switched on for this prototype yet." }[Push.state] || "");
   async function turnOnRelay() {
+    // in Safari, before Home Screen: the steps, on Today (not a consent screen that ends in "weren't turned on")
+    if (Push.state === "install") { hintOpen = true; closeSheet(); view === "today" ? draw() : go("today"); return void requestAnimationFrame(() => { const c = document.querySelector('[data-attn="v2-relay"]'); if (c) c.scrollIntoView({ block: "center", behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" }); }); }
+    if (["denied", "unsupported", "server_off"].includes(Push.state)) return void toast(relayWhy());
     if (!joined()) { afterConsent = "relay"; return go("consent"); }
     const ok = Push.state === "on" || (await Push.enable());
     if (!ok) { toast(pushMsg(false)); return draw(); }
@@ -1158,7 +1163,7 @@
     if (DEMO) return `<section class="note" data-attn="v2-relay"><h2>Your Mac's breaks, on this phone</h2><p>Signed in for real, this phone can buzz when your Mac suggests a break, even locked. The sample doesn't send notifications.</p></section>`;
     if (relayOn()) return `<section class="note" data-attn="v2-relay"><h2>Your Mac's breaks come to this phone</h2><p>When your Mac suggests a break, and when a break is over, this phone gets a notification too. The reasons stay on your Mac.</p>
       <div class="row">${btn("Send a test", "push-test", "ghost sm")}${btn("Turn off", "relay-off", "ghost sm")}</div></section>`;
-    const why = { install: `iPhones send notifications only to Home Screen apps. ${hintOpen ? "" : "Add Halftime to your Home Screen first."}`, denied: "Notifications are off for Halftime in Settings → Notifications → Halftime.", unsupported: "This browser can't get notifications.", server_off: "Notifications aren't switched on for this prototype yet." }[Push.state] || "";
+    const why = relayWhy();
     const can = ["ask", "on", "not_shared"].includes(Push.state);
     return `<section class="note" data-attn="v2-relay"><h2>Get your Mac's breaks on this phone</h2><p>When your Mac suggests a break, this phone buzzes too, even locked: handy when you've stepped away. ${esc(why)}</p>
       ${Push.state === "install" && hintOpen ? `<ol class="steps"><li>Tap the <b>Share</b> button (or <b>•••</b>, then <b>Share</b>).</li><li>Choose <b>Add to Home Screen</b>, then <b>Add</b>.</li><li>Open <b>Halftime</b> from your Home Screen and sign in there.</li></ol>` : ""}
@@ -2239,7 +2244,7 @@
       <h1 class="title">Settings</h1>
       <div class="rows" id="set-account">${ME.signedIn && !DEMO ? row(esc(ME.name || "Signed in"), `${esc(ME.email)} · ${COMM.username ? `username ${esc(COMM.username)}` : "no username yet"}`, "name-open") : row("Not signed in", "Sign in with Google", "signin")}</div>
  ${PHONEVIEW ? `<p class="sh-l">This phone</p>
-      <div class="rows">${DEMO ? row("Your Mac's breaks on this phone", "The sample doesn't send notifications", "tab", "", "today") : relayOn() ? row("Your Mac's breaks on this phone", "On: this phone buzzes when your Mac suggests a break and when it's over", "relay-off", "On") : row("Your Mac's breaks on this phone", Push.state === "install" ? "Add Halftime to your Home Screen first" : Push.state === "denied" ? "Notifications are off for Halftime in Settings" : "Off: tap to get them here too", "relay-on", "Off")}
+      <div class="rows">${DEMO ? offRow("Your Mac's breaks on this phone", "The sample doesn't send notifications") : relayOn() ? row("Your Mac's breaks on this phone", "On: this phone buzzes when your Mac suggests a break and when it's over", "relay-off", "On") : row("Your Mac's breaks on this phone", Push.state === "install" ? "Add Halftime to your Home Screen first" : Push.state === "denied" ? "Notifications are off for Halftime in Settings" : "Off: tap to get them here too", "relay-on", "Off")}
         ${DEMO ? "" : row("Your sessions from your Mac", REMOTE.at ? `${plural(logList().length, "session")} · updated ${esc(syncedWhen(REMOTE.at))}` : "Not loaded yet", "remote-refresh", "↻")}</div>` : `<p class="sh-l">Sessions</p>
       <div class="rows">${row("Break timing", `${esc(tmName)}${priorToday() ? ` · ${hm(priorToday())} studied before Halftime today` : ""}`, "set-page", "", "timing")}
         ${MAC ? row("Distractions", pickedN() ? `${pickedN()} picked · minutes in them don't count as study` : "None picked · optional", "set-page", "", "distract") : ""}
