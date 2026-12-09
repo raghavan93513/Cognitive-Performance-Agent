@@ -1,0 +1,21 @@
+# Dark-mode parity (ADR-009): light and dark behave the same, only colours differ; browsers and phones unchanged.
+# The Chrome half of tools/qa/dark-parity.sh (the Mac app's WebKit self-test needs a logged-in Mac: run it locally).
+name: dark-parity
+on:
+  pull_request:
+    paths: ['site/v2.html', 'site/assets/**', 'mac/Sources/Halftime/MainWindow.swift', 'tools/qa/dark-parity.*']
+  workflow_dispatch:
+jobs:
+  parity:
+    runs-on: macos-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+        with: { fetch-depth: 0 }
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - name: Chrome checks (pixels against the pull request's base)
+        run: tools/qa/dark-parity.sh --no-mac --base=${{ github.event.pull_request.base.sha || '4e81f21' }}
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: dark-parity, path: .crits/dark-parity-*/ }
