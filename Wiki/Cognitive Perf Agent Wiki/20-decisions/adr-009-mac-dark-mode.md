@@ -12,7 +12,7 @@ lifecycle: draft
 lifecycle_changed: 2026-12-08
 tier: supporting
 created: 2026-12-08T23:45:00Z
-updated: 2026-12-08T23:45:00Z
+updated: 2026-12-09T08:30:00Z
 ---
 
 # ADR-009 — Dark mode in Halftime for Mac ("Lamp off"), with a light/dark button
@@ -60,6 +60,12 @@ updated: 2026-12-08T23:45:00Z
 - **Nothing changes in what's collected or in the consent text.** The look is stored only on the Mac.
 - The Mac self-test checks the button, the switch, that the pick is kept, and that the page can't set anything but
   light or dark.
+
+## Checked and shipped (2026-12-09)
+- `tools/qa/dark-parity.sh` proves light and dark differ only in colour. It crawls every reachable screen in both looks with the app's real bridge (147 states, 1,056 clicks, 108 flips of the button), checks contrast and focus rings in dark, pixel-compares browsers and phones with `main`, and runs the Mac self-test light and dark.
+- It found one bug: cards on a sheet vanished in dark (1.04:1). Dark sheets now lift them a step.
+- At Heramb's request the dimmed session behind the break card now steps back by colour (`--muted`) instead of opacity, which put its text below AA in both looks.
+- Pushed to `main`, a new Mac download built (build 2612091324) and the site deployed (Heramb, 2026-12-09). Installed apps are offered the update; until then they stay light.
 
 ## Revisit when
 - The team prefers B or C after using A at night.
