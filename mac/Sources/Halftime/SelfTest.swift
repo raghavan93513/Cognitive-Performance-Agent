@@ -138,7 +138,7 @@ final class SelfTest {
         check("the light/dark button sits at the right of the title strip", (await js("(() => { const b = document.getElementById('look'); if (!b || getComputedStyle(b).display === 'none') return false; const r = b.getBoundingClientRect(); return r.top < 52 && r.right > innerWidth - 60 && r.width >= 44; })()") as? Bool) == true)
         _ = await js("document.getElementById('look').click(); true")
         check("the button switches the window to dark, and it's kept", await until(4) { Config.look == .dark && window.appearance?.name == .darkAqua }, Config.look.rawValue)
-        check("the page follows at once, no reload", await waitFor("document.documentElement.dataset.theme === 'dark' && getComputedStyle(document.body).backgroundColor === 'rgb(18, 18, 17)' && document.getElementById('look').getAttribute('aria-pressed') === 'true'", 4))
+        check("the page follows at once, no reload", await waitFor("document.documentElement.dataset.theme === 'dark' && getComputedStyle(document.body).backgroundColor === 'rgb(14, 19, 32)' && document.getElementById('look').getAttribute('aria-pressed') === 'true'", 4))
         await snapshot("01b-today-dark")
         main.onMessage?("appearance", ["to": "system"])
         main.onMessage?("appearance", ["to": "purple"])

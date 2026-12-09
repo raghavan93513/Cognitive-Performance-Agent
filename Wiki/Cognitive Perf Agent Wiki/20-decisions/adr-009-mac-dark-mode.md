@@ -12,7 +12,7 @@ lifecycle: draft
 lifecycle_changed: 2026-12-08
 tier: supporting
 created: 2026-12-08T23:45:00Z
-updated: 2026-12-09T08:30:00Z
+updated: 2026-12-09T15:00:00Z
 ---
 
 # ADR-009 — Dark mode in Halftime for Mac ("Lamp off"), with a light/dark button
@@ -66,6 +66,11 @@ updated: 2026-12-09T08:30:00Z
 - It found one bug: cards on a sheet vanished in dark (1.04:1). Dark sheets now lift them a step.
 - At Heramb's request the dimmed session behind the break card now steps back by colour (`--muted`) instead of opacity, which put its text below AA in both looks.
 - Pushed to `main`, a new Mac download built (build 2612091324) and the site deployed (Heramb, 2026-12-09). Installed apps are offered the update; until then they stay light.
+
+## Amended 2026-12-09: "Midnight" (Heramb)
+- Heramb found "Lamp off" too grey ("It's no color"). Three directions were mocked up on real screens (`design/mockups/mac-dark-mode-colour/`): A Midnight, B Lamplight, C Night garden. The recommendation was B. **Heramb picked A.**
+- Dark is now a night-sky navy room (`--paper:#0E1320`, `--card:#161D2D`, `--line:#253049`, `--muted:#97A1B6`). Last nights on Week are moonlight blue (`#A9B8E8`) and the minutes to your first break on Today are mint. Mint, coral and periwinkle keep their meanings.
+- The Mac window's background and its offline and first-run pages use the same navy. That part needs a new Mac download; the page colours arrive with a site deploy.
 
 ## Revisit when
 - The team prefers B or C after using A at night.

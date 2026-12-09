@@ -1,0 +1,11 @@
+/* C · Night garden: the brand's mint leads. A green-tinted room, a mint main button, the break card on deep mint; sleep bars moon-blue so study (mint) and sleep read apart. */
+html.mac-app[data-theme="dark"]{--paper:#0D1513;--card:#14201C;--ink:#EDF5F1;--ink2:#C3D3CC;--ink-2:#C3D3CC;--muted:#91A49C;--line:#21312B;--track:#1C2A25;--well:#243630;--well2:#2C423A}
+html.mac-app[data-theme="dark"] .btn:not(.ghost):not(.danger){background:var(--mint);color:#0B2A20}
+html.mac-app[data-theme="dark"] .tabs button[aria-current="page"]{background:#1F4237;color:#CFF3E4}
+html.mac-app[data-theme="dark"] .scard{background:#123129;box-shadow:inset 0 0 0 1px #24574A}
+html.mac-app[data-theme="dark"] .sheet{background:#111C19;--card:#1A2924}
+html.mac-app[data-theme="dark"] .demo,html.mac-app[data-theme="dark"] .toast{background:#1E2E29}
+html.mac-app[data-theme="dark"] .sw:not([aria-checked="true"]) i,html.mac-app[data-theme="dark"] .srow:not([aria-checked="true"]) .tg{background:#3A4D46}
+html.mac-app[data-theme="dark"] .bar:not(.day):not(.meter):not(.short) i{background:#9FB4EA}
+html.mac-app[data-theme="dark"] .lb li.me,html.mac-app[data-theme="dark"] .chat li.me{background:#1B4035}
+html.mac-app[data-theme="dark"] .plan .pn{color:var(--mint)}

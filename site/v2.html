@@ -452,28 +452,32 @@ html.mac-app .toast{bottom:24px}
    into data-theme before the first paint (mac/Sources/Halftime/MainWindow.swift). Only inside the app: a browser
    never gets data-theme. Same room after dark: every surface steps down, nothing moves. The card is lifted a step
    lighter; last night stays the darkest thing on screen; mint still means a break or rest. ?mac=1&theme=dark shows it
-   on the local test server. */
+   on the local test server.
+   "Midnight" (Heramb 2026-12-09, design/mockups/mac-dark-mode-colour/, direction A): the room is night-sky navy, not warm grey;
+   accents and their meanings are unchanged. */
 html.mac-app[data-theme="dark"]{
-  --paper:#121211; --card:#1C1C1A; --ink:#F1F0EC; --ink2:#C9C7C0; --ink-2:#C9C7C0; --muted:#9A978F; --line:#2C2B28; --line-2:rgba(255,255,255,.22); --track:#2A2926;
-  --night:#000; --well:#302F2B; --well2:#3A3935;
+  --paper:#0E1320; --card:#161D2D; --ink:#EEF1F8; --ink2:#C7CEDD; --ink-2:#C7CEDD; --muted:#97A1B6; --line:#253049; --line-2:rgba(255,255,255,.22); --track:#202A3F;
+  --night:#000; --well:#26314A; --well2:#2F3C59;
   --mint:#8ED6BC; --mint-ink:#8ED6BC; --now:#F07A6A; --cue:#9BA3F5; --cue-bg:rgba(155,163,245,.16);
   color-scheme:dark}
 html.mac-app[data-theme="dark"] ::selection{background:rgba(142,214,188,.32)}
-html.mac-app[data-theme="dark"] .scard{background:#262521;box-shadow:inset 0 0 0 1px #3B3A35}
+html.mac-app[data-theme="dark"] .scard{background:#1A2338;box-shadow:inset 0 0 0 1px #2E3B5A}
 html.mac-app[data-theme="dark"] .half.night{box-shadow:inset -1px 0 0 var(--line)}
 html.mac-app[data-theme="dark"] .dot{box-shadow:0 0 0 2px var(--paper) inset}
-html.mac-app[data-theme="dark"] .demo{background:#2C2B28;color:var(--ink)}
+html.mac-app[data-theme="dark"] .demo{background:#222C44;color:var(--ink)}
 html.mac-app[data-theme="dark"] .demo a{color:var(--ink)}
-html.mac-app[data-theme="dark"] .toast{background:#2C2B28;color:var(--ink);box-shadow:0 0 0 1px #3B3A35,0 8px 24px rgba(0,0,0,.4)}
+html.mac-app[data-theme="dark"] .toast{background:#222C44;color:var(--ink);box-shadow:0 0 0 1px #2E3B5A,0 8px 24px rgba(0,0,0,.4)}
 html.mac-app[data-theme="dark"] .btn.danger{color:#2A0E0A}
 html.mac-app[data-theme="dark"] .note.care{background:#16302A;border-color:#24473D}
 html.mac-app[data-theme="dark"] .chat li.me,html.mac-app[data-theme="dark"] .lb li.me{background:#16302A}
 html.mac-app[data-theme="dark"] .lb .lbrow:active{background:rgba(255,255,255,.05)}
-html.mac-app[data-theme="dark"] .sw:not([aria-checked="true"]) i,html.mac-app[data-theme="dark"] .srow:not([aria-checked="true"]) .tg{background:#45443F}
+html.mac-app[data-theme="dark"] .sw:not([aria-checked="true"]) i,html.mac-app[data-theme="dark"] .srow:not([aria-checked="true"]) .tg{background:#3A4663}
+html.mac-app[data-theme="dark"] .bar:not(.day):not(.meter):not(.short) i{background:#A9B8E8} /* Midnight: last nights in moonlight */
+html.mac-app[data-theme="dark"] .plan .pn{color:var(--mint)} /* the minutes to your break, in the break colour */
 html.mac-app[data-theme="dark"] .scrim{background:rgba(0,0,0,.56)}
-html.mac-app[data-theme="dark"] .sheet{background:#181817;box-shadow:0 -1px 0 var(--line);--card:#232320} /* cards on the lifted sheet: one step up, or they melt into it (1.04:1; light lifts them 1.11:1). dark-parity, 2026-12-09 */
-html.mac-app[data-theme="dark"] .tabs button[aria-current="page"]{background:#3A3935;box-shadow:0 1px 2px rgba(0,0,0,.4)}
-@media (hover:hover) and (pointer:fine){ html.mac-app[data-theme="dark"] .btn.ghost:hover,html.mac-app[data-theme="dark"] .chip:hover,html.mac-app[data-theme="dark"] .opt:hover{background:#24231F} }
+html.mac-app[data-theme="dark"] .sheet{background:#121A2A;box-shadow:0 -1px 0 var(--line);--card:#1C2539} /* cards on the lifted sheet: one step up, or they melt into it (1.04:1; light lifts them 1.11:1). dark-parity, 2026-12-09 */
+html.mac-app[data-theme="dark"] .tabs button[aria-current="page"]{background:#2B3756;box-shadow:0 1px 2px rgba(0,0,0,.4)}
+@media (hover:hover) and (pointer:fine){ html.mac-app[data-theme="dark"] .btn.ghost:hover,html.mac-app[data-theme="dark"] .chip:hover,html.mac-app[data-theme="dark"] .opt:hover{background:#1C2436} }
 /* the light/dark button: the right end of the Mac title strip, every tab (Heramb 2026-12-08). 28 pt drawn, 44 pt to press. */
 .tabs button.look{display:none} /* outranks .tabs button{display:flex}: browsers and older apps get no button */
 html.mac-app.can-look .tabs .look{display:grid;place-items:center;position:absolute;right:12px;top:4px;width:44px;height:44px;min-height:44px;padding:0;border:0;border-radius:10px;background:none;color:var(--muted);cursor:default;visibility:visible}
