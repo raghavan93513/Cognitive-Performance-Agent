@@ -302,7 +302,7 @@
   let notNowAsk = false, editNight = null, settingsFrom = null, apps = null, appsWeek = null, sites = null, browsers = [], siteErr = "", insight = null, extendAsk = false, notifWait = false;
   let notInvited = false;
   let sessSel = "", sessFrom = "today", sessAll = false, daysAll = false, daySel = ""; let supportBack = false; // Support opened from Settings gets "‹ Settings" (round 2, P40) // the past session open (drawSession), where it was opened from, Week shows all
-  let starting = false, taskRunning = false, drawnAt = 0, lastKey = "", afterConsent = null, backTo = null, setPage = null, sleepDraft = null, hintOpen = false, howOpen = false, rateOpen = false;
+  let starting = false, taskRunning = false, drawnAt = 0, lastKey = "", afterConsent = null, backTo = null, setPage = null, sleepDraft = null, hintOpen = false, howOpen = false, planHow = false, rateOpen = false;
   let pushOpen = Qs.get("from") === "push" && /^(suggest|pomo_break)/.test(Qs.get("k") || "");
   // Community and Support left the tab bar (Heramb, 2026-12-07). Support is still a page, from the Halftime menu and
   // Settings → Talk to someone, so the 988 and Columbia counseling numbers stay one tap from anywhere.
@@ -1034,7 +1034,10 @@
     const p = NEW.parts(0, inp), why = [], dev = n && srcLabel(n.src);
     // L1 (Ethan's re-test): debt from earlier nights says what it's counted against, and says when last night itself was fine
     const lastOk = n && inp.sleep.ownMid != null && n.sleepMin >= inp.sleep.ownMid;
-    if (inp.S > 0 && inp.sleep.debt > 0) why.push(inp.sleep.nights > 1 && inp.sleep.from !== "last" ? `<b>Sleep debt:</b> about ${debtTxt(inp.sleep)} of shortfall${debtOver(inp.sleep)}${debtParts(inp.sleep)}, counted against ${inp.sleep.cappedAtFloor ? "7 h a night (a healthy floor; your usual is under it)" : "your usual night"}${lastOk ? ". Last night itself was at or above your usual" : ""}.` : `<b>Last night:</b> about ${debtTxt(inp.sleep)} ${lessTxt(inp.sleep)}`);
+    if (inp.S > 0 && inp.sleep.debt > 0) why.push(inp.sleep.nights > 1 && inp.sleep.from !== "last" ? `<b>Sleep debt:</b> about ${debtTxt(inp.sleep)} short${debtOver(inp.sleep)}${lastOk ? ", though last night was at or above your usual" : ""}.` : `<b>Last night:</b> about ${debtTxt(inp.sleep)} ${lessTxt(inp.sleep)}`);
+    // Today shows the finding; the working (which nights, how much each counts, against what) is one tap away (Heramb, 2026-12-09)
+    const debtHow = inp.S > 0 && inp.sleep.debt > 0 && inp.sleep.nights > 1 && inp.sleep.from !== "last"
+      ? `Sleep debt: ${debtParts(inp.sleep).replace(/^ \(|\)$/g, "")}, counted against ${inp.sleep.cappedAtFloor ? "7 h a night (a healthy floor; your usual is under it)" : "your usual night"}.` : "";
     if (p.W > 0) why.push(`<b>Awake:</b> ${Math.floor(p.hoursAwake)} h since you woke up`);
     if (p.C > 0) why.push(`<b>Late night:</b> biological-night window`);
     if (p.rows.find((x) => x.k === "L").value > 0) why.push(`<b>Studied today:</b> ${hm(inp.A0)} already${priorToday() ? ` (${hm(priorToday())} before Halftime)` : ""}`);
@@ -1044,7 +1047,7 @@
     if (sl && sl.S != null && !(inp.S > 0 && sl.debt > 0)) calm.push(`<b>Sleep lately:</b> ${hm(sl.avg)} a night (last ${plural(sl.nights, "night")}), no shortfall, so it doesn't bring your break sooner`);
     if (hv && hv.H != null && !(inp.H > 0)) calm.push(`<b>HRV</b> (a recovery signal${dev ? ` from your ${dev}` : ""}): ${Math.round(hv.hrv)} ms last night, usually ${Math.round(hv.usualHrv)} ms`);
     else if (hv && hv.why === "learning") calm.push(`<b>HRV:</b> learning your usual (${hv.have} of ${hv.need} nights)`);
-    return { n, inp, fire: Math.round(fire), plain, plain0, why, calm, next, sooner: Math.round(fire) <= plain - 5, dev }; // a few minutes either way is a usual day
+    return { n, inp, fire: Math.round(fire), plain, plain0, why, calm, debtHow, next, sooner: Math.round(fire) <= plain - 5, dev }; // a few minutes either way is a usual day
   }
   // the evening after a long or short-sleep day: stopping is offered as plainly as studying (testers, 2026-12-01)
   function tiredEvening(t) {
@@ -1060,10 +1063,12 @@
     const waiting = !t.n && t.inp.S != null; // last night isn't in yet, but earlier nights are
     const status = waiting ? `Last night isn't in yet${cloudOn() ? ` from your ${cloud().name}` : ""}, so this uses your last ${plural(t.inp.sleep.nights, "night")}${t.sooner ? `. Sooner than a usual ${t.plain} min, because of:` : "."}`
       : !t.n ? "No sleep logged for last night, so this is study time alone." : t.sooner ? `Sooner than a usual ${t.plain} min, because of:` : t.fire >= t.plain + 5 ? `Later than a usual ${t.plain} min. What Halftime read:` : "A usual day, so a usual break. What Halftime read:";
-    const how = `How it's worked out: plain code adds up your study time, sleep, hours awake, tiredness and today's studying${mine ? (t.plain !== t.plain0 ? `, with a threshold set by your last sessions: your usual first break moved from ${t.plain0} to ${t.plain} min (${tWhy() ? tWhy().replace(/\.$/, "").replace(/^Last/, "last") : t.plain > t.plain0 ? "Not now makes it later" : "breaks you took early make it sooner"})` : ", with a threshold set by your last sessions") : tWhy() ? ` (the threshold is back at its starting ${BF.T0.toFixed(2)}; ${tWhy().replace(/\.$/, "").replace(/^Last/, "last")})` : ""}. ${t.dev ? `Sleep from your ${t.dev}` : t.n ? (DEMO ? "Sample sleep, made up" : "Sleep typed by you") : t.inp.S != null ? "Sleep from your last nights" : "No sleep logged"}${MAC ? ", study time from this Mac" : ""}.`;
+    const how = `Plain code adds up your study time, sleep, hours awake, tiredness and today's studying${mine ? (t.plain !== t.plain0 ? `, with a threshold set by your last sessions: your usual first break moved from ${t.plain0} to ${t.plain} min (${tWhy() ? tWhy().replace(/\.$/, "").replace(/^Last/, "last") : t.plain > t.plain0 ? "Not now makes it later" : "breaks you took early make it sooner"})` : ", with a threshold set by your last sessions") : tWhy() ? ` (the threshold is back at its starting ${BF.T0.toFixed(2)}; ${tWhy().replace(/\.$/, "").replace(/^Last/, "last")})` : ""}.`; // its sources are the line above it (src)
+    const src = `${t.dev ? `Sleep from your ${t.dev}` : t.n ? (DEMO ? "Sample sleep, made up" : "Sleep typed by you") : t.inp.S != null ? "Sleep from your last nights" : "No sleep logged"}${MAC ? " · study time from this Mac" : ""}`;
     return `<section class="plan" aria-label="Today's break"><p class="pk">${first} break after about</p><p class="pn">${t.fire}<small>min of study</small></p>
       <p class="ps">${status}</p>${(() => { const rows = t.sooner ? t.why : t.why.concat(t.calm || []); return rows.length ? `<ul>${rows.map((w) => `<li><span>${w}</span></li>`).join("")}</ul>` : ""; })()}
-      <p class="pf">${esc(how)}</p></section>`;
+      <p class="pf">${esc(src)} · <button type="button" class="link sm" data-s="plan-how" aria-expanded="${planHow}">${planHow ? "Hide how it's worked out" : "How it's worked out"}</button></p>
+      ${planHow ? `<div class="how">${t.debtHow ? `<p>${esc(t.debtHow)}</p>` : ""}<p>${esc(how)}</p></div>` : ""}</section>`;
   }
   function sleepMini(t) {
     const n = t ? t.n : nightFor(todayKey());
@@ -1083,7 +1088,7 @@
     // L10 (Ethan, day 1): the same "studied today" as Today's reasons and the card: sessions plus minutes outside Halftime
     const list = todaySessions(), kept = list.reduce((a, x) => a + x.minutes, 0), out = priorToday(), any = list.length || out;
     return `<section class="mini" data-s="tab" data-v="week" data-go="week" title="See your week"><p class="hl">Studied today</p><p class="mb${any ? "" : " none"}">${any ? hm(kept + out) : "–"}</p>
-      <p class="mt">${list.length ? `${plural(list.length, "session")}${list.some((x) => x.qa) ? " (test speed)" : ""}${out ? ` + ${hm(out)} outside Halftime` : ""}` : out ? `${hm(out)} outside Halftime` : "Nothing yet today."}</p>
+      <p class="mt">${list.length ? `${plural(list.length, "session")}${list.some((x) => x.qa) ? " (test speed)" : ""}${out ? ` + ${hm(out)} outside Halftime` : ""}` : out ? `${hm(out)} outside Halftime` : ""}</p>
       ${list.length ? (() => { const br = list.reduce((a, x) => a + (x.breaks || 0), 0), longest = Math.max(...list.map((x) => (x.stretch != null ? x.stretch : x.minutes) || 0)), fin = list.filter((x) => x.finished === "yes").length;
         return `<p class="ms">${plural(br, "break")} · longest stretch ${hm(longest)}${fin ? ` · ${fin} finished` : ""}</p>`; })() : ""}</section>`;
   }
@@ -1108,7 +1113,7 @@
     const tp = k.pairs && k.pairs.find((p) => p.date === k.today), d = tp && dayTotals(tp);
     const today = tp ? `Today, after a ${tp.short ? "shorter" : "usual"} night: ${d.kept} of ${d.planned} planned min studied. ` : "";
     if (k.state === "ready" && k.hidePct) return today + k.sentence;
-    if (k.state === "ready") return today + `After shorter nights you get through about ${k.shorter.done}% of your plan; after usual nights, ${k.usualSide.done}% (${k.early ? "early: " : ""}${plural(k.pairs.length, "study day")} so far, so this could be chance).`;
+    if (k.state === "ready") return today + `After shorter nights: ${k.shorter.done}% of your plan studied; after usual nights, ${k.usualSide.done}% (${k.early ? "early: " : ""}${plural(k.pairs.length, "study day")}, could be chance).`;
     if (k.state === "one_side") return today + k.sentence;
     if (k.progress.what === "night") { const left = k.progress.need - k.progress.have; return `Halftime needs ${left} more night${left === 1 ? "" : "s"} of sleep to learn what's usual for you.`; }
     return today + (k.progress.missing === "short" ? "The comparison shows after you study following a shorter night." : k.progress.missing === "usual" ? "The comparison shows after you study following a usual night." : "Study today and your first result shows on Week.");
@@ -1131,10 +1136,10 @@
       <h1 class="sr">Today</h1>
       ${planCard(t)}
       <div class="go">${tired ? `<div class="row two">${(() => { const h = new Date().getHours(); return h >= 23 || h < 5; })() ? `${btn("Stop for tonight", "tonight", "big")}${btn("Start studying", "start", "big ghost")}` : `${btn("Start studying", "start", "big")}${btn("Stop for tonight", "tonight", "big ghost")}`}</div>` : btn("Start studying", "start", "big")}
-        <p class="fine">When you start, you can say how tired you are. That can bring the break sooner. ${esc(deliveryLine())}</p></div>
+        <p class="fine">Rate your tiredness when you start: it can bring the break sooner.${DEMO ? "" : ` ${esc(deliveryLine())}`}</p></div>
       <div class="minis">${sleepMini(t)}${studyMini()}</div>
       ${sessionsCard()}
-      <p class="fine lk">${esc(linkLine(link))} <button type="button" class="link sm" data-s="tab" data-v="week">How your sleep affects your studying ›</button></p>
+      <p class="fine lk">${esc(linkLine(link))} <button type="button" class="link sm" data-s="tab" data-v="week">More on Week ›</button></p>
       ${run ? `<section class="note care" data-attn="v2-care"><h2>Several short nights</h2><p>${run.short} of your last ${run.of} nights were under 6 hours.</p></section>` : ""}
       ${(() => { const h = sleepHistory(); return h && h.src && !store.get("ht2-hist-seen", false) ? `<section class="note" data-attn="v2-history"><h2>What your ${h.src} shows</h2><p>${esc(histLine(h))}.</p><div class="row">${btn("See your week", "hist-week", "ghost sm")}${btn("Got it", "hist-hide", "ghost sm")}</div></section>` : ""; })()}
       ${installNote}
@@ -1164,7 +1169,7 @@
       const have = Object.entries(g).map(([k, v]) => `${v.length} ${k}`).join(", ");
       if (ready.length >= 2) {
         const [hi, lo] = [ready[0], ready[ready.length - 1]];
-        out.push({ k: "plan", l: "When you finish your plan", t: hi[1] - lo[1] >= 10 ? `${cap(hi[0])} sessions: <b>${hi[1]}%</b> of the plan studied. ${cap(lo[0])}: <b>${lo[1]}%</b>.` : `About the same at every time of day: ${ready.map(([k, p]) => `${k} <b>${p}%</b>`).join(", ")} of the plan studied.`,
+        out.push({ k: "plan", l: "When you finish your plan", t: hi[1] - lo[1] >= 10 ? `${cap(hi[0])}: <b>${hi[1]}%</b> of the plan studied (${hi[2]} sessions). ${cap(lo[0])}: <b>${lo[1]}%</b> (${lo[2]}).` : `About the same any time of day: ${ready.map(([k, p, c]) => `${k} <b>${p}%</b> (${c})`).join(", ")} of the plan studied.`,
           b: `${base} (${ready.map(([k, , c]) => `${c} ${k}`).join(", ")})` });
       } else if (n >= PAT_NEED) {
         const most = l.filter((s) => planPct(s) >= 90).length;
@@ -1189,13 +1194,18 @@
     }
     return out;
   }
+  // what every row above rests on, in one line (Heramb, 2026-12-09: Today was too wordy; each row used to repeat it)
+  function patBase() {
+    const l = recentSessions(), w = l.filter((s) => s.watch || (s.apps && s.apps.length)).length;
+    return `Last ${PAT_DAYS} days ${onHere}: ${plural(l.length, "session")}${w && w !== l.length ? `, ${w} with distraction apps picked` : ""}. Plain code; a pattern, not proof.`;
+  }
   function sessionsCard() {
     const last = logList().find((s) => !s.qa || SPEED !== 1); if (!last) return "";
     return `<section class="card sess" data-attn="v2-today-sessions"><h2>Your sessions${DEMO ? ` <span class="smp">sample</span>` : ""}</h2>
       <button type="button" class="last" data-s="sess-open" data-v="${esc(last.id)}" aria-label="${esc(`Last session, ${dayName(last.startAt)} ${clock(last.startAt)}: ${sessLine(last)}. See how it went`)}"><span class="lw">${esc(dayName(last.startAt))} · ${esc(clock(last.startAt))}</span>
         <span class="lt">${esc(last.plan || "Study session")}</span><span class="ln">${esc(sessLine(last))}</span><span class="lgo">See how it went ›</span></button>
-      <ul class="pats">${patterns().map((p) => `<li data-pat="${p.k}"><span class="pl">${p.l}</span><span class="pt${p.na ? " na" : ""}">${p.t}</span>${p.b ? `<span class="pb">${esc(p.b)}</span>` : ""}</li>`).join("")}</ul>
-      <p class="fine">Worked out in plain code from your sessions ${onHere}. A pattern to notice, not proof of a cause.</p></section>`;
+      <ul class="pats">${patterns().map((p) => `<li data-pat="${p.k}"><span class="pl">${p.l}</span><span class="pt${p.na ? " na" : ""}">${p.t}</span></li>`).join("")}</ul>
+      <p class="fine">${esc(patBase())}</p></section>`;
   }
   // ---------- one past session, opened from Today or Week ▸ Sessions
   const TIMING_WORD = (x) => { x = Math.round(x * 100); return x <= -60 ? "Too soon" : x <= -20 ? "A bit too soon" : x < 20 ? "Spot on" : x < 60 ? "A bit too late" : "Too late"; };
@@ -2436,7 +2446,7 @@
     if (Date.now() < typingUntil) { drawLater = true; clearTimeout(draw.t); draw.t = setTimeout(() => { if (drawLater) draw(); }, typingUntil - Date.now() + 50); return; }
     drawLater = false;
     const keep = document.activeElement && document.activeElement.id && root.contains(document.activeElement) ? document.activeElement.id : null;
-    root.innerHTML = (DEMO ? `<p class="demo">Sample fortnight · synthetic data · nothing is saved · <a class="link sm" href="/v2">Leave the sample</a></p>` : "") + VIEWS[view]();
+    root.innerHTML = (DEMO ? `<p class="demo">Sample fortnight · synthetic data · nothing is saved or sent · <a class="link sm" href="/v2">Leave the sample</a></p>` : "") + VIEWS[view]();
     root.dataset.view = view;
     const tb = document.getElementById("tabs");
     if (tb) { tb.hidden = !tabView(); tb.querySelectorAll("[data-tab]").forEach((b) => { b.setAttribute("aria-current", b.dataset.tab === view ? "page" : "false"); if (SHARE_TABS.includes(b.dataset.tab)) b.hidden = !joined() && !DEMO; }); }
@@ -2603,6 +2613,7 @@
     if (k === "hint") { hintOpen = !hintOpen; return draw(); }
     if (k === "install-hide") { store.set("ht2-install-hide", true); return draw(); }
     if (k === "how") { howOpen = !howOpen; return draw(); }
+    if (k === "plan-how") { planHow = !planHow; return draw(); }
     // first run
     if (k === "start") return startFlow();
     if (k === "consent-back") { const a = afterConsent; afterConsent = null; return a === "settings" ? go("settings") : go(a === "back" && S ? home() : "today"); }

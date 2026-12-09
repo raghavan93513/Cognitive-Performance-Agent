@@ -1,6 +1,6 @@
 ---
 title: Hot Cache
-updated: 2026-12-09T15:00:00Z
+updated: 2026-12-09T17:00:00Z
 ---
 
 # Hot Cache
@@ -9,7 +9,7 @@ updated: 2026-12-09T15:00:00Z
 
 ## Recent Activity
 
-- [2026-12-09] **Dark mode is now "Midnight"** (Heramb picked A of three mockups): a night-sky navy room instead of warm grey, moonlight sleep bars, the minutes to your break in mint. Mac dark only; branch `mac-dark-mode`, not pushed or deployed yet; the window colour change needs a new Mac download. [[20-decisions/adr-009-mac-dark-mode]]
+- [2026-12-09] **Dark mode is now near-black** (Heramb: navy "Midnight" tried and dropped, "dark blue looks bad"): a neutral black room, with colour in the accents (mint minutes to your break, moonlight sleep bars). **Today is shorter** (359 → 258 words in the sample) with the same findings, sources and "could be chance". Branch `mac-dark-mode`, not pushed or deployed yet; the window colour needs a new Mac download. [[20-decisions/adr-009-mac-dark-mode]]
 - [2026-12-09] **Dark mode on main and live** (pushed and deployed, Heramb): the site carries ADR-009 dark mode; the new Mac download (build 2612091324) brings it; installed apps are offered the update and stay light until they take it. The dimmed session behind the break card now steps back by colour (`--muted`, AA in both looks) instead of opacity.
 - [2026-12-09] **Dark-mode parity check** (`tools/qa/dark-parity.sh`, branch `mac-dark-mode`, local commits): light and dark behave the same across 147 screens and 1,056 clicks, the Mac self-test passes in both, and browsers and phones match main pixel for pixel. One fix: cards on a dark sheet no longer vanish. The dimmed hero behind the break card is below AA contrast in both looks (team call).
 - [2026-12-08] **Dark mode for Halftime for Mac, "Lamp off" (branch `mac-dark-mode`, local commit, not pushed; ADR-009).** The app follows the Mac's light or dark mode; a one-click light/dark button sits at the right of the title strip; View ▸ Appearance has Match Mac / Light / Dark. Dark colours apply inside the app only. The menu-bar logo gets a light rim so "Break?" shows on a dark menu bar. Needs a new app build (Heramb's go-ahead) and a site deploy; either order is safe. See [[20-decisions/adr-009-mac-dark-mode]].
