@@ -12,7 +12,7 @@ lifecycle: draft
 lifecycle_changed: 2026-12-08
 tier: supporting
 created: 2026-12-08T23:59:00Z
-updated: 2026-12-08T23:59:00Z
+updated: 2026-12-09T03:00:00Z
 ---
 
 # ADR-008 — The phone: a read-only view of your Mac's sessions, and your Mac's breaks on your phone
@@ -43,6 +43,18 @@ Since 2026-12-01 Halftime runs in the Mac app; on a phone `/v2` said "Halftime r
 - **Before deploy (Heramb or Raghavan):** run the `2026-12-08 · phone` section of `tools/site/supabase.sql` in Supabase. Until then the phone says it couldn't reach the server, and the relay links nothing.
 - People who use the Mac without sharing see "Nothing from your Mac yet" on the phone. That is honest, but it may confuse; the copy says sharing must be on.
 - Not checked: a real iPhone, a real push through Apple, and the live database (the SQL was run against a throwaway local Postgres with synthetic rows).
+
+## Testing (2026-12-08/09, branch `phone-viewer`)
+
+Against a local server, a throwaway Postgres and a synthetic test account; no real participant data.
+
+- **Sizes** (commit f18dc91): every iPhone from SE to Pro Max, the iPhone Duo closed, open and held either way, and Android at 360, 384 and 412 px. On wide phones (700 px and up) Today shows two columns; held sideways, the tab bar is slimmer. Shots with `node tools/qa/device-walk.mjs` (new presets `iphone-*`, `duo-*`, `android-*`).
+- **Every button:** about 440 automated taps across iPhone 16, Android 360 and the Duo (open and closed), signed in, signed out and in the sample. Two broken buttons found and fixed (commit 6d1363f):
+  - In Safari, before Halftime is on the Home Screen, Settings' "Your Mac's breaks on this phone" went through consent and ended in "Notifications weren't turned on". It now opens Today with the Home Screen steps showing. Blocked or switched-off notifications show their reason.
+  - In the sample, the same row did nothing. It is now plain information.
+- **The relay on the server** (decision 2 and 3): turning it on links the phone; a Mac break is queued for the phone; answering on the Mac cancels the phone's copy; Turn off unlinks the phone and later breaks stop coming; Delete my data from the Mac removes the phone's link and queue; a link is refused when signed out or without Halftime's own header.
+- **In the Simulator (iPhone Duo, Safari):** sign-in, Today, Check again, Show me how / Hide the steps, Settings, and the fixed row.
+- **Not checked:** adding to the Home Screen and allowing notifications in the Simulator (Safari's share menu kept missing taps), "Send a test", a notification arriving through Apple, sign-out in a browser (it runs the same unlink as Turn off), a real iPhone, and the live database.
 
 ## Related
 
