@@ -31,10 +31,10 @@ enum Config {
 
     private static func defaultPort(_ u: URL) -> Int { u.scheme == "https" ? 443 : 80 }
 
-    /// /v2's paper, so the window never flashes before the page paints: light paper, or the night-sky navy of
-    /// "Midnight" (2026-12-09) when the window is dark (it follows the window's appearance by itself).
+    /// /v2's paper, so the window never flashes before the page paints: light paper, or the near-black of
+    /// dark mode (2026-12-09) when the window is dark (it follows the window's appearance by itself).
     static let paperLight = NSColor(srgbRed: 0xF4 / 255, green: 0xF3 / 255, blue: 0xEF / 255, alpha: 1)
-    static let paperDark = NSColor(srgbRed: 0x0E / 255, green: 0x13 / 255, blue: 0x20 / 255, alpha: 1)
+    static let paperDark = NSColor(srgbRed: 0x10 / 255, green: 0x10 / 255, blue: 0x11 / 255, alpha: 1)
     static let paper = NSColor(name: "HalftimePaper") { a in a.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua ? paperDark : paperLight }
 
     /// Light or dark (2026-12-08, Heramb). Match Mac until the person picks one with the button in /v2's title strip or

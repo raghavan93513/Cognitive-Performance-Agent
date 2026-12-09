@@ -17,3 +17,5 @@ All three keep AA contrast for all text, have no gradients, glows or glass, and 
 **Recommendation: B, Lamplight.** It's the one that clearly stops looking grey. It suits the scene (a desk lamp in a dark room at 1 am), and amber earns a job of its own ("this is the next thing to do") without taking mint's ("a break or rest"). A is the safe fallback if B feels too warm. C is the most colourful, but painting "Start studying" mint muddles what mint means.
 
 **Picked: A · Midnight (Heramb, 2026-12-09).** It is now in `site/v2.html`, `mac/Sources/Halftime/Config.swift` and `MainWindow.swift`; the team still has to confirm it. It passed `tools/qa/dark-parity.sh` before it was committed.
+
+**Then (Heramb, same day): "make the dark mode colour towards black. dark blue looks bad."** The navy room was dropped for neutral near-black (`#101011`). Midnight's accent touches stay: the minutes to your break in mint and last nights in moonlight blue.
