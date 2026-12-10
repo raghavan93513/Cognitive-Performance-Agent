@@ -459,6 +459,10 @@ final class SelfTest {
         if await tap("sleep-skip") { check("Leave it out → Add my sleep", await waitFor("document.querySelector('[data-s=\"sleep-unskip\"]')", 2)); _ = await tap("sleep-unskip") }
         if await tap("sleep-dec") { _ = await tap("sleep-inc"); check("sleep − and + work", true) }
         check("tiredness 1–5 can be picked", both(await tap("rate", "2"), (await waitFor("document.querySelector('[data-s=\"rate\"][data-v=\"2\"]').getAttribute('aria-pressed') === 'true'", 2))))
+        // the Plan Agent's card (2026-12-10): plans scored in code; with the AI planner off, the best one, said so
+        check("setup: a suggested plan with a score and its reasons", await waitFor("(() => { const c = document.querySelector('.aplan'); return !!c && /of 100/.test(c.textContent) && c.querySelectorAll('.clist li').length >= 1 && /Worked out in code/.test(c.textContent); })()", 3))
+        check("setup: Use this plan sets the length", both(await tap("plan-use"), await waitFor("(() => { const on = document.querySelector('[data-s=\"len\"][aria-pressed=\"true\"]'); return !!on && document.querySelector('.aplan [data-s=plan-use]').textContent === 'Using this plan'; })()", 2)))
+        check("setup: Free until is there", await waitFor("!!document.getElementById('v-free')", 2))
         await noOverflow("setup at 600 wide")
         await snapshot("09-setup")
         _ = await tap("cancel-setup")

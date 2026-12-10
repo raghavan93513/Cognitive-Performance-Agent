@@ -344,7 +344,18 @@ body.has-stick main{padding-bottom:calc(env(safe-area-inset-bottom,0px) + 190px)
 .cmp em{font:400 .8125rem/1 var(--mono);font-style:normal;color:var(--muted)}
 .how{margin-top:6px;display:grid;gap:8px;font:400 .9375rem/1.5 var(--ui);color:var(--ink2)}
 .card .link.sm{display:inline-block;margin:12px 0 0;padding:0;min-height:44px;line-height:44px}
-details.card>summary{min-height:44px;display:flex;align-items:center;cursor:pointer} /* "How points work" was 23 px tall (round 2) */
+details.card>summary{min-height:44px;display:flex;align-items:center;cursor:pointer}
+details.card>summary{list-style:none;justify-content:space-between;gap:12px}details.card>summary::-webkit-details-marker{display:none}
+details.card>summary::after{content:"";flex:none;width:8px;height:8px;margin-right:4px;border-right:2px solid var(--muted);border-bottom:2px solid var(--muted);transform:translateY(-2px) rotate(45deg);transition:transform .2s ease} /* the arrow says it opens (Raghavan, 2026-12-10) */
+details.card[open]>summary::after{transform:translateY(2px) rotate(-135deg)}
+@media (prefers-reduced-motion:reduce){details.card>summary::after{transition:none}}
+.card.aplan h2{display:flex;justify-content:space-between;align-items:baseline;gap:12px}.card.aplan .sc{font:600 1.125rem/1 var(--mono)}.card.aplan .sc small{font-size:.75rem;color:var(--muted)}
+.card.aplan .clist{margin:8px 0}.card.aplan .val{font:600 1.375rem/1.2 var(--ui);letter-spacing:-.01em;margin:4px 0 2px}
+.pother{margin-top:8px}.pother summary{min-height:44px;display:flex;align-items:center;justify-content:space-between;cursor:pointer;font-weight:500;list-style:none}.pother summary::-webkit-details-marker{display:none}
+.pother summary::after{content:"";width:8px;height:8px;margin-right:4px;border-right:2px solid var(--muted);border-bottom:2px solid var(--muted);transform:translateY(-2px) rotate(45deg);transition:transform .2s ease}.pother[open] summary::after{transform:translateY(2px) rotate(-135deg)}
+.pl{list-style:none;padding:0;margin:0}.pl li{display:flex;justify-content:space-between;gap:12px;padding:8px 0;border-top:1px solid var(--line)}.pl b{font-family:var(--mono)}
+.freerow{display:flex;align-items:center;flex-wrap:wrap;gap:8px;margin:12px 0 4px}.freerow .input{width:auto;min-height:44px}
+.wsync{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:2px 0 12px}.wsync .fine{margin:0} /* "How points work" was 23 px tall (round 2) */
 .log{list-style:none;margin-top:8px}
 .log li{display:grid;grid-template-columns:4.6rem 1fr;gap:10px;padding:10px 0;border-bottom:1px solid var(--line);font:400 .9375rem/1.35 var(--ui)}
 .log li:last-child{border-bottom:0}
@@ -512,6 +523,7 @@ try { var c = JSON.parse(localStorage.getItem("ht2-consent") || "null"); window.
 <script src="/assets/study.js"></script>
 <script src="/assets/link.js"></script>
 <script src="/assets/break.js"></script>
+<script src="/assets/plan.js"></script>
 <script src="/assets/evidence.js"></script>
 <script src="/assets/insight.js"></script>
 <script src="/assets/v2.js"></script>

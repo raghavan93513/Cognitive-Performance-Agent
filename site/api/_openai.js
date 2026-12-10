@@ -10,3 +10,11 @@ export function chatBody(messages, { temperature, maxTokens }) {
   if (/^(gpt-5|o\d)/.test(model)) return { ...base, reasoning_effort: "low", max_completion_tokens: maxTokens + 2000 }; // gpt-5.x, o3, o4-mini
   return { ...base, temperature, max_tokens: maxTokens };
 }
+
+/** The request body for a tool-calling turn (the Plan Agent, _agent.js): plain text out, tools offered. */
+export function agentBody(messages, tools, { maxTokens = 400 } = {}) {
+  const model = chatModel(), base = { model, messages, tools, tool_choice: "auto", parallel_tool_calls: true };
+  if (/^gpt-5(-|$)/.test(model)) return { ...base, reasoning_effort: "minimal", max_completion_tokens: maxTokens + 1000 };
+  if (/^(gpt-5|o\d)/.test(model)) return { ...base, reasoning_effort: "low", max_completion_tokens: maxTokens + 2000 };
+  return { ...base, temperature: 0.2, max_tokens: maxTokens };
+}

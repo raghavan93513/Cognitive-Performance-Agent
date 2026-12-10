@@ -48,7 +48,7 @@
   const esc = (x) => String(x == null ? "" : x).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
   const MIN = 60000;
   // ---------- settings (C3, C8, E): saved on this device at once, and to the profile row when signed in (syncPrefs)
-  const PREF0 = { ai: false, front: false, eye: false, nudge: false, breakDefault: 10 }; // opt-in means off by default
+  const PREF0 = { ai: false, aiplan: false, front: false, eye: false, nudge: false, breakDefault: 10 }; // opt-in means off by default
   const prefs = () => ({ ...PREF0, ...store.get("ht2-prefs", {}) });
   const clampN = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
   const SPEED = clampN(+(sget("ht-speed") || 1) || 1, 1, 600); // set by study.js from ?speed=N
@@ -1367,6 +1367,14 @@
       <p class="ls">${appsWeek.total ? `<b>${dur(appsWeek.total)}</b> in your distraction apps and websites during sessions${top ? `: ${top}${appsWeek.items.length > 3 ? `, and ${appsWeek.items.length - 3} more` : ""}` : ""}.` : "None during your sessions this week."}</p>
       <p class="fine">Kept on this Mac only. A pattern to notice, not a cause: it doesn't change your break score. Some apps can be part of studying: untick one in Settings, or tap “was for studying” after a session.</p></section>`;
   }
+  // Sync on Week (Raghavan, 2026-12-10: "I wanted it in the week tab"): when a tracker is connected, one row above the
+  // nights saying when they last came in, with the same Sync button as Today
+  function weekSync() {
+    if (!cloudOn()) return "";
+    const c = cloudCache(band()), m = c ? Math.round((Date.now() - c.at) / MIN) : null;
+    const when = m == null ? "not synced yet" : m < 1 ? "synced just now" : m < 60 ? `synced ${m} min ago` : m < 1440 ? `synced ${Math.round(m / 60)} h ago` : `synced ${Math.round(m / 1440)} d ago`;
+    return `<div class="wsync"><p class="fine">Nights from your ${esc(cloud().name)} · ${when}</p>${syncBtn()}</div>`;
+  }
   function drawWeek() {
     const all = nights(), log = logList().filter((s) => !s.qa || SPEED !== 1), link = L.compute({ nights: all, sessions: log }), t = todayKey();
     const days = Array.from({ length: 7 }, (_, i) => L.addDays(t, -i));
@@ -1395,6 +1403,7 @@
     const sessRows = log.slice(0, sessAll ? log.length : 10).map((s) => `<li><button type="button" class="srow2" data-s="sess-open" data-v="${esc(s.id)}"><span class="when">${esc(dayName(s.startAt))}<br>${esc(clock(s.startAt))}</span><span><b>${esc(s.plan || "Study session")}</b><br><span class="what">studied ${s.minutes} of ${Math.max(1, s.planned - (s.extended || 0))} min${s.extended ? ` (+${s.extended} added)` : ""} · ${plural(s.breaks, "break")}${s.distractMin ? ` · ${s.distractMin} min distracted` : ""}${s.awayN ? ` · out of view ${s.awayN}×` : ""} · ${s.arm === "pomodoro" ? "fixed timer" : "Halftime timing"}${s.qa ? " · test" : ""}</span></span><span class="chev" aria-hidden="true">›</span></button></li>`).join("");
     return `${topbar("Your last seven days")}
       <h1 class="title">Your week</h1>
+      ${weekSync()}
       <section class="card" data-attn="v2-week-pairs"><div class="phead"><span></span><span>Night</span><span>Studied (of planned)</span></div><ul class="pairs">${rows}</ul>
         <p class="fine">The red tick is your usual night (after 7 nights). An outlined bar is a shorter night: 45 min or more under your usual. Tap a day to see how it went, or a night to change it; an edited night says “edited”.</p></section>
       ${(() => { const h = sleepHistory(); return h ? `<section class="card" data-attn="v2-week-sleep"><h2>Your sleep, last 4 weeks</h2><div class="cmp three"><div><span>Usual night</span><b>${h.usual != null ? sleepShort(h.usual) : "–"}</b><em>the middle of your nights</em></div><div><span>Last ${plural(h.n7, "night")}</span><b>${h.avg7 != null ? sleepShort(h.avg7) : "–"}</b><em>on average</em></div><div><span>Shorter nights</span><b>${h.shortN}</b><em>45+ min under usual</em></div></div>
@@ -1564,6 +1573,78 @@
     if (!short) return "";
     return `<p class="note" style="margin-top:12px">A short night (${hm(n.sleepMin)}) and tired ${d.rating} of 5. A shorter plan may suit today, or a 20-minute rest before you start. Your call.${d.planned > 30 ? ` ${btn("Make it 30 min", "len", "ghost sm", 30)}` : ""}</p>`;
   }
+
+  // ---------- the Plan Agent (2026-12-10, Raghavan: "add an agent"; design approved in chat). Code builds and scores
+  // 2–4 plans with the break formula (assets/plan.js); with "AI study planner" on, the agent (/api/insight?op=plan)
+  // looks up what it needs and picks one, and code checks the pick (_guard.js guardPlan). Off, offline, or a failed
+  // check: the best-scoring plan, with reasons built in code. Facts are derived numbers only.
+  const PL = window.HalftimePlan || null;
+  let planAsk = { key: "", busy: false, pick: null, why: "" }, planT = 0;
+  const freeMin = (d) => { const m = /^(\d\d):(\d\d)$/.exec((d && d.freeUntil) || ""); if (!m) return null; const now = new Date(), t = new Date(now); t.setHours(+m[1], +m[2], 0, 0); const x = Math.round((t - now) / MIN); return x >= 0 ? x : null; };
+  function planCtx(d) {
+    if (!PL || !NEW || !NEW.score || !d) return null;
+    const now = Date.now(), key = todayKey(), have = nights().filter((n) => n.date !== key);
+    const night = nightFor(key);
+    const nts = d.sleepSkip ? have : [...have, { date: key, sleepMin: d.sleepMin, wakeMin: night ? night.wakeMin : null, hrv: night ? night.hrv : null, src: night ? night.src : undefined }];
+    const inp = NEW.inputs({ nights: nts, key, rating: d.rating, nowMs: now, todayActiveMin: (d.prior || 0) + todaySessions().reduce((a, x) => a + (x.minutes || 0), 0) });
+    const log = logList().filter((s) => !s.qa), recent = log.filter((s) => now - s.startAt < 14 * 864e5);
+    const lens = log.slice(0, 10).map((s) => Math.max(1, s.planned - (s.extended || 0)));
+    const usualLen = lens.length >= 3 ? PL.LENS.reduce((a, l) => (Math.abs(l - PL.median(lens)) < Math.abs(a - PL.median(lens)) ? l : a), 60) : null;
+    const todayMin = Math.round(inp.A0), h = new Date(now).getHours(), sl = inp.sleep || {};
+    const late = (h >= 23 || h < 5) && ((sl.lastShort || 0) >= 45 || todayMin >= 180 || (d.rating || 0) >= 4);
+    const free = freeMin(d);
+    const r = PL.plans({ F: NEW, inp, T: myT(), nowMs: now, freeMin: free, usualLen, todayMin, late });
+    const at0 = NEW.at(0, inp);
+    const facts = {
+      sleep: d.sleepSkip ? {} : { last_night_min: Math.round(d.sleepMin), usual_min: sl.usual, under_usual_min: sl.usual != null ? Math.max(0, Math.round(sl.usual - d.sleepMin)) : undefined },
+      today: { now: `${String(h).padStart(2, "0")}:${String(new Date(now).getMinutes()).padStart(2, "0")}`, studied_today_min: todayMin, hours_awake: at0.hoursAwake == null ? undefined : Math.round(at0.hoursAwake * 2) / 2, tired_rating: d.rating || undefined },
+      calendar: free == null ? {} : { free_min: free, source: "typed" },
+      history: usualLen == null ? {} : { usual_session_min: usualLen, sessions_14d: recent.length, breaks_suggested_14d: recent.reduce((a, s) => a + (s.cues || 0), 0), breaks_taken_14d: recent.reduce((a, s) => a + (s.taken || 0), 0) },
+      plans: r.plans.map(({ tired_load, ...p }) => p), // eslint-disable-line no-unused-vars
+    };
+    return { ...r, facts, codeWhy: PL.reason(r.best, { plan_count: r.plans.length, free_min: free, debt_min: facts.sleep.under_usual_min || 0 }) };
+  }
+  const endsAt = (t) => { const [h, m] = t.split(":").map(Number), d = new Date(); d.setHours(h, m, 0, 0); if (d < Date.now() - 60000) d.setDate(d.getDate() + 1); return d.getTime(); };
+  // what the AI's answer depends on, minus the clock (now and each plan's end move every minute; asking again each minute would waste calls)
+  const planKey = (f) => JSON.stringify({ ...f, today: { ...f.today, now: undefined }, plans: f.plans.map((p) => [p.id, p.kind, p.length, p.first_break, p.score]) });
+  const aiPlanOn = () => prefs().aiplan && ME.signedIn && !DEMO;
+  function askPlan(ctx) {
+    const key = planKey(ctx.facts);
+    if (!aiPlanOn() || planAsk.key === key) return;
+    planAsk = { key, busy: true, pick: null, why: "" };
+    clearTimeout(planT);
+    planT = setTimeout(async () => {
+      let j = null;
+      try { const r = await fetch("/api/insight?op=plan", { method: "POST", credentials: "same-origin", headers: { "content-type": "application/json", "x-halftime": "1" }, body: JSON.stringify({ facts: ctx.facts }) }); j = r.ok ? await r.json() : null; } catch { j = null; }
+      if (planAsk.key !== key) return; // the inputs changed while it ran
+      planAsk.busy = false;
+      if (j && j.ok) planAsk.pick = { plan_id: j.plan_id, reasons: j.reasons, called: j.called || [] }; else planAsk.why = (j && (j.why || j.error)) || "offline";
+      sev("plan_agent", j && j.ok ? "ai" : "code", { why: planAsk.why, called: (j && j.called || []).length }); // never the reasons
+      if (view === "setup") draw();
+    }, 600);
+  }
+  const TOOL_WORD = { get_sleep: "your sleep", get_today: "today so far", get_calendar: "your free time", get_history: "your last 2 weeks", get_plans: "the scored plans" };
+  function agentCard(d) {
+    const ctx = planCtx(d); if (!ctx || !ctx.best) return "";
+    askPlan(ctx);
+    const key = planKey(ctx.facts), ai = planAsk.key === key && planAsk.pick ? planAsk.pick : null;
+    const chosen = (ai && ctx.plans.find((p) => p.id === ai.plan_id)) || ctx.best, why = ai ? ai.reasons : ctx.codeWhy;
+    const title = (p) => p.kind === "rest" ? "Stop for tonight" : p.kind === "later" ? "Start after your next thing" : `${hm(p.length)}${p.first_break != null ? `, a break around minute ${p.first_break}` : ", no break"}`;
+    const using = chosen.kind === "now" && d.planned === chosen.length;
+    const others = ctx.plans.filter((p) => p !== chosen).map((p) => `<li><span>${esc(title(p))}</span><b>${p.score}</b></li>`).join("");
+    const by = ai ? `Chosen by the AI planner from plans scored in code. It looked at ${ai.called.map((c) => TOOL_WORD[c]).filter(Boolean).join(", ")}; then code checked its pick and its reasons.`
+      : aiPlanOn() && planAsk.key === key && planAsk.busy ? "Asking the AI planner…"
+      : `Worked out in code: each plan scored with the break formula from your sleep, today's study${freeMin(d) != null ? ", your free time" : ""} and how tired you are.${aiPlanOn() && planAsk.why ? " The AI planner's answer didn't pass the checks, so this is the best-scoring plan." : ""}`;
+    const act = chosen.kind === "now" ? btn(using ? "Using this plan" : "Use this plan", "plan-use", using ? "ghost sm on" : "ghost sm", chosen.id)
+      : chosen.kind === "rest" ? btn("Stop for tonight", "plan-rest", "ghost sm") : "";
+    return `<section class="card aplan" data-attn="v2-setup-plan"><h2>Suggested plan <span class="sc">${chosen.score}<small> of 100</small></span></h2>
+      <p class="val">${esc(title(chosen))}</p>${chosen.ends_at ? `<p class="fine">Ends about ${esc(clock(endsAt(chosen.ends_at)))}${chosen.breaks > 1 ? `, with ${chosen.breaks} breaks` : ""}.</p>` : ""}
+      <ul class="clist">${why.map((x) => `<li>${esc(x)}</li>`).join("")}</ul>
+      <div class="row">${act}</div>
+      ${others ? `<details class="pother"><summary>Other plans</summary><ul class="pl">${others}</ul><p class="fine">Scores: 100 is the best plan for right now.</p></details>` : ""}
+      <p class="freerow"><label for="v-free">Free until</label> <input id="v-free" class="input" type="time" value="${esc(d.freeUntil || "")}"> ${d.freeUntil ? btn("Clear", "free-clear", "link sm") : `<span class="fine">optional: when your next thing starts</span>`}</p>
+      <p class="fine">${esc(by)}</p></section>`;
+  }
   function drawSetup() {
     const d = draft, lens = [[30, "30 min"], [45, "45 min"], [60, "1 h"], [90, "1.5 h"], [120, "2 h"], [180, "3 h"]];
     const from = bandName() && band() !== "none" ? `from your ${esc(bandName())} app` : "";
@@ -1587,6 +1668,7 @@
     const moreLine = [forcedArm ? "Test link timing" : (TIMERS.find(([v]) => v === tm) || TIMERS[0])[1], d.prior ? `${hm(d.prior)} studied outside Halftime` : "", d.plan ? `working on ${d.plan}` : ""].filter(Boolean).join(" · ");
     return `<header class="sub"><button type="button" class="back" data-s="cancel-setup">‹ Today</button><span>New session</span></header>
       <h1 class="title">Ready when you are</h1>
+      ${forcedArm || tm !== "halftime" ? "" : agentCard(d)}
       <section class="card" data-attn="v2-setup-length"><h2>How long?</h2><div class="row wrap">${lens.map(([m, l]) => chip(l, "len", d.planned === m, m)).join("")}</div></section>
       <section class="card" data-attn="v2-setup-sleep"><h2>Last night's sleep</h2>${sleepBlock}</section>
       ${arm !== "pomodoro" ? `<section class="card" data-attn="v2-setup-tired"><h2>How tired is your mind right now? <span class="opt-t">optional</span></h2>${rateRow("rate", d.rating)}
@@ -2144,7 +2226,7 @@
   const whereSummary = () => `<div class="where2 small"><div><p class="il">${joined() ? "Sent to the Halftime team's server" : "Sent to the team's server only if you turn sharing on"}</p><ul class="clist">
       <li>Sessions, breaks and your taps</li>${MAC ? "<li>When you were away from the Mac (5+ min)</li>" : ""}${MAC ? "<li>Distraction minutes (apps and websites), as one total</li>" : ""}
       <li>Your answers and typed sleep</li><li>How you use the app, and problems</li><li>Device and IP address (spam limits only)</li>
-      <li>Your name, email, consent and settings (your profile)</li><li>Your username; your daily study minutes and points (leaderboard); your community messages</li>${prefs().ai ? "<li>Each session's numbers, to OpenAI for the AI summary</li>" : ""}</ul></div>
+      <li>Your name, email, consent and settings (your profile)</li><li>Your username; your daily study minutes and points (leaderboard); your community messages</li>${prefs().ai ? "<li>Each session's numbers, to OpenAI for the AI summary</li>" : ""}${prefs().aiplan ? "<li>A few numbers when you set up a session, to OpenAI for the AI study planner</li>" : ""}</ul></div>
     <div><p class="il">Kept only on ${here}</p><ul class="clist"><li>"Working on" text</li><li>Tracker readings (sleep, HRV, heart rate)</li><li>Nights you typed or edited</li>${MAC ? "<li>Which apps and websites distract you, and minutes in each</li>" : ""}<li>Session insights</li></ul></div></div>`;
   // Settings, calmer (Heramb, 2026-12-08): one short main page, and the long lists one tap below it. Every control is
   // still here; Share with the team, Everything that's collected, Talk to someone and Delete my data stay on the main page.
@@ -2181,6 +2263,7 @@
       if (setPage === "privacy") return `${head}
       ${whereSummary()}
       <div class="rows">${sw("AI session summary", "After a session, its numbers (never your name, email or notes) go to OpenAI to write your insights. Off: insights built in code.", "ai", pf.ai)}
+        ${sw("AI study planner", "When you set up a session, a few numbers (last night's minutes, today's study minutes, your free time, the plans Halftime scored) go to OpenAI, which picks one plan and says why; code checks it. Never your name, email or notes. Off: Halftime picks the best-scoring plan in code.", "aiplan", pf.aiplan)}
         ${MAC ? `<div class="srow static"><span><b>Time away from this Mac</b><small>During a session only: seconds since your last keyboard or trackpad input, and screen lock or sleep. 5 minutes away is a break. Needs no permission.</small></span></div>` : ""}
         ${row("Everything that's collected", "The full list, as on the consent screen", "collected")}</div>`;
       if (setPage === "more") return `${head}
@@ -2637,6 +2720,9 @@
     // setup
     if (k === "cancel-setup") { if (starting) return; draft = null; return go("today"); }
     if (k === "len") { draft.planned = +v; return draw(); }
+    if (k === "plan-use") { const c = planCtx(draft), p = c && c.plans.find((x) => x.id === v); if (p && p.kind === "now") { draft.planned = p.length; sev("plan_use", planAsk.pick && planAsk.pick.plan_id === v ? "ai" : "code", { len: p.length }); } return draw(); }
+    if (k === "plan-rest") { sev("plan_use", "rest"); draft = null; toast("Rest well. Halftime will be here tomorrow."); return go("today"); }
+    if (k === "free-clear") { draft.freeUntil = ""; return draw(); }
     if (k === "setup-more" && draft) { const el = document.getElementById("setup-more"); draft.more = !!(el && el.hidden); return draw(); }
     if (k === "rate" && draft) { draft.rating = draft.rating === +v ? null : +v; return draw(); }
     if (k === "sleep-inc" || k === "sleep-dec") { draft.sleepMin = clampN(draft.sleepMin + (k === "sleep-inc" ? 15 : -15), 0, 840); draft.sleepEdit = true; draft.sleepSrc = "typed"; draft.sleepTouched = true; return draw(); }
@@ -2713,9 +2799,11 @@
     if (k === "del-cancel") { if (delBusy) return; const b = backTo; backTo = null; return go(b && !S ? b : home()); }
     if (k === "del-yes") return forget();
   }
+  let freeT = 0;
   function onInput(e) {
     const id = e.target.id;
     if (id === "v-plan" && draft) draft.plan = e.target.value;
+    else if (id === "v-free" && draft) { draft.freeUntil = e.target.value; clearTimeout(freeT); freeT = setTimeout(() => { if (view !== "setup") return; draw(); const f = document.getElementById("v-free"); if (f) f.focus(); }, 700); }
     else if (id === "v-name") COMM.nameDraft = e.target.value;
     else if (id === "v-timing" && checkin) {
       const x = +e.target.value; checkin.timing = x / 100;
