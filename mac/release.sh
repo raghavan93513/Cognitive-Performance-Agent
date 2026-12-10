@@ -19,5 +19,7 @@ SUM="$(shasum -a 256 ../site/mac/Halftime.zip | awk '{print $1}')"
 # NOTES="One line on what changed" ./release.sh: shown as "What's new" in the update prompt (U4, Ethan's Mac test)
 BUILD_N="$BUILD_N" SUM="$SUM" NOTES="${NOTES:-}" python3 -c 'import json, os; n = os.environ["NOTES"].strip()[:200]; print(json.dumps({"build": os.environ["BUILD_N"], "sha256": os.environ["SUM"], **({"notes": n} if n else {})}))' > ../site/mac/version.json
 [ -n "${NOTES:-}" ] || echo "release: no NOTES given, so the update prompt won't say what's new" >&2
+# forget the build copy in dist/, so a notification click opens the installed Halftime, not this one (2026-12-10)
+"/System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister" -u "$HERE/dist/Halftime.app" >/dev/null 2>&1 || true
 [ -f ../site/mac/install.sh ] || { echo "release: site/mac/install.sh is missing" >&2; exit 1; }
 ls -lh ../site/mac/Halftime.zip | awk '{print "download: site/mac/Halftime.zip, " $5}'

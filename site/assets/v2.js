@@ -155,6 +155,26 @@
     try { await fetch(CLOUD[k].api + "?op=disconnect", { method: "POST", credentials: "same-origin" }); } catch {}
     store.del(CLOUD[k].key); store.set("ht2-cloud-off", k); CS[k].state = "disconnected"; CS[k].reason = ""; sev(CLOUD[k].src + "_connect", "disconnect");
   }
+  // Sync (Raghavan, 2026-12-10): fetch the tracker now, and wherever it has a night, it replaces what was typed or
+  // edited by hand for that night. Nothing typed is dropped unless the tracker has that night.
+  let syncing = false;
+  const syncBtn = (cls = "ghost sm") => (cloudOn() ? btn(syncing ? "Syncing…" : `Sync ${cloud().name}`, "cloud-sync", cls) : "");
+  async function syncNow() {
+    const p = cloud(); if (!p || syncing || DEMO) return;
+    syncing = true; draw();
+    await cloudSync(true);
+    syncing = false;
+    if (!cloudOn()) { draw(); return toast(cs().reason === "reconnect" ? `Your ${p.name} connection expired. Connect it again.` : `Couldn't reach ${p.name}. Try again in a minute.`); }
+    const typed = typedNights(), replaced = typed.filter((n) => trackerNight(n.date));
+    if (replaced.length) store.set("ht2-nights", typed.filter((n) => !trackerNight(n.date)));
+    const t = trackerNight(todayKey());
+    if (draft && t) Object.assign(draft, { sleepMin: t.sleepMin, sleepSrc: t.src, sleepKnown: true, sleepEdit: false, sleepTouched: false, sleepSkip: false });
+    if (sheet === "night" && editNight && trackerNight(editNight.key)) closeSheet();
+    sev(p.src + "_sync", "manual", { replaced: replaced.length, today: !!t });
+    draw();
+    toast(t ? `Synced. Last night is from your ${p.name}: ${hm(t.sleepMin)}${replaced.some((n) => n.date === todayKey()) ? ", in place of what you typed" : ""}.`
+      : `Synced, but ${p.name} has no night for today yet. Open the ${p.name} app on your phone, then sync again.${replaced.length ? ` ${plural(replaced.length, "earlier night")} now use${replaced.length === 1 ? "s" : ""} ${p.name}.` : ""}`);
+  }
   function nights() {
     const by = new Map();
     for (const n of typedNights()) if (n.sleepMin != null) by.set(n.date, { ...n, src: n.src || "typed" });
@@ -1073,7 +1093,7 @@
   function sleepMini(t) {
     const n = t ? t.n : nightFor(todayKey());
     if (!n) return `<section class="mini" data-s="tab" data-v="week" data-go="week" title="See your week"><p class="hl">Last night's sleep</p><p class="mb none">–</p><p class="mt">${cloudOn() ? `Not synced yet. Open the ${esc(cloud().name)} app on your phone to sync it.` : cloudOff() ? `${esc(cloud().name)} disconnected.` : "Not logged yet."}</p>
-      <div class="mbtns">${cloud() && !cloudOn() && (S || DEMO || trackerOk()) ? btn(`${cloudOff() ? "Reconnect" : "Connect"} ${cloud().name}`, "cloud-connect", "ghost sm") : ""}${btn(cloud() ? "Or type it" : "Add it", "sleep-open", "ghost sm")}</div></section>`;
+      <div class="mbtns">${cloud() && !cloudOn() && (S || DEMO || trackerOk()) ? btn(`${cloudOff() ? "Reconnect" : "Connect"} ${cloud().name}`, "cloud-connect", "ghost sm") : ""}${syncBtn()}${btn(cloud() ? "Or type it" : "Add it", "sleep-open", "ghost sm")}</div></section>`;
     // the same "usual" as the break formula (the middle of your nights before these), to the nearest 5 min, so this box,
     // Today's reasons and the card never disagree (Anika: 29 here, 15 on Today, 10 on the card). When that middle is under
     // 7 h the formula uses a 7 h floor; this box still shows their own usual and adds "under 7 h" (Ethan: L1)
@@ -1082,7 +1102,7 @@
     const vs = d == null ? `learning your usual (${u.n} of ${u.need} nights)` : Math.abs(d) < 15 ? "about your usual" : `${hm(Math.abs(d))} ${d < 0 ? "less" : "more"} than usual`;
     const floorNote = fu != null && fu < 420 && sm < 420 ? " · under 7 h" : "";
     return `<section class="mini" data-s="tab" data-v="week" data-go="week" title="See your week"><p class="hl">Last night's sleep</p><p class="mb">${hm(sm)}</p><p class="mt">${esc(vs + floorNote)}</p>
-      <p class="ms">${srcLabel(n.src) ? `From your ${srcLabel(n.src)}` : DEMO ? "Sample night, made up" : "Typed by you"}${bandSrc(n.src) ? "" : ` · <button type="button" class="link sm" data-s="sleep-open">Change</button>`}</p></section>`;
+      <p class="ms">${srcLabel(n.src) ? `From your ${srcLabel(n.src)}` : DEMO ? "Sample night, made up" : "Typed by you"}${bandSrc(n.src) ? "" : ` · <button type="button" class="link sm" data-s="sleep-open">Change</button>${cloudOn() ? ` · <button type="button" class="link sm" data-s="cloud-sync">${syncing ? "Syncing…" : `Sync ${esc(cloud().name)}`}</button>` : ""}`}</p></section>`;
   }
   function studyMini() {
     // L10 (Ethan, day 1): the same "studied today" as Today's reasons and the card: sessions plus minutes outside Halftime
@@ -1550,11 +1570,11 @@
     const sleepBlock = d.sleepSkip
       ? `<p class="val">Left out</p><p class="fine">Halftime goes on time alone, and says so.</p>${btn("Add my sleep", "sleep-unskip", "ghost sm")}`
       : cloudOn() && !d.sleepKnown && !d.sleepTouched // the tracker hasn't synced last night: use the earlier nights, or type it
-        ? `<p class="val">Not synced yet</p><p class="fine">${cloudHint()}Until it does, Halftime uses your last nights.</p><div class="row">${btn("Type it instead", "sleep-type", "ghost sm")}${btn("Leave it out", "sleep-skip", "ghost sm")}</div>`
+        ? `<p class="val">Not synced yet</p><p class="fine">${cloudHint()}Until it does, Halftime uses your last nights.</p><div class="row">${syncBtn()}${btn("Type it instead", "sleep-type", "ghost sm")}${btn("Leave it out", "sleep-skip", "ghost sm")}</div>`
       : d.sleepKnown && !d.sleepEdit
-        ? `<p class="val">${sleepText(d.sleepMin)}</p><p class="fine">${d.sleepSrc === "whoop4" ? "From your WHOOP 4.0, synced in this browser." : d.sleepSrc === "fitbit" ? "From your Fitbit, through Google." : d.sleepSrc === "whoop" ? "From your WHOOP." : "You logged it this morning."}</p><div class="row">${bandSrc(d.sleepSrc) ? "" : btn("Change", "sleep-edit", "ghost sm")}${btn("Leave it out", "sleep-skip", "ghost sm")}</div>`
+        ? `<p class="val">${sleepText(d.sleepMin)}</p><p class="fine">${d.sleepSrc === "whoop4" ? "From your WHOOP 4.0, synced in this browser." : d.sleepSrc === "fitbit" ? "From your Fitbit, through Google." : d.sleepSrc === "whoop" ? "From your WHOOP." : "You logged it this morning."}</p><div class="row">${bandSrc(d.sleepSrc) ? "" : btn("Change", "sleep-edit", "ghost sm") + syncBtn()}${btn("Leave it out", "sleep-skip", "ghost sm")}</div>`
         : `<div class="stepper"><button type="button" data-repeat data-s="sleep-dec" aria-label="15 minutes less">−</button><p class="val" data-val="v-sleep" aria-live="polite">${sleepText(d.sleepMin)}</p><button type="button" data-repeat data-s="sleep-inc" aria-label="15 minutes more">+</button></div>${sleepTyper("v-sleep", d.sleepMin)}
-           <p class="fine">${cloudHint()}${from ? `Type it ${from}.` : "A rough guess is fine."} It's saved for today's Week.</p><div class="row">${cloud() && !cloudOn() ? btn(`Connect ${cloud().name}`, "cloud-connect", "ghost sm") : ""}${btn("Leave it out", "sleep-skip", "ghost sm")}</div>`;
+           <p class="fine">${cloudHint()}${from ? `Type it ${from}.` : "A rough guess is fine."} It's saved for today's Week.</p><div class="row">${cloud() && !cloudOn() ? btn(`Connect ${cloud().name}`, "cloud-connect", "ghost sm") : ""}${syncBtn()}${btn("Leave it out", "sleep-skip", "ghost sm")}</div>`;
     const forcedArm = Qs.get("arm") === "halftime" || Qs.get("arm") === "pomodoro" ? Qs.get("arm") : null, tm = d.timer || "halftime";
     const arm = forcedArm || (tm === "halftime" ? "halftime" : tm === "pick" ? null : "pomodoro");
     const tw = timerWork(tm, d.own), timerHelp = forcedArm ? `Test link: this session uses ${forcedArm === "pomodoro" ? "the fixed 25/5 timer" : "Halftime's timing"}.`
@@ -2209,7 +2229,7 @@
     return `<h2 class="sh-t" id="sheet-title">${esc(k === todayKey() ? "Last night" : `The night before ${dayLabel(k)}`)}</h2>
       <p class="sh-p">${tr ? `Your ${esc(srcName(tr.src) || "tracker")} says ${sleepText(tr.sleepMin)}. ` : ""}Set what you really slept. It's marked “edited” in Week and in your data, so it's clear it was changed.</p>
       <div class="stepper big2"><button type="button" data-repeat data-s="en-dec" aria-label="15 minutes less">−</button><p class="val" data-val="v-en" aria-live="polite">${sleepText(editNight.min)}</p><button type="button" data-repeat data-s="en-inc" aria-label="15 minutes more">+</button></div>${sleepTyper("v-en", editNight.min)}
-      <div class="col">${btn("Save", "en-save", "big")}${ed ? btn(tr ? `Use the ${esc(srcName(tr.src) || "tracker")}'s number again` : "Remove it", "en-del", "ghost") : ""}${btn("Cancel", "sheet-close", "ghost")}</div>`;
+      <div class="col">${btn("Save", "en-save", "big")}${ed ? btn(tr ? `Use the ${esc(srcName(tr.src) || "tracker")}'s number again` : "Remove it", "en-del", "ghost") : ""}${!tr ? syncBtn("ghost") : ""}${btn("Cancel", "sheet-close", "ghost")}</div>`;
   }
 
   // ---------- community, leaderboard and human support (2026-12-05, Raghavan's system design; adr-007). The server
@@ -2645,6 +2665,7 @@
       if (CLOUD[v] && CS[v].state !== "connected" && !S) { store.set("ht2-resume-start", Date.now()); return connectCloud(v); } // to Google or WHOOP and back to /v2?fitbit=… or ?whoop=…, then on to setup
       if (S) return go(home()); return startFlow();
     }
+    if (k === "cloud-sync") return syncNow();
     if (k === "cloud-connect") { if (S) return toast("Finish this session first."); if (!cloud()) return; closeSheet(); return connectCloud(band()); }
     if (k === "cloud-disconnect") { if (!cloud()) return; return openSheet("disconnect"); }
     if (k === "cloud-disconnect-yes") { const kk = band(), nm = cloud() && cloud().name; if (!CLOUD[kk]) return; closeSheet(); disconnectCloud(kk).then(() => { toast(`${nm} disconnected. Halftime can't read it any more.`); draw(); }); return; }
