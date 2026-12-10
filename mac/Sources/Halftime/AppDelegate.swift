@@ -102,6 +102,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenu
         NSApp.mainMenu = buildMainMenu()
         buildStatusItem()
         UNUserNotificationCenter.current().delegate = self
+        if !testing { // a click that a second launch of Halftime received instead of us (SingleInstance.swift)
+            DistributedNotificationCenter.default().addObserver(forName: SingleInstance.clickName, object: nil, queue: .main) { [weak self] n in
+                guard let self, let a = n.userInfo?["action"] as? String, SingleInstance.actions.contains(a) else { return }
+                self.notificationClicked(a, category: n.userInfo?["category"] as? String ?? "")
+            }
+        }
         registerCategories()
         if !testing { reportPermission(asked: false) } // /v2 says plainly when notifications are off (2026-12-01)
 
@@ -440,12 +446,16 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenu
     }
 
     func userNotificationCenter(_ center: UNUserNotificationCenter, didReceive response: UNNotificationResponse, withCompletionHandler done: @escaping () -> Void) {
-        let a = response.actionIdentifier
-        let cat = response.notification.request.content.categoryIdentifier
-        main.run("notifyClick", ["action": ["take", "keep", "nudge-break", "nudge-back"].contains(a) ? a : a == UNNotificationDefaultActionIdentifier ? "open" : "other",
+        notificationClicked(response.actionIdentifier == UNNotificationDefaultActionIdentifier ? "open" : response.actionIdentifier,
+                            category: response.notification.request.content.categoryIdentifier)
+        done()
+    }
+
+    /// A notification click: our own, or one a second launch of Halftime passed on (SingleInstance.swift).
+    func notificationClicked(_ a: String, category cat: String) {
+        main.run("notifyClick", ["action": ["take", "keep", "nudge-break", "nudge-back", "open"].contains(a) ? a : "other",
                                  "kind": cat == "cue" || cat == "nudge" ? cat : "break_over"])
         handleNotificationAction(a)
-        done()
     }
 
     func handleNotificationAction(_ action: String) {

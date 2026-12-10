@@ -46,6 +46,8 @@ WEB=$(python3 -c "import json;print(json.load(open('$OUT/report.json')).get('web
 sleep 8
 for i in $(seq 1 6); do ps -o %cpu=,rss= -p "$APP" -p "$WEB" 2>/dev/null | tr '\n' ' '; echo; sleep 5; done > "$OUT/idle.txt"
 wait $APP 2>/dev/null || true
+# forget this test copy, so a notification click opens the installed Halftime, not this one (2026-12-10)
+"/System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister" -u "$HERE/dist/Halftime.app" >/dev/null 2>&1 || true
 python3 - "$OUT" <<'PY'
 import json, sys
 out = sys.argv[1]

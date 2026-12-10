@@ -3,7 +3,14 @@
 import AppKit
 
 let app = NSApplication.shared
-let appDelegate = AppDelegate()
-app.delegate = appDelegate
-app.setActivationPolicy(.regular)
-app.run()
+if let first = SingleInstance.other() { // Halftime is already running: hand over to it and quit (SingleInstance.swift)
+    let handover = SecondLaunch(first: first)
+    app.delegate = handover
+    app.setActivationPolicy(.accessory) // no Dock icon or menu bar clock for the moment it runs
+    app.run()
+} else {
+    let appDelegate = AppDelegate()
+    app.delegate = appDelegate
+    app.setActivationPolicy(.regular)
+    app.run()
+}
