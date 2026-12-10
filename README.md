@@ -1,139 +1,278 @@
 # Halftime (Cognitive Performance Agent)
 
-Halftime answers one question for students and athletes: **"Should I keep going, or take a break?"** It times your study on your Mac, reads last night's sleep from your WHOOP or Fitbit, plans the session with you, and suggests breaks with their reasons. Plain code computes every score; four AI agents choose, explain and moderate, and a boundary guardrail in code checks everything they produce before anyone sees it. A BINF 4070 project, Columbia, fall 2026. A wellness tool, not medical advice.
+**Halftime answers one question for students and athletes: "Should I keep going, or take a break?"**
 
-## System design
+It times your study on your Mac, reads last night's sleep from your WHOOP or Fitbit, helps you plan the session, and suggests breaks with the reason and the research behind each one. When it doesn't know enough, it says "not enough data yet" instead of guessing.
+
+A BINF 4070 project (Columbia, fall 2026). A wellness tool, not medical advice.
+
+- **Live site:** https://halftime-study.vercel.app (invite-only sign-in)
+- **Try it with made-up data, no sign-in:** https://halftime-study.vercel.app/v2?demo=week (a sample fortnight, labelled synthetic)
+- **Mac app:** `curl -fsSL https://halftime-study.vercel.app/mac/install.sh | bash` (see [mac/GUIDE.md](mac/GUIDE.md))
+
+---
+
+## In one picture
 
 ```mermaid
 flowchart TD
-    subgraph IN["1. Inputs"]
+    subgraph IN["1. What goes in"]
         WATCH["Sleep tracker<br/>WHOOP or Fitbit · Sync button"]
         MAC["Mac signals<br/>time away · distraction apps"]
-        TAPS["Your taps<br/>tiredness · Busy / Not tired · check-in"]
-        TYPED["Typed by you<br/>free until · study outside Halftime · edited nights"]
+        TAPS["Your taps<br/>how tired · Busy / Not tired · check-in"]
+        TYPED["Typed by you<br/>free until · other study · fixed nights"]
     end
 
-    subgraph APPS["2. Apps"]
-        MACAPP["Halftime for Mac<br/>menu bar · notifications · one copy at a time"]
-        WEBAPP["Halftime screens /v2<br/>Today · Week · Leaderboard"]
-        CHROME["Halftime for Chrome<br/>optional, off by default"]
+    subgraph APPS["2. Where you use it"]
+        MACAPP["Halftime for Mac<br/>menu bar · notifications"]
+        WEBAPP["Halftime screens<br/>Today · Week · Leaderboard"]
     end
 
-    subgraph DECIDE["3. Decision engine (plain code, on your Mac)"]
-        PLANNER["Session planner<br/>plain code · builds and scores 2–4 plans"]
-        SIGNAL["Break score<br/>plain code · formula break-v2.1"]
-        POLICY["Break rules<br/>plain code · when, how long, how often"]
-        EVIDENCE["Evidence finder<br/>plain code · research + your history"]
+    subgraph DECIDE["3. Decision engine: plain code, no AI"]
+        PLANNER["Session planner<br/>builds and scores 2–4 plans"]
+        SIGNAL["Break score<br/>formula break-v2.1"]
+        POLICY["Break rules<br/>when, how long, how often"]
+        EVIDENCE["Evidence finder<br/>research + your own history"]
     end
 
-    subgraph AI["4. AI agents"]
-        PLANAGENT["🤖 Plan Agent<br/>AI agent with tools · picks the plan, opt-in"]
-        INSIGHT["🤖 Insight Agent<br/>AI agent · session summary, opt-in"]
-        MOD["🤖 Moderation Agent<br/>AI agent · checks each chat message"]
-        REVIEW["🤖 Daily Review Agent<br/>AI agent · reads the day's chat, acts"]
+    PLANAGENT["🧭 Plan Agent<br/>THE AI AGENT · uses tools, picks the plan"]
+
+    subgraph AIHELP["4. AI helpers: one AI step inside a fixed workflow"]
+        WRITER["AI summary writer<br/>after a session"]
+        SCREEN["AI message screener<br/>each chat message"]
+        REVIEWER["AI chat reviewer<br/>once a day"]
     end
 
-    GUARD["Boundary guardrail<br/>plain code · checks every AI output, fails closed"]
+    GUARD["🛡️ Guardrail<br/>plain code · checks every AI answer · blocks if unsure"]
 
     subgraph LOOP["5. Feedback loop"]
         CARD["Break card"]
         CHOICE["Your choice"]
-        CHECKIN["After-session check-in"]
-        LEARN["Threshold learns"]
+        CHECKIN["Check-in after the session"]
+        LEARN["Your threshold adjusts"]
     end
 
     subgraph BACK["6. Backend"]
-        API["Server functions<br/>Vercel /api"]
-        AUTH["Google sign-in<br/>invite only"]
-        DB[("Supabase<br/>events · profiles · chat")]
+        API["Server functions<br/>Vercel"]
+        DB[("Database<br/>Supabase")]
     end
 
-    subgraph STUDENT["7. Student features"]
-        SUPPORT["Human support<br/>Columbia CPS 24/7"]
-        LB["Leaderboard | Community<br/>points · chat"]
+    subgraph STUDENT["7. For students"]
+        SUPPORT["Talk to a person<br/>Columbia CPS 24/7"]
+        LB["Leaderboard | Community"]
     end
 
-    ADMIN["8. Developer view /admin"]
+    ADMIN["8. Team view /admin"]
 
     WATCH --> API --> WEBAPP
     MAC --> MACAPP --> WEBAPP
-    CHROME -.-> MACAPP
     TAPS --> WEBAPP
     TYPED --> WEBAPP
     WEBAPP --> PLANNER
     SIGNAL --> PLANNER
     PLANNER -->|scored plans| PLANAGENT --> GUARD
-    PLANNER -->|AI off or check failed: best score| WEBAPP
+    PLANNER -->|AI off or blocked: best score wins| WEBAPP
     WEBAPP --> SIGNAL --> POLICY --> CARD
     EVIDENCE --> CARD
     CARD --> CHOICE --> CHECKIN --> LEARN --> POLICY
-    CHECKIN -->|session saved| INSIGHT --> GUARD
+    CHECKIN --> WRITER --> GUARD
+    LB --> SCREEN --> GUARD
+    DB --> REVIEWER --> GUARD
     GUARD --> WEBAPP
-    WEBAPP <--> API
-    AUTH -.-> API
-    API <--> DB
-    LB --> MOD --> GUARD
-    DB --> REVIEW --> GUARD --> ADMIN
+    GUARD --> ADMIN
+    WEBAPP <--> API <--> DB
     DB --> LB
     WEBAPP --> SUPPORT
-    MOD -.->|sounds like self-harm| SUPPORT
-    DB --> ADMIN
+    SCREEN -.->|sounds like self-harm| SUPPORT
 
-    classDef agent fill:#EDE4FF,stroke:#6B3FD4,stroke-width:2px,color:#2A1260
+    classDef agent fill:#FFE8C7,stroke:#C25E00,stroke-width:4px,color:#4A2300
+    classDef aihelp fill:#EDE4FF,stroke:#6B3FD4,stroke-width:2px,color:#2A1260
     classDef code fill:#E3F4EC,stroke:#0F5E46,stroke-width:2px,color:#0B3A2C
-    class PLANAGENT,INSIGHT,MOD,REVIEW agent
-    class PLANNER,SIGNAL,POLICY,EVIDENCE,GUARD code
+    classDef guard fill:#FDE2E2,stroke:#B42318,stroke-width:3px,color:#5A0E0A
+    class PLANAGENT agent
+    class WRITER,SCREEN,REVIEWER aihelp
+    class PLANNER,SIGNAL,POLICY,EVIDENCE code
+    class GUARD guard
 ```
 
-**Key:** purple boxes are **AI agents** (they use a language model). Green boxes are **plain code** that computes, decides or checks (no AI). Everything else is an input, an app, storage or a feature.
+**Colour key**
 
-**Workflow and agent.** Most of Halftime is a workflow: fixed steps in code (inputs → break score → break rules → card). The **Plan Agent** is the one part that acts as an agent: when you open New session it decides which tools to call (your sleep, today so far, your free time, your last two weeks, the scored plans), then picks a plan and says why. It never computes a score (CLAUDE.md rule 3): code builds and scores the plans, the agent chooses among them, and the guardrail checks the choice.
+| Colour | What it is |
+|---|---|
+| 🟧 **Orange, thick border** | **The AI agent.** The Plan Agent decides for itself which information to look up, then makes a choice. |
+| 🟪 **Purple** | **AI helpers.** One AI step at a fixed point in a workflow. They write, screen or review; they don't decide what to do next, so we don't call them agents. |
+| 🟩 **Green** | **Plain code.** All maths and every rule. No AI. |
+| 🟥 **Red** | **The guardrail.** Plain code that checks every AI answer before anyone sees it. |
+| ⬜ Others | Inputs, apps, storage and features. |
 
-### What each box does
+---
 
-**1. Inputs**
-- **Sleep tracker:** last night's sleep, wake time and overnight HRV from a connected WHOOP or Fitbit. **Sync** (on Today, Week, the setup screen and a night's sheet) fetches it now and replaces a night you typed with the tracker's.
-- **Mac signals:** time since your last keyboard or trackpad input, screen lock and sleep (5+ minutes away is a break), and minutes with an app you marked as distracting in front. Never keys, screens or websites.
-- **Your taps:** a 1–5 tiredness rating, "Busy right now / Not tired yet" after Not now, focus after a break, and the after-session check-in.
-- **Typed by you:** "Free until" on the setup screen (when your next thing starts; the planner's calendar until a calendar is connected), study done outside Halftime today, and corrections to past nights (marked "edited").
+## The AI agent vs the AI helpers
 
-**2. Apps**
-- **Halftime for Mac:** the menu bar clock, notifications, Pause / Resume, and the away and distraction-app watchers. Only one copy runs: a second launch (for example from a notification click) hands the click to the running one and quits.
-- **Halftime screens (`/v2`):** every screen, inside the Mac app: Today, the setup screen with the suggested plan, the live session, Week, Leaderboard (with a Community tab) and Settings. Support (Columbia counseling, 988) is one tap away from the Halftime menu and Settings.
-- **Halftime for Chrome:** splits browser time into social, video and chat for a team test. Off unless turned on.
+Most of Halftime is a **workflow**: the same fixed steps every time (inputs → break score → break rules → card). An **agent** is different: it chooses its own steps.
 
-**3. Decision engine (plain code, on your Mac)** (`site/assets/plan.js`, `break.js`, `v2.js` and `evidence.js`)
-- **Session planner:** builds 2–4 plans (lengths that fit before your next thing, your usual length, a shorter one; "start after your next thing" when the time is too short; "stop for tonight" late after a short night or a long day). It simulates each one minute by minute with the break formula and scores it 0–100: minutes count less when you're tired or past your usual length; break time, study past the break point, minutes after 11 pm, a day past 4 hours of study and a tight fit cost points.
-- **Break score:** 0.60 × study clock + 0.15 × sleep pressure + 0.10 × tiredness + 0.10 × studied today + 0.05 × HRV drop (formula `break-v2.1`, from the research in the wiki).
-- **Break rules:** suggest a break when the score reaches your threshold, never before 15 minutes and never in the last 10 minutes (the planned end is the break), ask again once, "Busy" asks in 10 minutes, Stop for tonight late at night, length 10, 15 or 20 minutes, and time away rests less than a real break.
-- **Evidence finder:** adds "Why it helps" to the card from a checked list of studies (it can't invent a source), plus your own history. "See why" lists every input and what it adds.
+### 🧭 The Plan Agent (the one AI agent)
 
-**4. AI agents** (OpenAI; each one's output goes through the guardrail)
-- **Plan Agent:** opt-in ("AI study planner" in Settings). Gets derived numbers only (last night's minutes, today's study minutes, hours awake, your 1–5 rating, minutes free, your usual session length, break counts, the scored plans), never a name, email, notes or an event's title. It calls tools to look them up, then `choose_plan`. At most 6 turns. Off, offline or rejected: the best-scoring plan with reasons written in code.
-- **Insight Agent:** opt-in. Gets a session's numbers only and writes "what went well / what to try".
-- **Moderation Agent:** checks every community message and username before it appears. Self-harm wording isn't posted; you're shown support instead.
-- **Daily Review Agent:** once a day, reads the last 24 hours of chat as a conversation. It hides targeting and spam (never deletes) and reports to the team in `/admin`.
+When you tap **Start studying**, the setup screen shows a **Suggested plan**, for example *"1 h 30 min, a break around minute 34 · 100 of 100"*.
 
-**Boundary guardrail** (plain code, `site/api/_guard.js`; adversarial tests in `tools/qa/guard-test.mjs` and `agent-test.mjs`). Not an instruction to the model: code that runs on every answer and drops it if any check fails, or if a check can't run.
-- **Plan Agent:** the pick must be one of the plans, within 15 points of the best, chosen after looking at them. Every number in its reasons must come from a tool it actually called; it may mention sleep, free time, tiredness or history only if it looked them up; no medical words, links or heart rate; the moderation model must pass the text.
-- **Insight Agent:** every number from the session, nothing medical or off-topic, no links, then moderation.
-- **Daily Review Agent:** only real message ids and allowed actions; its notes for `/admin` lose links, emails, phone numbers and medical words.
+1. **Code builds the options.** `site/assets/plan.js` makes 2–4 plans (for example 90 min, 60 min, "start after your next thing", or "stop for tonight"). It runs each one minute by minute through the break formula and gives it a score out of 100.
+2. **The agent looks things up and chooses.** It has six tools: `get_sleep`, `get_today`, `get_calendar` (your "Free until" time), `get_history` (your last 2 weeks), `get_plans` and `choose_plan`. It decides which of the first four to call, must call `get_plans`, and finishes by calling `choose_plan` with one plan and 1–3 reasons. It gets at most 6 turns.
+3. **The guardrail checks the choice** (see below). If anything fails, you get the best-scoring plan with reasons written by code.
 
-**5. Feedback loop**
-- **Break card:** "Consider a break?", with the length, its reason, the evidence and See why.
-- **Your choice:** Start break, Not now (Busy or Not tired yet), or Looks wrong.
-- **After-session check-in:** "Were you in a better place to study in this session?" and "Did the breaks come at the right time?" (Too soon … Spot on … Too late).
-- **Threshold learns:** the timing answer moves your threshold by up to ±0.04 within 0.25–0.60; "Not now" taps and early breaks nudge it if you skip it. The planner scores with the same threshold, so it learns too.
+The agent **never computes a score or invents a plan**. Code makes the numbers; the agent only picks among them and explains. It's opt-in: **Settings → AI study planner**, off by default.
 
-**6. Backend**
-- **Server functions (`site/api`, on Vercel, 12 at most):** sign-in, tracker connections, analytics, the AI agents (`insight.js` runs the Insight and Plan agents), community and leaderboard, Delete my data.
-- **Google sign-in:** invite only. Your name and email are kept in a profile only if you agree to share.
-- **Supabase:** events, profiles, usernames, chat and issues. The tables are locked; only server functions holding a server key can use them.
+### 🟪 The AI helpers (not agents)
 
-**7. Student features**
-- **Human support:** Columbia's Counseling and Psychological Services, **212-854-2878, answered 24/7**, plus in-person hours, 988 and 911.
-- **Leaderboard | Community:** one tab with two tabs at the top. Points: 1 per 12 minutes of Halftime study, up to 10 a day; +2 for taking a suggested break; streaks add 10% a day up to double; ranked weekly by username, real testers only. Community: one global chat, one message an hour, no notifications, guarded by the Moderation and Daily Review agents. For people who share.
+| Name | What it does | Why it's not an agent |
+|---|---|---|
+| **AI summary writer** | After a session (opt-in), turns that session's numbers into "what went well / what to try next". | One fixed call; it only writes text. |
+| **AI message screener** | Checks every community message and username with OpenAI's moderation model before it appears. | A classifier: it labels text, and code decides what happens. |
+| **AI chat reviewer** | Once a day, reads the last 24 hours of chat together, flags targeting, spam or someone who may be struggling. Code hides flagged messages (never deletes) and reports to the team. | Runs on a timer with a fixed job; code acts on its labels. |
 
-**8. Developer view (`/admin`):** people, sessions, issues, the daily chat review, the study comparison, installs and access requests, for admins only.
+### 🛡️ The guardrail (`site/api/_guard.js`)
+
+The guardrail isn't an instruction to the AI ("please be safe"). It's code that runs on every answer and throws the answer away if any check fails, or if a check can't run.
+
+- **Plan Agent:**
+  - The pick must be a real plan, within 15 points of the best, chosen after looking at the plans.
+  - Every number must come from a tool it actually called.
+  - It may mention sleep, free time, tiredness or history only if it looked them up.
+- **AI summary writer:** every number must come from that session, it can't mention anything it wasn't sent, and it can't use medical words.
+- **AI chat reviewer:** only real message ids and allowed actions; its notes for the team lose links, emails, phone numbers and medical words.
+- **All of them:** no medical words, no links, and the text must pass the moderation model.
+
+---
+
+## How a break is suggested (plain code)
+
+**Break score** (formula `break-v2.1`, in `site/assets/break.js`):
+
+> score = 0.60 × study clock + 0.15 × sleep pressure + 0.10 × how tired you say you are + 0.10 × studied today + 0.05 × HRV drop
+
+Each part goes from 0 (no sign of tiredness) to 1. The **study clock** runs faster after a short night or late at night. When the score reaches **your threshold** (it starts at 0.40), Halftime suggests a break. Each weight comes from the research summarised in the wiki (`Wiki/…/12-research/break-decision-formula.md`).
+
+**Break rules** (`site/assets/v2.js`):
+- Never a break before 15 minutes.
+- Never a break in the last 10 minutes: the planned end is your break.
+- "Not now" asks once more, 15 minutes later; "Busy" asks again in 10.
+- Breaks last 10, 15 or 20 minutes, longer when you're more tired.
+- Late at night, "Stop for tonight" replaces "take a break".
+- 5+ minutes away from the Mac counts as a break, but rests you less than a real one.
+
+**Evidence finder** (`site/assets/evidence.js`): each card says *why*. It shows one research finding picked from a fixed, checked list (so it can't invent a study) with its link, plus your own history ("2 of 3 times after a suggested break, your focus was better"). **See why** lists every input and how much it added.
+
+**Learning:** after each session you say whether the breaks came too soon, spot on or too late. Your threshold moves by up to 0.04 within 0.25–0.60. The planner uses the same threshold, so it learns too.
+
+---
+
+## Data
+
+### Real or simulated?
+
+| | Where it comes from |
+|---|---|
+| **Real** | Sleep, wake time and overnight HRV from WHOOP (WHOOP API) or Fitbit (Google Health API); your study minutes; Mac idle time and screen lock; your taps and check-ins. |
+| **Simulated, always labelled** | The sample fortnight (`/v2?demo=week`) and the "Try Halftime" card on the landing page. Both say "synthetic". |
+| **Typed** | "Free until" stands in for a calendar for now. Reading Google Calendar is planned but needs a team decision and a consent update. |
+
+### What we collect, and what we never collect
+
+- **Kept on your Mac:** your sessions, nights and settings.
+- **Sent to the team, only if you agree when you join:** events (counts and minutes), your username, daily study minutes for the leaderboard, and community messages.
+- **Sent to OpenAI:**
+  - Only if you turn on an AI feature: derived numbers such as "330 min sleep, 60 min studied today, 50 min free".
+  - Also chat text, for screening, if you post in the community.
+- **Never collected:** keystrokes, screenshots, websites, message contents from other apps, or location.
+- **Never sent to OpenAI:** your name, email or notes.
+
+**Delete my data** in Settings removes everything the team holds about you.
+
+---
+
+## Safety
+
+- **Wellness, not medicine:** no diagnosis words anywhere (the guardrail blocks them in AI text too).
+- **Honest uncertainty:** with too little data it says "not enough data yet" (for example, patterns need 3 sessions, and Week's usual night needs 7 nights) instead of guessing.
+- **A human when it matters:**
+  - **Support** puts Columbia's counseling line (212-854-2878, 24/7), 988 and 911 one tap away.
+  - Chat that sounds like self-harm isn't posted; you're shown support instead.
+- **Privacy by design:** the database tables are locked; only server functions holding a server key can read them. Sign-in is invite-only.
+
+### Where Halftime may be wrong
+
+- The weights in the break formula are design choices from the research, not fitted to our users yet.
+- Sleep comes from consumer trackers. They estimate sleep, they don't measure it like a sleep lab.
+- Being away from the Mac isn't always rest (a phone call isn't a break), and studying on paper looks like being away.
+- The planner's scores compare plans with each other; "100" means "best of these options now", not "perfect".
+- The AI picks only among code-made plans, and is checked. If you turn the AI off, everything still works.
+
+---
+
+## Evaluation
+
+- **Automated tests (run them yourself, below):**
+  - About 330 logic checks: the break formula's worked examples, the planner, the Plan Agent's tool loop with a scripted model, and 22 + 15 adversarial guardrail cases (invented numbers, diagnoses, links, prompt-injected output, toxic wording, moderation down).
+  - The Mac app's self-test: 215 checks of every screen.
+- **Halftime vs a fixed timer:** "Pick for me" randomly gives a session Halftime's timing or a fixed 25/5 timer, so the team can compare focus and finishing rates in `/admin`.
+- **Your feedback:** after each session, "Were you in a better place to study?" and "Did the breaks come at the right time?" (that answer also tunes your threshold).
+- **Synthetic testers:** six personas (pre-med, D1 athlete, privacy-minded grad student, student with ADHD, thesis writer, rower with a WHOOP) tested every major screen (`ICP testing/`).
+- **AI pass rate:** the server logs only pass/fail and the reason for each AI answer (never the text), so we can see how often the guardrail blocks the AI.
+
+---
+
+## A demo task to try
+
+1. Open the sample: https://halftime-study.vercel.app/v2?demo=week.
+2. **Today** shows when your first break will come and why (for example "46 min, sooner because of sleep debt"). Tap **How it's worked out** to see every input.
+3. **Week:** an outlined bar is a shorter night (45+ min under your usual). Tap a day to see its night, its sessions and how it went; "How your sleep affects your studying" compares days after shorter and usual nights.
+4. On the landing page's **Try Halftime** card, change "Your last 3 nights" from "About my usual" to "2 h less": the break comes sooner and the reason changes.
+5. Signed in on the Mac: **Start studying** → see the **Suggested plan** → set **Free until** to 40 minutes from now, and the plans shrink to fit.
+
+---
+
+## Run it yourself
+
+**Needs:** Node 18+; macOS with the Xcode Command Line Tools for the Mac app.
+
+```bash
+# 1. Every logic test (no accounts or network needed)
+bash tools/qa/run-all.sh
+
+# 2. The site and screens locally, with the same security headers as production
+node tools/site/serve.mjs 3007          # then open http://127.0.0.1:3007/v2?demo=week
+
+# 3. The Mac app from source, and its self-test (215 checks)
+cd mac && ./build.sh                    # builds, signs ad hoc, installs, opens
+cd mac && ./test.sh
+```
+
+**Server settings** (Vercel environment variables; names only, never commit values):
+- `OPENAI_API_KEY` and `OPENAI_MODEL` (AI features)
+- `SUPABASE_URL`, `SUPABASE_KEY` and `HALFTIME_DB_KEY` (database)
+- `GOOGLE_OAUTH_CLIENT_ID` and `GOOGLE_OAUTH_CLIENT_SECRET` (sign-in)
+- `WHOOP_CLIENT_ID` and `WHOOP_CLIENT_SECRET`, plus the `GOOGLE_HEALTH_*` variables (trackers)
+- `VAPID_*` (notifications)
+- `CRON_SECRET` (daily chat review)
+- `ALLOWED_EMAILS` (invite list)
+
+The database schema is `tools/site/supabase.sql`. Deploying: [tools/site/README.md](tools/site/README.md).
+
+### Where things are
+
+| Path | What's there |
+|---|---|
+| `site/assets/break.js` | The break formula |
+| `site/assets/plan.js` | The session planner (plans and scores) |
+| `site/assets/evidence.js` | The evidence finder |
+| `site/assets/v2.js` | Every screen and the break rules |
+| `site/api/_agent.js` | The Plan Agent: tools and loop |
+| `site/api/_guard.js` | The guardrail |
+| `site/api/insight.js` | AI endpoint (Plan Agent + AI summary writer) |
+| `site/api/review.js` | AI chat reviewer |
+| `site/api/_moderate.js` | AI message screener |
+| `site/api/community.js` | Leaderboard and chat |
+| `mac/` | The Mac app (Swift) |
+| `tools/qa/` | Tests |
+| `Wiki/` | Research, decisions (ADRs) and the project log |
 
 Team: Heramb Chaudhari · Raghavan Vaidhyaraman · Alexa Kafka · Yulee Kang.

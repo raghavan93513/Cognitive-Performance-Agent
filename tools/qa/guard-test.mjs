@@ -12,7 +12,7 @@ const inp = cleanInputs({ planned_min: 60, studied_min: 52, breaks: 1, suggested
 const good = { went_well: ["You studied 52 of your 60 planned minutes."], try_next: ["Take the suggested break when it comes up."] };
 const ans = (w, t = "Take the suggested break when it comes up.") => ({ went_well: [w], try_next: [t] });
 
-// Insight Agent: grounded, safe answers pass; everything else falls back to the code-built summary
+// AI summary writer: grounded, safe answers pass; everything else falls back to the code-built summary
 ok("insight: a grounded, kind answer passes", (await guardInsight(good, inp, { moderateImpl: fine })).ok);
 const cases = [
   ["an invented number", ans("You studied 75 minutes, great work."), "number"],
@@ -30,7 +30,7 @@ ok("insight: toxic wording is stopped by moderation", (await guardInsight(good, 
 ok("insight: self-harm wording is stopped by moderation", (await guardInsight(good, inp, { moderateImpl: harm })).why === "moderation");
 ok("insight: moderation down means stopped (fails closed)", (await guardInsight(good, inp, { moderateImpl: down })).why === "unmoderated");
 
-// Daily Review Agent: what reaches /admin
+// AI chat reviewer: what reaches /admin
 ok("admin: a plain summary passes", guardAdminText("A quiet day: 12 messages about exams, nothing to act on.") !== "");
 for (const [name, s] of [["a link", "Lots of spam linking to cheap-essays.com today."], ["an email", "User asked people to write to maya@example.com."],
   ["a phone number", "Someone posted 212-555-0147 in the chat."], ["medical words", "One person seems to have depression."], ["empty", ""], ["too long", "x".repeat(301)]])
