@@ -348,7 +348,7 @@ class Tab {
     if (/fonts\.(googleapis|gstatic)\.com$/.test(u.hostname) || u.pathname === '/sw.js') return this.send('Fetch.failRequest', { requestId, errorReason: 'BlockedByClient' });
     if (!u.pathname.startsWith('/api/')) return this.send('Fetch.continueRequest', { requestId });
     const op = u.searchParams.get('op') || '', name = u.pathname.slice(5), post = request.method !== 'GET';
-    if (name === 'community' && op === 'board' && !post) return this.send('Fetch.continueRequest', { requestId }); // the labelled sample players
+    if (name === 'community' && op === 'board' && !post) return this.send('Fetch.continueRequest', { requestId }); // the real board (empty signed out)
     let body = { ok: true };
     if (this.stub === 'signed') {
       if (name === 'me' && !op) body = STUB_ME;

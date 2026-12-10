@@ -326,7 +326,7 @@
   let pushOpen = Qs.get("from") === "push" && /^(suggest|pomo_break)/.test(Qs.get("k") || "");
   // Community and Support left the tab bar (Heramb, 2026-12-07). Support is still a page, from the Halftime menu and
   // Settings → Talk to someone, so the 988 and Columbia counseling numbers stay one tap from anywhere.
-  const TABS = ["today", "week", "board", "support"];
+  const TABS = ["today", "week", "board", "community", "support"]; // community: the second tab inside Leaderboard (2026-12-10)
   const tabView = () => TABS.includes(view);
   const SHARE_TABS = []; // the leaderboard is for everyone now (2026-12-07)
   const home = () => (!S ? "today" : S.phase === "checkin" ? "checkin" : S.brk ? "break" : "live");
@@ -1141,7 +1141,7 @@
   // after the first session, one at a time (Heramb, 2026-12-08): what used to sit in front of it. Settings has both too.
   function laterAsk() {
     if (S || !logList().length) return "";
-    if (nameAsk()) return `<section class="note" data-attn="v2-name-ask"><h2>Want to show up on the Board?</h2><p>Pick a username. Others see it instead of your name, and the sessions you've already shared still count.</p><div class="row">${btn("Pick a username", "name-open", "ghost sm")}${btn("Not now", "name-later", "ghost sm")}</div></section>`;
+    if (nameAsk()) return `<section class="note" data-attn="v2-name-ask"><h2>Want to show up on the Leaderboard?</h2><p>Pick a username. Others see it instead of your name, and the sessions you've already shared still count.</p><div class="row">${btn("Pick a username", "name-open", "ghost sm")}${btn("Not now", "name-later", "ghost sm")}</div></section>`;
     if (MAC && !store.get("ht2-apps-asked", false)) return `<section class="note" data-attn="v2-apps-ask"><h2>Do some apps pull you away?</h2><p>Pick them, and minutes in them won't count as study. Optional.</p><div class="row">${btn("Pick apps", "apps-open", "ghost sm")}${btn("Not now", "apps-later", "ghost sm")}</div></section>`;
     return "";
   }
@@ -2277,9 +2277,11 @@
   async function loadBoard() { const r = await cfetch("board").catch(() => null); COMM.boardErr = !(r && r.ok); if (r && r.ok) COMM.board = r; if (view === "board") draw(); }
   const notShared = (what) => `<section class="note"><h2>For people who share with the team</h2><p>${what} uses what you share. You chose to use Halftime without sharing, so nothing about you leaves ${here}. To join, turn on <b>Share with the team</b> in Settings.</p><div class="row">${btn("Open Settings", "privacy", "ghost sm")}</div></section>`;
   const offNote = `<section class="note"><h2>Not connected here</h2><p>This copy of Halftime isn't connected to the team's database, so the community and leaderboard are empty.</p></section>`;
-  // Community is one row at the bottom of Board (Heramb, 2026-12-09), so it opens as a page with "‹ Board"
+  // Leaderboard | Community (Raghavan, 2026-12-10: "add it to the Leaderboard section and keep two tabs there"): one
+  // tab in the bar, two tabs at the top of the page
+  const lbTabs = (on) => `<div class="seg" role="tablist" aria-label="Leaderboard or community">${[["board", "Leaderboard"], ["community", "Community"]].map(([v, t]) => `<button type="button" role="tab" aria-selected="${on === v}" data-s="tab" data-v="${v}">${t}</button>`).join("")}</div>`;
   function drawCommunity() {
-    const head = `<header class="sub"><button type="button" class="back" data-s="community-back">‹ Board</button><span>One room for everyone</span></header><h1 class="title">Community</h1>
+    const head = `${topbar("One room for everyone")}${lbTabs("community")}<h1 class="title">Community</h1>
       <p class="fine">One message an hour each. Messages stay. No notifications. Every message is checked by AI before it's posted, and an AI reviews the day's chat once a day; anything harmful is hidden.</p>`;
     if (DEMO) return head + `<p class="lead">The community is live for signed-in testers, not in the sample week.</p>`;
     if (!joined()) return head + notShared("The community");
@@ -2305,29 +2307,22 @@
     sev("chat_post", r.why || "server"); draw();
   }
   function drawBoard() {
-    const head = `${topbar("Points for studying with Halftime")}<h1 class="title">Leaderboard</h1>`;
+    const head = `${topbar("Points for studying with Halftime")}${lbTabs("board")}<h1 class="title">Leaderboard</h1>`;
     const rules = `<details class="card"><summary><b>How points work</b></summary><ul class="clist">
       <li><b>1 point per 12 minutes</b> you study in a Halftime session, up to <b>10 a day</b> (2 hours). Study outside Halftime doesn't count.</li>
       <li><b>+2</b> on a day you take a break Halftime suggests.</li>
       <li><b>Streaks:</b> a day with 25+ minutes keeps your streak. Each day in a row adds 10% to that day's points, up to <b>double</b> from day 11. Missing a day ends the streak, not your points.</li>
       <li>Ranked by <b>this week</b> (Monday to Sunday). Only usernames are shown.</li></ul></details>`;
-    // the way to the community chat (Heramb, 2026-12-09: back on Board, quietly): one row like Settings', last on the page
-    const chat = `<div class="rows brd-more"><button type="button" class="srow" data-s="community-open"><span><b>Community chat</b><small>One room for everyone in the test</small></span><em aria-hidden="true">›</em></button></div>`;
     const b = COMM.board;
-    if (!b) return head + `<p class="fine">${COMM.boardErr ? "Couldn't load the leaderboard. Check the connection; it tries again in a minute." : "Loading…"}</p>` + rules + chat;
-    // synthetic players are always labelled (ground rule 6)
-    const smpN = b.rows.filter((r) => r.sample).length;
-    const smpNote = smpN ? `<p class="fine">Players marked <span class="smp">sample</span> are made up: ${smpN} synthetic Columbia students with different study habits, there to show how the board works. They aren't real people.${b.signedOut ? " Sign in to see real testers too." : ""}</p>` : "";
-    const notOn = !b.you && !b.signedOut ? `<p class="lead">${DEMO ? "This is the sample week, so you're not on the board." : joined() && !COMM.username && !COMM.off ? `Pick a username to show up on the board. Sessions you've already shared still count. ${btn("Pick a username", "name-open", "ghost sm")}` : joined() ? "Finish a Halftime session to get on the board." : "You're not on the board: you use Halftime without sharing. To join, turn on <b>Share with the team</b> in Settings."}</p>` : "";
+    if (!b) return head + `<p class="fine">${COMM.boardErr ? "Couldn't load the leaderboard. Check the connection; it tries again in a minute." : "Loading…"}</p>` + rules;
+    // real people only (Raghavan, 2026-12-10: the made-up sample players are gone)
+    const notOn = b.signedOut ? `<p class="lead">Sign in to see who's on the leaderboard this week.</p>` : !b.you ? `<p class="lead">${DEMO ? "This is the sample week, so you're not on the board." : joined() && !COMM.username && !COMM.off ? `Pick a username to show up on the board. Sessions you've already shared still count. ${btn("Pick a username", "name-open", "ghost sm")}` : joined() ? "Finish a Halftime session to get on the board." : "You're not on the board: you use Halftime without sharing. To join, turn on <b>Share with the team</b> in Settings."}</p>` : "";
     const you = b.you ? `<div class="tiles"><div class="tile"><span class="tl">Your rank</span><b>${b.you.rank}</b><span class="ts">of ${b.rows.length >= 50 ? "50+" : b.rows.length}</span></div><div class="tile"><span class="tl">This week</span><b>${b.you.week}</b><span class="ts">points since Monday</span></div><div class="tile"><span class="tl">Streak</span><b>${b.you.streak}<small> ${b.you.streak === 1 ? "day" : "days"}</small></b><span class="ts">${b.you.streak >= 2 ? `×${Math.min(2, 1 + 0.1 * (b.you.streak - 1)).toFixed(1)}${b.you.streak >= 11 ? " (the most)" : ""} on today's points` : "study 25+ min to keep it"}</span></div><div class="tile"><span class="tl">All time</span><b>${b.you.total}</b><span class="ts">points</span></div></div>` : "";
     // a ranked list, not a table: the table's "n" cells picked up the dark count-badge style and hid the numbers (2026-12-06)
-    // calendar (coming soon): sample players with one linked show their classes; real people don't have one yet
-    const nCls = (n) => `${n} ${n === 1 ? "class" : "classes"}`;
-    const cls = (r) => r.calendar ? ` · ${r.classes_today ? `${nCls(r.classes_today)} today` : `${nCls(r.classes_week || 0)} this week`}` : "";
-    // the "sample" tag sits under the name, so a long name on a phone never pushes it out of view (2026-12-08); a tap opens the player
-    const row = (r) => `<li class="${r.rank <= 3 ? "r" + r.rank : ""}${r.you ? " me" : ""}"><button type="button" class="lbrow" data-s="player" data-v="${esc(r.username)}" aria-label="${esc(`Rank ${r.rank}, ${r.username}${r.you ? " (you)" : ""}${r.sample ? ", a made-up sample player" : ""}, ${r.week} points this week. Show details`)}"><span class="rk" aria-hidden="true">${r.rank}</span><span class="who"><b><span class="nm">${esc(r.username)}${r.you ? " (you)" : ""}</span></b><small>${r.sample ? `<span class="smp" title="Made up, not a real person">sample</span> ` : ""}${r.sample && r.about ? `${esc(r.about)}<br>` : ""}${r.streak >= 1 ? `<em>${r.streak}-day streak</em> · ` : ""}${r.total} all time${esc(cls(r))}</small></span><span class="pts">${r.week}<small>this week</small></span><span class="chev" aria-hidden="true">›</span></button></li>`;
-    const table = b.rows.length ? `<ol class="lb" aria-label="This week's ranking">${b.rows.map(row).join("")}</ol><p class="fine lbtap">Tap a player to see their week.</p>` : `<p class="fine">Nobody has points yet this week.</p>`;
-    return `${head}${you}${notOn}<section class="card">${table}</section>${smpNote}${rules}${chat}`;
+    // a tap opens the player
+    const row = (r) => `<li class="${r.rank <= 3 ? "r" + r.rank : ""}${r.you ? " me" : ""}"><button type="button" class="lbrow" data-s="player" data-v="${esc(r.username)}" aria-label="${esc(`Rank ${r.rank}, ${r.username}${r.you ? " (you)" : ""}, ${r.week} points this week. Show details`)}"><span class="rk" aria-hidden="true">${r.rank}</span><span class="who"><b><span class="nm">${esc(r.username)}${r.you ? " (you)" : ""}</span></b><small>${r.streak >= 1 ? `<em>${r.streak}-day streak</em> · ` : ""}${r.total} all time</small></span><span class="pts">${r.week}<small>this week</small></span><span class="chev" aria-hidden="true">›</span></button></li>`;
+    const table = b.rows.length ? `<ol class="lb" aria-label="This week's ranking">${b.rows.map(row).join("")}</ol><p class="fine lbtap">Tap a player to see their week.</p>` : `<p class="fine">${b.signedOut ? "Nobody to show while you're signed out." : "Nobody has points yet this week."}</p>`;
+    return `${head}${you}${notOn}<section class="card">${table}</section>${rules}`;
   }
   // Human support (2026-12-05): Columbia's Counseling and Psychological Services. Number and hours checked on
   // health.columbia.edu/content/hours-and-locations on 2026-12-05.
@@ -2344,43 +2339,15 @@
   }
 
   // ---------- sheets: last night's sleep, a past night, Report a problem, Done for tonight
-  // a player on the board (2026-12-08, Heramb: "click and see the details, so we can show someone how it's used").
-  // Sample players show their last three weeks, made up and labelled; real people show only the totals the board
-  // already lists, never their days.
+  // a player on the board (2026-12-08, Heramb): only the totals the board already lists, never their days.
   function playerSheet() {
     const r = COMM.board && COMM.board.rows.find((x) => x.username === playerSel);
     if (!r) return `<h2 class="sh-t" id="sheet-title">Not on the board now</h2><p class="sh-p">The board changed since you opened it.</p><div class="col">${btn("Close", "sheet-close", "big")}</div>`;
     const tiles = `<div class="tiles"><div class="tile"><span class="tl">Rank</span><b>${r.rank}</b><span class="ts">this week</span></div><div class="tile"><span class="tl">This week</span><b>${r.week}</b><span class="ts">points since Monday</span></div><div class="tile"><span class="tl">Streak</span><b>${r.streak}<small> ${r.streak === 1 ? "day" : "days"}</small></b><span class="ts">${r.streak >= 2 ? `×${Math.min(2, 1 + 0.1 * (r.streak - 1)).toFixed(1)}${r.streak >= 11 ? " (the most)" : ""} on a day's points` : "25+ min a day keeps it"}</span></div><div class="tile"><span class="tl">All time</span><b>${r.total}</b><span class="ts">points</span></div></div>`;
-    const title = `<h2 class="sh-t" id="sheet-title">${esc(r.username)}${r.you ? " (you)" : ""}${r.sample ? ` <span class="smp">sample</span>` : ""}</h2>`;
-    if (!r.sample || !Array.isArray(r.history)) return `${title}${tiles}
+    const title = `<h2 class="sh-t" id="sheet-title">${esc(r.username)}${r.you ? " (you)" : ""}</h2>`;
+    return `${title}${tiles}
       <p class="sh-p">${r.you ? "This is you." : "A Halftime tester."} Today: ${r.today} points · ${plural(r.days, "study day")} on the board.</p>
       <p class="sh-p fine">Halftime shows other people only these totals and their username, never their days, sleep or what they study.</p>
-      <div class="col">${btn("Close", "sheet-close", "big")}</div>`;
-    const h = r.history, max = Math.max(60, ...h.map((d) => d.minutes)), studied = h.filter((d) => d.minutes > 0);
-    const sum = (xs, f) => xs.reduce((a, d) => a + (+f(d) || 0), 0), round1 = (x) => Math.round(x * 10) / 10;
-    const avg = studied.length ? Math.round(sum(studied, (d) => d.minutes) / studied.length) : 0;
-    const offered = sum(studied, (d) => d.offered), took = sum(studied, (d) => d.took);
-    const today = COMM.board.today;
-    // "17:55" (New York, as the sample players live there) → "5:55 pm"
-    const ampm = (t) => { const [hh, mm] = String(t).split(":").map(Number); return `${hh % 12 || 12}${mm ? ":" + String(mm).padStart(2, "0") : ""} ${hh < 12 ? "am" : "pm"}`; };
-    const mdy = (k) => { const [y, m, d] = k.split("-").map(Number); return new Date(y, m - 1, d).toLocaleDateString("en-US", { month: "short", day: "numeric" }); };
-    // three weeks side by side (Heramb, 2026-12-08: "around 3 weeks … something more detailed"): 7-day blocks back from today
-    const blocks = [];
-    for (let end = h.length; end > 0; end -= 7) blocks.push(h.slice(Math.max(0, end - 7), end));
-    const weeks = blocks.map((w, i) => { const s = w.filter((d) => d.minutes > 0), o = sum(s, (d) => d.offered);
-      return `<div class="pwk" title="${esc(`${mdy(w[0].day)} to ${mdy(w[w.length - 1].day)}`)}"><span class="tl">${["Last 7 days", "Week before", "2 weeks before"][i] || esc(mdy(w[0].day))}</span><b>${sum(s, (d) => d.minutes) ? sleepShort(sum(s, (d) => d.minutes)) : "0"}</b><span class="ts">studied ${s.length} of ${w.length} days</span><span class="ts">${o ? `${sum(s, (d) => d.took)}/${o} breaks taken` : "no breaks due"}</span><em>+${round1(sum(w, (d) => d.pts))} pts</em></div>`; }).join("");
-    const detail = (d) => d.minutes && d.sessions ? `<span class="pd2">${plural(d.sessions, "session")}${d.start ? ` · started ${esc(ampm(d.start))}` : ""}${d.offered ? ` · ${d.took} of ${plural(d.offered, "suggested break")} taken` : " · too short for a break"}</span>` : "";
-    const rows = h.slice().reverse().map((d) => `<li><span class="dd">${d.day === today ? "Today" : esc(dayLabel(d.day))}</span><span class="bar day"><i style="width:${d.minutes ? clampN((d.minutes / max) * 100, 3, 100) : 0}%"></i></span><b>${d.minutes ? `${d.minutes}<small> min</small>` : `<span class="dash">–</span>`}</b><span class="pp">${d.pts ? `+${d.pts}` : ""}${d.classes ? `<small>${d.classes} ${d.classes === 1 ? "class" : "classes"}</small>` : ""}</span>${detail(d)}</li>`).join("");
-    return `${title}
-      <p class="sh-p">${esc(r.about || "")}</p>
-      <p class="sh-note">Made up: a synthetic student generated from a fixed seed to show how Halftime is used. Not a real person; nothing here comes from anyone's data.</p>
-      ${tiles}
-      <h3 class="sh-h">Last ${h.length} days</h3>
-      <p class="sh-p">${r.habit ? `${esc(r.habit)}. ` : ""}Studied on ${studied.length} of ${h.length} days, about ${hm(avg)} a day${offered ? `, and took ${took} of the ${offered} breaks Halftime suggested` : ""}.</p>
-      <div class="pweeks" aria-label="Week by week">${weeks}</div>
-      <h3 class="sh-h">Day by day</h3>
-      <ul class="pdays" aria-label="Each day: study minutes, points, sessions and breaks">${rows}</ul>
-      <p class="fine">Points: 1 per 12 minutes (10 a day at most), +2 on a day you take a break Halftime suggests, and a streak bonus of 10% a day in a row, up to double. Only study timed in Halftime counts.${r.calendar ? " Classes come from a linked calendar (coming soon; off for real people)." : ""}</p>
       <div class="col">${btn("Close", "sheet-close", "big")}</div>`;
   }
   function sheetHtml() {
@@ -2472,7 +2439,7 @@
     root.innerHTML = (DEMO ? `<p class="demo">Sample fortnight · synthetic data · nothing is saved or sent · <a class="link sm" href="/v2">Leave the sample</a></p>` : "") + VIEWS[view]();
     root.dataset.view = view;
     const tb = document.getElementById("tabs");
-    if (tb) { tb.hidden = !tabView(); tb.querySelectorAll("[data-tab]").forEach((b) => { b.setAttribute("aria-current", b.dataset.tab === view ? "page" : "false"); if (SHARE_TABS.includes(b.dataset.tab)) b.hidden = !joined() && !DEMO; }); }
+    if (tb) { tb.hidden = !tabView(); tb.querySelectorAll("[data-tab]").forEach((b) => { b.setAttribute("aria-current", b.dataset.tab === (view === "community" ? "board" : view) ? "page" : "false"); if (SHARE_TABS.includes(b.dataset.tab)) b.hidden = !joined() && !DEMO; }); }
     document.body.dataset.view = view;
     if (!(view === "live" || view === "break")) document.title = view === "week" ? "Week · Halftime" : "Halftime";
     if (keep) { const el = document.getElementById(keep); if (el) { el.focus({ preventScroll: true }); try { el.setSelectionRange(el.value.length, el.value.length); } catch {} } }
@@ -2560,8 +2527,6 @@
     // tabs and sheets
     if (k === "look") return Look.flip();
     if (k === "support-back") { supportBack = false; return go("settings"); }
-    if (k === "community-open") { COMM.note = ""; loadChat(); return go("community"); }
-    if (k === "community-back") { COMM.note = ""; loadBoard(); return go("board"); }
     if (k === "tab") { if (!tabView() && v !== "support") return; supportBack = v === "support" && view === "settings"; howOpen = false; COMM.note = ""; if (v === "community") loadChat(); if (v === "board") loadBoard(); return go(v); }
     if (k === "about") return openSheet("about");
     if (k === "sess-open") { if (!logList().some((x) => x.id === v)) return; if (view !== "sess") sessFrom = view === "week" || view === "day" ? view : "today"; sessSel = v; return go("sess"); }

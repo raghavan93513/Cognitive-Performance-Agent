@@ -397,19 +397,19 @@ final class SelfTest {
         _ = await tap("settings-back")
         check("Settings ‹ Back", await viewIs("today"))
         // the leaderboard and support (2026-12-05); Community and Support left the tab bar (2026-12-07)
-        check("tab bar: Today, Week and Board only", (await js("[...document.querySelectorAll('#tabs [data-tab]')].filter(b => !b.hidden).map(b => b.dataset.tab).join(',')") as? String) == "today,week,board")
-        check("Board tab: explains the points", both(await tap("tab", "board"), (await waitFor("/1 point per 12 minutes/.test(document.querySelector('main').textContent)", 3))))
-        check("Board: 20 sample players, each marked sample", await waitFor("document.querySelectorAll('.lb li').length >= 20 && [...document.querySelectorAll('.lb li')].every((li) => li.querySelector('.smp')) && /are made up/.test(document.querySelector('main').textContent)", 5))
+        check("tab bar: Today, Week and Leaderboard only", (await js("[...document.querySelectorAll('#tabs [data-tab]')].filter(b => !b.hidden).map(b => b.dataset.tab).join(',')") as? String) == "today,week,board")
+        check("tab bar says Leaderboard, not Board", (await js("document.querySelector('#tabs [data-tab=board]').textContent.trim()") as? String) == "Leaderboard")
+        check("Leaderboard tab: explains the points", both(await tap("tab", "board"), (await waitFor("/1 point per 12 minutes/.test(document.querySelector('main').textContent)", 3))))
+        // real people only (2026-12-10): no made-up sample players, no "sample" tags
+        check("Leaderboard: no sample players", await waitFor("!document.querySelector('main .smp') && !/are made up|premed_pace/.test(document.querySelector('main').textContent) && /Leaderboard/.test(document.querySelector('main h1').textContent)", 5))
         await snapshot("08a-board")
         await noOverflow("board tab")
-        // tap a player (Heramb, 2026-12-08): a sample player shows three weeks of made-up days, labelled
-        let pSheet = "document.getElementById('sheet')"
-        check("Board: tapping a sample player shows their three weeks, marked made up", both(await tap("player", "premed_pace"), await waitFor("\(pSheet).classList.contains('on') && \(pSheet).querySelectorAll('.pdays li').length === 21 && \(pSheet).querySelectorAll('.pwk').length === 3 && /Made up/.test(\(pSheet).textContent) && !!\(pSheet).querySelector('.smp')", 3)))
-        await snapshot("08b-board-player")
-        _ = await tap("sheet-close")
-        // Community chat is one row at the bottom of Board (Heramb, 2026-12-09); ‹ Board comes back
-        check("Board: the Community chat row opens Community", both(await tap("community-open"), await viewIs("community")))
-        check("Community ‹ Board returns to Board", both(await tap("community-back"), await viewIs("board")))
+        // Leaderboard | Community: two tabs at the top of the page (2026-12-10); the bar keeps Leaderboard lit on both
+        check("Leaderboard: has Leaderboard and Community tabs", (await js("[...document.querySelectorAll('main .seg [role=tab]')].map(b => b.textContent + ':' + b.getAttribute('aria-selected')).join(',')") as? String) == "Leaderboard:true,Community:false")
+        check("Community tab opens Community, Leaderboard stays lit in the bar", both(await tap("tab", "community"), await waitFor("document.body.dataset.view === 'community' && document.querySelector('#tabs [data-tab=board]').getAttribute('aria-current') === 'page' && document.querySelector('main .seg [aria-selected=true]').textContent === 'Community'", 3)))
+        await snapshot("08b-community")
+        await noOverflow("community tab")
+        check("Leaderboard tab comes back from Community", both(await tap("tab", "board"), await viewIs("board")))
         _ = await tap("about")
         check("the Halftime name opens About and Check for updates", await waitFor("/Check for updates/.test(document.getElementById('sheet').textContent)", 3))
         await snapshot("08c-halftime-menu")

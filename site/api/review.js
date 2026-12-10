@@ -13,6 +13,7 @@ import { rpc } from "./_db.js";
 import { profilesOn } from "./_profile.js";
 import { moderate } from "./_moderate.js";
 import { chatBody } from "./_openai.js";
+import { guardAdminText } from "./_guard.js";
 
 const KEY = () => process.env.HALFTIME_DB_KEY || "";
 const KINDS = new Set(["targeting", "spam", "distress"]);
@@ -34,7 +35,7 @@ export function reviewPrompt(msgs) {
 export function cleanConcerns(out, ids) {
   const ok = new Set(ids);
   const list = out && Array.isArray(out.concerns) ? out.concerns : [];
-  return list.filter((c) => c && KINDS.has(c.kind) && Array.isArray(c.ids)).map((c) => ({ kind: c.kind, ids: c.ids.filter((i) => ok.has(i)).slice(0, 50), note: String(c.note || "").slice(0, 160) })).filter((c) => c.ids.length).slice(0, 20);
+  return list.filter((c) => c && KINDS.has(c.kind) && Array.isArray(c.ids)).map((c) => ({ kind: c.kind, ids: c.ids.filter((i) => ok.has(i)).slice(0, 50), note: guardAdminText(c.note, 160) })).filter((c) => c.ids.length).slice(0, 20);
 }
 
 export default async function handler(req, res) {
@@ -57,7 +58,7 @@ export default async function handler(req, res) {
       try {
         const x = await fetch("https://api.openai.com/v1/chat/completions", { method: "POST", signal: ac.signal, headers: { Authorization: `Bearer ${key}`, "Content-Type": "application/json" },
           body: JSON.stringify(chatBody(reviewPrompt(msgs.slice(-300)), { temperature: 0, maxTokens: 600 })) });
-        if (x.ok) { const j = await x.json(); const out = JSON.parse(j.choices[0].message.content); concerns.push(...cleanConcerns(out, msgs.map((m) => m.id))); summary = String(out.summary || "").slice(0, 300); reviewed = true; }
+        if (x.ok) { const j = await x.json(); const out = JSON.parse(j.choices[0].message.content); concerns.push(...cleanConcerns(out, msgs.map((m) => m.id))); summary = guardAdminText(out.summary, 300); if (summary) { const m = await moderate(summary); if (!m.ok) summary = ""; } reviewed = true; /* boundary guardrail (_guard.js) */ }
       } catch { /* the one-by-one check above still stands */ } finally { clearTimeout(t); }
     }
     for (const c of concerns) if (c.kind === "targeting" || c.kind === "spam") for (const id of c.ids) if (!hide.has(id)) hide.set(id, c.kind);
