@@ -12,6 +12,13 @@ export const RULES = { MIN_PER_POINT: 12, DAILY_CAP: 10, BREAK_BONUS: 2, STREAK_
 const dayNum = (key) => Math.round(Date.UTC(+key.slice(0, 4), +key.slice(5, 7) - 1, +key.slice(8, 10)) / 864e5);
 const keyOf = (n) => new Date(n * 864e5).toISOString().slice(0, 10);
 
+/** New York's date (YYYY-MM-DD) and hour (with minutes as a fraction) right now. */
+export function nyNow(ms = Date.now()) {
+  const f = new Intl.DateTimeFormat("en-CA", { timeZone: "America/New_York", year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", hourCycle: "h23" });
+  const p = Object.fromEntries(f.formatToParts(new Date(ms)).map((x) => [x.type, x.value]));
+  return { day: `${p.year}-${p.month}-${p.day}`, hour: +p.hour + +p.minute / 60 };
+}
+
 /** One day's points, given its minutes, whether a suggested break was taken, and the streak length that day. */
 export function dayPoints(minutes, taken, streak) {
   const m = Math.max(0, minutes || 0);
@@ -30,50 +37,34 @@ export function weekStart(today) {
 /**
  * rows: [{ person, username, day: "YYYY-MM-DD", minutes, taken }] (one row per person and day), today: "YYYY-MM-DD".
  * Returns people sorted by this week's points: { username, week, total, streak, today, days }.
- * Sample players (_sample.js) also carry sample, about, habit, calendar and classes (per day); they come back as
- * { sample: true, about, habit, calendar, classes_today, classes_week, history }, where history is their last
- * HISTORY_DAYS days, oldest first: [{ day, minutes, taken, pts, classes, sessions?, offered?, took?, start? }] (2026-12-08, Heramb: tap a player to see how
- * they use it). Real people's rows never have any of these: the board shows only their totals.
+ * Real people only (Raghavan, 2026-12-10: the made-up sample players are gone): the board shows only their totals,
+ * never their days.
  */
-export const HISTORY_DAYS = 21; // three weeks (Heramb, 2026-12-08: "around 3 weeks … something more detailed")
 export function board(rows, today) {
   const by = new Map();
   for (const r of rows || []) {
     if (!r || !r.person || !r.username || !/^\d{4}-\d{2}-\d{2}$/.test(r.day || "")) continue;
-    const p = by.get(r.person) || { username: r.username, days: new Map(), sample: r.sample === true && String(r.person).startsWith("sample:"), about: r.about, habit: r.habit, calendar: r.calendar === true };
-    const d = p.days.get(r.day) || { minutes: 0, taken: 0, classes: 0 };
-    d.minutes += Math.max(0, +r.minutes || 0); d.taken += Math.max(0, +r.taken || 0); d.classes += Math.max(0, +r.classes || 0);
-    if (p.sample && r.detail && typeof r.detail === "object") d.detail = r.detail; // sample players only
+    const p = by.get(r.person) || { username: r.username, days: new Map() };
+    const d = p.days.get(r.day) || { minutes: 0, taken: 0 };
+    d.minutes += Math.max(0, +r.minutes || 0); d.taken += Math.max(0, +r.taken || 0);
     p.days.set(r.day, d); by.set(r.person, p);
   }
   const monday = dayNum(weekStart(today)), tn = dayNum(today), out = [];
   for (const [person, p] of by) {
     const days = [...p.days.entries()].map(([k, v]) => ({ n: dayNum(k), ...v })).filter((d) => d.n <= tn).sort((a, b) => a.n - b.n);
-    let streak = 0, prev = null, total = 0, week = 0, todayPts = 0, clsWeek = 0, clsToday = 0;
-    const ptsOn = new Map();
+    let streak = 0, prev = null, total = 0, week = 0, todayPts = 0;
     for (const d of days) {
       const ok = d.minutes >= RULES.STREAK_MIN;
       streak = ok ? (prev != null && d.n === prev + 1 ? streak + 1 : 1) : 0;
       prev = ok ? d.n : null;
       const pts = dayPoints(d.minutes, d.taken, streak);
-      ptsOn.set(d.n, pts);
-      total += pts; if (d.n >= monday) { week += pts; clsWeek += d.classes; } if (d.n === tn) { todayPts = pts; clsToday = d.classes; }
+      total += pts; if (d.n >= monday) week += pts; if (d.n === tn) todayPts = pts;
     }
     // the current streak: counted back from today, or from yesterday if today has no study yet
     const ok = new Set(days.filter((d) => d.minutes >= RULES.STREAK_MIN).map((d) => d.n));
     let n = ok.has(tn) ? tn : tn - 1, current = 0;
     while (ok.has(n)) { current++; n--; }
     const o = { person, username: p.username, week: Math.round(week * 10) / 10, total: Math.round(total * 10) / 10, streak: current, today: todayPts, days: days.filter((d) => d.minutes > 0).length };
-    if (p.sample) {
-      const history = [];
-      for (let n = tn - HISTORY_DAYS + 1; n <= tn; n++) {
-        const d = p.days.get(keyOf(n)) || { minutes: 0, taken: 0, classes: 0 };
-        const x = d.detail || {};
-        history.push({ day: keyOf(n), minutes: d.minutes, taken: d.taken > 0 ? 1 : 0, pts: ptsOn.get(n) || 0, classes: d.classes,
-          ...(d.minutes > 0 && d.detail ? { sessions: Math.max(0, +x.sessions || 0), offered: Math.max(0, +x.offered || 0), took: Math.max(0, +x.took || 0), start: /^\d\d:\d\d$/.test(x.start || "") ? x.start : null } : {}) });
-      }
-      Object.assign(o, { sample: true, about: String(p.about || "").slice(0, 80), habit: String(p.habit || "").slice(0, 120), calendar: p.calendar, classes_today: clsToday, classes_week: clsWeek, history });
-    }
     out.push(o);
   }
   return out.sort((a, b) => b.week - a.week || b.total - a.total || a.username.localeCompare(b.username));

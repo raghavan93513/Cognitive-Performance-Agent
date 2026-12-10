@@ -118,7 +118,8 @@ flowchart TD
 **7. Student features**
 - **Human support:** Columbia's Counseling and Psychological Services, **212-854-2878, answered 24/7**, plus in-person hours, 988 and 911.
 - **Community chat:** one global chat, kept forever, one message per hour, no notifications, guarded by the Moderation and Daily Review agents. For people who share.
-- **Points / Leaderboard:** 1 point per 12 minutes of Halftime study, up to 10 a day; +2 for taking a suggested break; streaks add 10% a day up to double. Ranked weekly by username. Open to everyone, with 20 labelled sample players (made-up Columbia students, generated on each request and never stored; `HALFTIME_SAMPLE_BOARD=off` hides them).
+- **Points / Leaderboard:** 1 point per 12 minutes of Halftime study, up to 10 a day; +2 for taking a suggested break; streaks add 10% a day up to double. Ranked weekly by username. Real testers only (the made-up sample players were removed on 2026-12-10). The Leaderboard tab has two tabs at the top: Leaderboard and Community (the chat).
+- **AI guardrails:** every AI agent's output passes plain-code checks before anyone sees it (`site/api/_guard.js`); adversarial cases in `tools/qa/guard-test.mjs`.
 
 **8. Developer view (`/admin`):** people, sessions, issues, the daily chat review, the study comparison, installs and access requests, for admins only.
 

@@ -40,7 +40,7 @@ export function prompt(inp) {
 }
 
 // words a wellness tool must not use (CLAUDE.md rule 4)
-const MEDICAL = /\b(diagnos\w*|disorder\w*|insomnia|depress\w*|anxiety|anxious|adhd|symptom\w*|treat\w*|medic\w*|clinical\w*|patient\w*|disease\w*|illness\w*|prescri\w*|therap\w*|syndrome\w*|cure\w*|deficien\w*|sleep debt|deprivation|burnout|mental health|doctor\w*|condition\w*)\b/i;
+export const MEDICAL = /\b(diagnos\w*|disorder\w*|insomnia|depress\w*|anxiety|anxious|adhd|symptom\w*|treat\w*|medic\w*|clinical\w*|patient\w*|disease\w*|illness\w*|prescri\w*|therap\w*|syndrome\w*|cure\w*|deficien\w*|sleep debt|deprivation|burnout|mental health|doctor\w*|condition\w*)\b/i;
 // things the summary may only bring up when the matching input was sent
 const NEEDS = [
   [/\b(sleep|slept|night|nap)\w*/i, (i) => i.sleep_min != null],

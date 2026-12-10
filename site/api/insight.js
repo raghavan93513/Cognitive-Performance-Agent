@@ -5,11 +5,14 @@
 //   3. validation step (_insight.js validate): every number matches the inputs, nothing medical, nothing outside the
 //      input. If it fails, or there's no key, no network or a timeout, the answer is { ok: false } and the app shows
 //      its own code-built summary instead.
+//   4. moderation of the words themselves (_guard.js guardInsight): toxic or self-harm wording, or no answer from the
+//      moderation model, also means { ok: false } (fails closed).
 // Logs pass or fail and the reason only, never the inputs or the text. Rate limit: 12 an hour per signed-in person.
 import { readJson } from "./_db.js";
 import { readUser } from "./_oauth.js";
 import { personFor } from "./_person.js";
-import { cleanInputs, prompt, validate } from "./_insight.js";
+import { cleanInputs, prompt } from "./_insight.js";
+import { guardInsight } from "./_guard.js";
 import { chatBody } from "./_openai.js";
 
 const LIMIT = 12, WINDOW = 3600e3, TIMEOUT = 9000;
@@ -47,7 +50,7 @@ export default async function handler(req, res) {
     const j = await r.json();
     let out = null;
     try { out = JSON.parse(j.choices[0].message.content); } catch { out = null; }
-    const v = validate(out, inputs);
+    const v = await guardInsight(out, inputs); // boundary guardrail: validation, then moderation (_guard.js)
     console.log(JSON.stringify({ insight: v.ok ? "pass" : "fail", why: v.ok ? "" : v.why }));
     if (!v.ok) return res.status(200).json({ ok: false, error: "checked", why: v.why });
     return res.status(200).json({ ok: true, went_well: v.went_well, try_next: v.try_next, model: "openai" });

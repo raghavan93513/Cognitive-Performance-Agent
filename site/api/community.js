@@ -6,16 +6,15 @@
 //   GET  ?op=chat                 { messages: [{ id, username, body, at }] }   the newest 150, oldest first
 //   POST ?op=chat {text}          { ok } | { ok:false, why, wait? } one message an hour; checked by AI moderation first
 //   GET  ?op=board                { rows: [...], you, rules }       this week's points (_points.js), study in Halftime only.
-//                                 Open to everyone (2026-12-07): signed out, or with no team database, it has only the
-//                                 sample players (_sample.js, marked sample: true); real usernames need a sign-in.
+//                                 Real people only (2026-12-10: the sample players are gone); it needs a sign-in, and
+//                                 signed out (or with no team database) it's empty.
 // The chat never sends notifications and never expires; "Delete my data" removes your own messages and username.
 import { rpc, readJson } from "./_db.js";
 import { readUser } from "./_oauth.js";
 import { personFor } from "./_person.js";
 import { profilesOn } from "./_profile.js";
 import { moderate } from "./_moderate.js";
-import { board, RULES } from "./_points.js";
-import { sampleRows, sampleOn, nyNow, SAMPLE_NAMES } from "./_sample.js";
+import { board, RULES, nyNow } from "./_points.js";
 
 const KEY = () => process.env.HALFTIME_DB_KEY || "";
 const NAME = /^[a-z0-9_]{3,20}$/;
@@ -25,7 +24,7 @@ export default async function handler(req, res) {
   const op = new URL(req.url, "http://x").searchParams.get("op") || "";
   if (req.method === "POST" && req.headers["x-halftime"] !== "1") return res.status(403).json({ ok: false });
   const u = readUser(req);
-  // the leaderboard is for everyone; signed out (or no team database) it shows the sample players only
+  // signed out (or no team database) the board answers, empty, so the page can say why
   if (req.method === "GET" && op === "board" && (!u || !profilesOn())) return sendBoard(res, [], null, !u);
   if (!u) return res.status(401).json({ ok: false, why: "signin" });
   if (!profilesOn()) return res.status(200).json({ ok: false, off: true, why: "off" }); // no team database here (a local run)
@@ -39,7 +38,6 @@ export default async function handler(req, res) {
       const b = (await readJson(req, 2000)) || {};
       const name = String(b.username || "").trim().toLowerCase();
       if (!NAME.test(name)) return res.status(400).json({ ok: false, why: "format" });
-      if (SAMPLE_NAMES.has(name)) return res.status(200).json({ ok: false, why: "taken" }); // a sample player's name
       const m = await moderate(name.replace(/_/g, " "));
       if (!m.ok) return res.status(200).json({ ok: false, why: m.why === "unchecked" ? "unchecked" : "not_allowed" });
       const r = await rpc("halftime_member_set", { p_key: KEY(), p_person: person, p_username: name }, { timeout: 5000 });
@@ -64,7 +62,7 @@ export default async function handler(req, res) {
       return res.status(200).json(r && r.ok ? { ok: true } : { ok: false, why: (r && r.error) || "server", wait: r && r.wait });
     }
     if (req.method === "GET" && op === "board") {
-      // a database hiccup still shows the board (sample players only), never an error page
+      // a database hiccup still shows the board (empty, marked partial), never an error page
       const r = await rpc("halftime_board_days", { p_key: KEY() }, { timeout: 15000 }).catch(() => null);
       const real = ((r && r.rows) || []).filter((x) => x && !String(x.person || "").startsWith("sample:")).map(({ person: p, username, day, minutes, taken }) => ({ person: p, username, day, minutes, taken }));
       return sendBoard(res, real, person, false, !r);
@@ -77,11 +75,10 @@ export default async function handler(req, res) {
   }
 }
 
-// The board: real rows (only their person, username, day, minutes and taken) plus the sample players, ranked together.
-// `person` never leaves the server; sample rows say sample: true.
+// The board: real rows only (their person, username, day, minutes and taken). `person` never leaves the server.
 function sendBoard(res, real, person, signedOut, partial = false) {
   const now = nyNow(), today = now.day;
-  const rows = board([...real, ...(sampleOn() ? sampleRows(today, now.hour) : [])], today);
+  const rows = board(real, today);
   const you = person ? rows.findIndex((x) => x.person === person) : -1;
   const strip = ({ person: p, ...x }) => x;
   return res.status(200).json({ ok: true, rules: RULES, today, signedOut: !!signedOut, partial: !!partial,
