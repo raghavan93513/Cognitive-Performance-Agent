@@ -146,5 +146,10 @@
       "path": "/api/review",
       "schedule": "0 13 * * *"
     }
-  ]
+  ],
+  "functions": {
+    "api/insight.js": {
+      "maxDuration": 30
+    }
+  }
 }
