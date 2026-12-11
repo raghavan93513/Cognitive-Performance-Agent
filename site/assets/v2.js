@@ -78,7 +78,15 @@
   if (MAC) document.documentElement.classList.add("mac-app");
   const here = MAC ? "this Mac" : COMPUTER ? "this computer" : "this phone";
   // where sessions live, said in words (round 2, 2026-12-08): the phone runs no sessions, so the sample there says "in the sample"
-  const onHere = DEMO ? "in the sample" : `on ${here}`;
+  // 2026-12-08 (Heramb): on a phone, Halftime is a read-only view of what your Mac shared with the team's server, and
+  // the phone can get your Mac session's breaks as notifications (the relay, below). The phone runs no sessions. Only
+  // what the Mac already sends reaches it: never the plan text, app names, break-by-break detail or tracker readings.
+  // ?demo=week on a phone shows the same view over the labelled sample.
+  const PHONEVIEW = !COMPUTER && !PHONE;
+  if (PHONEVIEW) document.documentElement.classList.add("phone-view"); // v2.html: the wide (open Duo, Fold) and short (sideways) phone layouts
+  const onHere = DEMO ? "in the sample" : PHONEVIEW ? "shared from your Mac" : `on ${here}`;
+  // your sessions from the server (GET /api/me?op=sessions, site/api/_mine.js), kept on this phone as ht2-remote
+  const REMOTE = { state: "idle", at: 0, sessions: [], busy: false, tried: 0 };
   const isIOS = () => /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
   const standalone = () => matchMedia("(display-mode: standalone)").matches || navigator.standalone === true;
   const visitor = () => { try { return localStorage.getItem("ht-visitor") || ""; } catch { return ""; } };
@@ -113,7 +121,13 @@
   const bandName = () => BANDS[band()] || "";
 
   // ---------- nights: typed here, or a WHOOP night synced in this browser (assets/night.js, laptop Chrome)
-  const typedNights = () => store.get("ht2-nights", []);
+  // on the phone: the sleep typed at the start of a Mac session (the only nights the Mac sends), the latest per day
+  function macNights() {
+    const by = new Map();
+    for (const s of [...REMOTE.sessions].sort((a, z) => a.startAt - z.startAt)) if (s.sleepH != null) by.set(L.dayOf(s.startAt), { date: L.dayOf(s.startAt), sleepMin: Math.round(s.sleepH * 60), src: "mac" });
+    return [...by.values()];
+  }
+  const typedNights = () => (PHONEVIEW && !DEMO ? macNights() : store.get("ht2-nights", []));
   function whoopNights() {
     if (DEMO) return [];
     try { return window.HalftimeNight ? HalftimeNight.nightsAll().filter((n) => n.ok).map((n) => ({ date: n.date, sleepMin: n.sleepMin, rhr: n.rhr, hrv: n.hrv, src: "whoop4" })) : []; } catch { return []; }
@@ -205,7 +219,9 @@
   // "Studied already today (before Halftime)" (C4): typed in 15-minute steps, kept for that day only
   const priorToday = () => { const p = store.get("ht2-prior", null); return p && p.date === todayKey() ? clampN(+p.min || 0, 0, 900) : 0; };
   const setPrior = (min) => { if (min > 0) store.set("ht2-prior", { date: todayKey(), min: clampN(Math.round(min / 15) * 15, 0, 900) }); else store.del("ht2-prior"); };
-  const logList = () => store.get("ht2-log", []);
+  // the sample on a phone shows only what a real phone gets from the Mac (no plan text, app names or break detail)
+  const asRemote = (e) => ({ ...e, plan: "", apps: [], brk: undefined, dis: undefined, cueLog: undefined, snaps: undefined, stretch: null, remote: true });
+  const logList = () => (!PHONEVIEW ? store.get("ht2-log", []) : DEMO ? store.get("ht2-log", []).map(asRemote) : REMOTE.sessions);
   // test-speed sessions show only while testing; fast-forwarded ones (demo tools) while the demo tools are on
   const shownS = (s) => !s.qa || SPEED !== 1 || (!!s.ff && ffOn());
   const todaySessions = () => logList().filter((s) => L.dayOf(s.startAt) === todayKey() && shownS(s));
@@ -219,6 +235,39 @@
     const arms = store.get("ht2-arms", []), n = store.get("ht2-n", 0);
     if (arms.length <= n) { const pair = Math.random() < 0.5 ? ["halftime", "pomodoro"] : ["pomodoro", "halftime"]; while (arms.length <= n) arms.push(...pair); store.set("ht2-arms", arms); }
     return arms[n];
+  }
+
+  // ---------- the relay (2026-12-08): a session on the Mac (or a laptop browser) queues the same notifications for the
+  // person's phones that asked for them (/api/push?op=relay; the server reads who from the sign-in cookie). One request
+  // at a time, in order, so a cancel and the schedule after it never cross. Only for a signed-in person who shares.
+  const Relay = {
+    q: Promise.resolve(),
+    send(body) {
+      if (PHONEVIEW || DEMO || !body.study || !ME.signedIn || !joined()) return;
+      const req = JSON.stringify({ visitor: visitor(), ...body, ...(SPEED !== 1 ? { test: true } : {}) });
+      this.q = this.q.then(() => fetch("/api/push?op=relay", { method: "POST", credentials: "same-origin", keepalive: true, headers: { "content-type": "application/json", "x-halftime": "1" }, body: req })).catch(() => {});
+    },
+  };
+  // the phone side: this phone's push address also gets the Mac session's notifications (ht2-relay remembers it)
+  const relayOn = () => PHONEVIEW && !DEMO && Push.state === "on" && !!store.get("ht2-relay", false);
+  async function relayLink(on) {
+    try {
+      const r = await (await fetch("/api/push?op=link", { method: "POST", credentials: "same-origin", headers: { "content-type": "application/json", "x-halftime": "1" }, body: JSON.stringify({ visitor: visitor(), relay: on }) })).json();
+      if (r && r.ok && (r.linked || !on)) { if (on) store.set("ht2-relay", true); else store.del("ht2-relay"); sev("relay", on ? "on" : "off"); return true; }
+      return false;
+    } catch { return false; }
+  }
+  // why this phone can't get notifications yet ("" when it can): the relay card and Settings both use it
+  const relayWhy = () => ({ install: `iPhones send notifications only to Home Screen apps. ${hintOpen ? "" : "Add Halftime to your Home Screen first."}`, denied: "Notifications are off for Halftime in Settings → Notifications → Halftime.", unsupported: "This browser can't get notifications.", server_off: "Notifications aren't switched on for this prototype yet." }[Push.state] || "");
+  async function turnOnRelay() {
+    // in Safari, before Home Screen: the steps, on Today (not a consent screen that ends in "weren't turned on")
+    if (Push.state === "install") { hintOpen = true; closeSheet(); view === "today" ? draw() : go("today"); return void requestAnimationFrame(() => { const c = document.querySelector('[data-attn="v2-relay"]'); if (c) c.scrollIntoView({ block: "center", behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" }); }); }
+    if (["denied", "unsupported", "server_off"].includes(Push.state)) return void toast(relayWhy());
+    if (!joined()) { afterConsent = "relay"; return go("consent"); }
+    const ok = Push.state === "on" || (await Push.enable());
+    if (!ok) { toast(pushMsg(false)); return draw(); }
+    toast((await relayLink(true)) ? "On. Your Mac's breaks will come to this phone." : "This phone's notifications are on, but linking it to your Mac didn't work. Try again in a minute.");
+    draw();
   }
 
   // ---------- delivery: Home Screen app + Web Push (same server as /app), with a fallback when either is missing
@@ -267,8 +316,9 @@
       if (this.state !== "on" || !joined() || DEMO) return null;
       try { const r = await fetch("/api/push?op=" + op, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ visitor: visitor(), ...body }), keepalive: true }); return r.ok ? await r.json() : null; } catch { return null; }
     },
-    schedule(jobs, replace = true) { return this.post("schedule", { study: S.id, jobs, replace }); },
-    cancel(kinds) { return this.post("cancel", { study: S ? S.id : "", kinds: kinds || null }); },
+    schedule(jobs, replace = true) { Relay.send({ study: S.id, jobs, replace }); return this.post("schedule", { study: S.id, jobs, replace }); },
+    // keepRelay: the Mac showed the card itself; the phone's copy still buzzes (it's for when you've walked away)
+    cancel(kinds, keepRelay) { if (!keepRelay) Relay.send({ study: S ? S.id : "", cancel: kinds || null }); return this.post("cancel", { study: S ? S.id : "", kinds: kinds || null }); },
     async test() {
       try {
         const reg = this.reg || (await navigator.serviceWorker.ready);
@@ -589,7 +639,7 @@
     if (c.kind !== "keep" && S.endMin - sessMin(now) < c.breakMin + 1) { c.kind = "keep"; c.breakMin = 0; }
     if (c.kind === "consider" && !c.repeat) S.offers = (S.offers || 0) + 1; // one per suggestion: re-asks and wrap-up cards aren't new ones
     if (S.bf) { if (c.kind === "keep") S.bf.keepShown = true; c.B = Math.round(fx().score(sinceBreakMin(now), S.bf.inp) * 100) / 100; c.since = Math.round(sinceBreakMin(now) * 100) / 100; c.real = Math.round(realSince(now) * 100) / 100; c.stop = c.kind === "consider" && lateStop(now); } // unrounded, so See why's sums match the moment B reached T
-    if (c.via === "app" || c.kind === "keep") Push.cancel(CUE_KINDS);
+    if (c.via === "app" || c.kind === "keep") Push.cancel(CUE_KINDS, c.kind !== "keep");
     sev("study_suggest", c.kind, { study: S.id, arm: S.arm, min: Math.round(sessMin(c.at)), late_s: Math.round(((now - c.at) * SPEED) / 1000), via: c.via, snoozes: c.snoozes, ...(S.bf ? { bf_b: c.B, bf_t: S.bf.T, since: c.since, repeat: c.repeat || 0 } : {}) });
     if (c.kind !== "keep") localNotice(cueHead(c), S.bf && c.kind === "consider" ? cueBody(c, now) : "Open Halftime to see why.");
     sflush(); save(); cardOpen = true; whyOpen = false; wrongOpen = false; if (view === "live" || view === "break") go("live", true);
@@ -612,6 +662,7 @@
     const c = S.cue; if (!c || c.done) return;
     notNowAsk = false;
     const now = Date.now();
+    if (c.kind !== "pomo") Relay.send({ study: S.id, cancel: CUE_KINDS }); // answered here: the phone's copy isn't needed
     sev("study_response", kind, { study: S.id, arm: S.arm, kind: c.kind, min: Math.round(sessMin(now)), rt_s: Math.round((now - c.shownAt) / 1000), ...(detail ? { detail } : {}) });
     noteCue(c, kind, detail, now);
     // "Not now" then (break-v2) "Busy right now" / "Not tired yet" / skip. Only "Not tired yet" and a skipped answer
@@ -1162,6 +1213,7 @@
   }
   function sleepMini(t) {
     const n = t ? t.n : nightFor(todayKey());
+    if (!n && PHONEVIEW && !DEMO) return `<section class="mini" data-s="tab" data-v="week" data-go="week" title="See your week"><p class="hl">Last night's sleep</p><p class="mb none">–</p><p class="mt">Shows when you type it on your Mac. A tracker's nights stay on your Mac.</p></section>`;
     if (!n) return `<section class="mini" data-s="tab" data-v="week" data-go="week" title="See your week"><p class="hl">Last night's sleep</p><p class="mb none">–</p><p class="mt">${cloudOn() ? `Not synced yet. Open the ${esc(cloud().name)} app on your phone to sync it.` : cloudOff() ? `${esc(cloud().name)} disconnected.` : "Not logged yet."}</p>
       <div class="mbtns">${cloud() && !cloudOn() && (S || DEMO || trackerOk()) ? btn(`${cloudOff() ? "Reconnect" : "Connect"} ${cloud().name}`, "cloud-connect", "ghost sm") : ""}${syncBtn()}${btn(cloud() ? "Or type it" : "Add it", "sleep-open", "ghost sm")}</div></section>`;
     // the same "usual" as the break formula (the middle of your nights before these), to the nearest 5 min, so this box,
@@ -1172,7 +1224,7 @@
     const vs = d == null ? `learning your usual (${u.n} of ${u.need} nights)` : Math.abs(d) < 15 ? "about your usual" : `${hm(Math.abs(d))} ${d < 0 ? "less" : "more"} than usual`;
     const floorNote = fu != null && fu < 420 && sm < 420 ? " · under 7 h" : "";
     return `<section class="mini" data-s="tab" data-v="week" data-go="week" title="See your week"><p class="hl">Last night's sleep</p><p class="mb">${hm(sm)}</p><p class="mt">${esc(vs + floorNote)}</p>
-      <p class="ms">${srcLabel(n.src) ? `From your ${srcLabel(n.src)}` : DEMO ? "Sample night, made up" : "Typed by you"}${bandSrc(n.src) ? "" : ` · <button type="button" class="link sm" data-s="sleep-open">Change</button>${cloudOn() ? ` · <button type="button" class="link sm" data-s="cloud-sync">${syncing ? "Syncing…" : `Sync ${esc(cloud().name)}`}</button>` : ""}`}</p></section>`;
+      <p class="ms">${srcLabel(n.src) ? `From your ${srcLabel(n.src)}` : DEMO ? "Sample night, made up" : n.src === "mac" ? "Typed on your Mac" : "Typed by you"}${bandSrc(n.src) || PHONEVIEW ? "" : ` · <button type="button" class="link sm" data-s="sleep-open">Change</button>${cloudOn() ? ` · <button type="button" class="link sm" data-s="cloud-sync">${syncing ? "Syncing…" : `Sync ${esc(cloud().name)}`}</button>` : ""}`}</p></section>`;
   }
   function studyMini() {
     // L10 (Ethan, day 1): the same "studied today" as Today's reasons and the card: sessions plus minutes outside Halftime
@@ -1180,7 +1232,7 @@
     return `<section class="mini" data-s="tab" data-v="week" data-go="week" title="See your week"><p class="hl">Studied today</p><p class="mb${any ? "" : " none"}">${any ? hm(kept + out) : "–"}</p>
       <p class="mt">${list.length ? `${plural(list.length, "session")}${list.some((x) => x.qa) ? " (test speed)" : ""}${out ? ` + ${hm(out)} outside Halftime` : ""}` : out ? `${hm(out)} outside Halftime` : ""}</p>
       ${list.length ? (() => { const br = list.reduce((a, x) => a + (x.breaks || 0), 0), longest = Math.max(...list.map((x) => (x.stretch != null ? x.stretch : x.minutes) || 0)), fin = list.filter((x) => x.finished === "yes").length;
-        return `<p class="ms">${plural(br, "break")} · longest stretch ${hm(longest)}${fin ? ` · ${fin} finished` : ""}</p>`; })() : ""}</section>`;
+        return `<p class="ms">${plural(br, "break")}${list.some((x) => x.remote) ? "" : ` · longest stretch ${hm(longest)}`}${fin ? ` · ${fin} finished` : ""}</p>`; })() : ""}</section>`;
   }
   // the last four weeks of sleep, at a glance, from the first sync (testers, 2026-12-01: "show me something on day one")
   // their own usual night (the formula's middle of past nights), the one number Today, Week and Done all use (L1)
@@ -1215,7 +1267,46 @@
     if (MAC && !store.get("ht2-apps-asked", false)) return `<section class="note" data-attn="v2-apps-ask"><h2>Do some apps pull you away?</h2><p>Pick them, and minutes in them won't count as study. Optional.</p><div class="row">${btn("Pick apps", "apps-open", "ghost sm")}${btn("Not now", "apps-later", "ghost sm")}</div></section>`;
     return "";
   }
+  // ---------- Today on the phone (2026-12-08): what your Mac shared, and your Mac's breaks on this phone
+  function macCard() {
+    const n = logList().length, when = REMOTE.at ? syncedWhen(REMOTE.at) : "";
+    const status = DEMO ? "These sessions are the sample, made up."
+      : REMOTE.state === "off" ? "The team's server isn't connected here, so nothing from your Mac can show."
+      : REMOTE.state === "error" || REMOTE.state === "offline" ? `Couldn't reach the server just now${when ? `. Showing what came in ${when}` : ""}.`
+      : !REMOTE.at ? (REMOTE.busy || REMOTE.state === "idle" ? "Looking for your Mac's sessions…" : "")
+      : n ? `Updated ${when}.` : `Nothing from your Mac yet (checked ${when}). Sessions show here once you run one on your Mac with Share with the team on.`;
+    return `<section class="card" data-attn="v2-phone-mac"><h2>From your Mac</h2>
+      <p class="fine sh">When you studied, your breaks and your answers, as your Mac shared them. What you worked on, app names and tracker readings stay on the Mac.</p>
+      <p class="fine" aria-live="polite">${esc(status)}</p>${DEMO ? "" : `<div class="row">${btn(REMOTE.busy ? "Checking…" : "Check again", "remote-refresh", "ghost sm")}</div>`}</section>`;
+  }
+  function relayCard() {
+    if (DEMO) return `<section class="note" data-attn="v2-relay"><h2>Your Mac's breaks, on this phone</h2><p>Signed in for real, this phone can buzz when your Mac suggests a break, even locked. The sample doesn't send notifications.</p></section>`;
+    if (relayOn()) return `<section class="note" data-attn="v2-relay"><h2>Your Mac's breaks come to this phone</h2><p>When your Mac suggests a break, and when a break is over, this phone gets a notification too. The reasons stay on your Mac.</p>
+      <div class="row">${btn("Send a test", "push-test", "ghost sm")}${btn("Turn off", "relay-off", "ghost sm")}</div></section>`;
+    const why = relayWhy();
+    const can = ["ask", "on", "not_shared"].includes(Push.state);
+    return `<section class="note" data-attn="v2-relay"><h2>Get your Mac's breaks on this phone</h2><p>When your Mac suggests a break, this phone buzzes too, even locked: handy when you've stepped away. ${esc(why)}</p>
+      ${Push.state === "install" && hintOpen ? `<ol class="steps"><li>Tap the <b>Share</b> button (or <b>•••</b>, then <b>Share</b>).</li><li>Choose <b>Add to Home Screen</b>, then <b>Add</b>.</li><li>Open <b>Halftime</b> from your Home Screen and sign in there.</li></ol>` : ""}
+      <div class="row">${can ? btn("Turn on", "relay-on", "sm") : Push.state === "install" ? btn(hintOpen ? "Hide the steps" : "Show me how", "hint", "ghost sm") : ""}</div></section>`;
+  }
+  function drawPhoneToday() {
+    const link = L.compute({ nights: nights(), sessions: logList() }), run = shortRun();
+    return `${topbar(longDate(new Date(todayKey() + "T12:00").getTime()))}
+      <h1 class="sr">Today</h1>
+      <div class="pcols"><div class="pcol">
+      <div class="minis">${sleepMini(null)}${studyMini()}</div>
+      ${macCard()}
+      ${relayCard()}
+      </div><div class="pcol">
+      ${sessionsCard()}
+      <p class="fine lk">${esc(linkLine(link))} <button type="button" class="link sm" data-s="tab" data-v="week">How your sleep affects your studying ›</button></p>
+      ${run ? `<section class="note care" data-attn="v2-care"><h2>Several short nights</h2><p>${run.short} of your last ${run.of} nights were under 6 hours.</p></section>` : ""}
+      ${laterAsk()}
+      </div></div>
+      <p class="foot">A class project (BINF 4070). A wellness tool, not medical advice.</p>`;
+  }
   function drawToday() {
+    if (PHONEVIEW) return drawPhoneToday();
     const link = L.compute({ nights: nights(), sessions: logList() }), run = shortRun(), t = todayPlan(), tired = tiredEvening(t);
     const installNote = Push.state === "install" && !store.get("ht2-install-hide", false)
       ? `<section class="note" data-attn="v2-install"><h2>Want your break on a locked phone?</h2><p>Add Halftime to your Home Screen. In Safari only, it shows when you open the page.</p>
@@ -1278,8 +1369,8 @@
         const m = new Map(), seen = new Map();
         for (const s of w) for (const [a, x] of s.apps || []) { if (a === "Other") continue; m.set(a, (m.get(a) || 0) + x); seen.set(a, (seen.get(a) || 0) + 1); }
         const top = [...m].sort((a, z) => z[1] - a[1]), tot = w.reduce((a, s) => a + (s.distractMin || 0), 0);
-        out.push({ k: "distract", l: "Distractions", t: top.length ? `<b>${esc(top[0][0])}</b> took the most time: ${dur(top[0][1])} across ${plural(seen.get(top[0][0]), "session")}.${top[1] ? ` ${esc(top[1][0])}: ${dur(top[1][1])}.` : ""}${(() => { const rest = tot - top[0][1] - (top[1] ? top[1][1] : 0); return rest > 0 ? ` Others: ${dur(rest)} (${dur(tot)} in all).` : ""; })()}` : tot ? `${dur(tot)} in distraction apps and sites (which ones wasn't recorded).` : "None during these sessions.",
-          b: `${plural(w.length, "session")} with distraction apps picked, last ${PAT_DAYS} days${DEMO ? "" : ` · names stay on ${here}`}` });
+        out.push({ k: "distract", l: "Distractions", t: top.length ? `<b>${esc(top[0][0])}</b> took the most time: ${dur(top[0][1])} across ${plural(seen.get(top[0][0]), "session")}.${top[1] ? ` ${esc(top[1][0])}: ${dur(top[1][1])}.` : ""}${(() => { const rest = tot - top[0][1] - (top[1] ? top[1][1] : 0); return rest > 0 ? ` Others: ${dur(rest)} (${dur(tot)} in all).` : ""; })()}` : tot ? `${dur(tot)} in distraction apps and sites (${PHONEVIEW ? "which ones stays on your Mac" : "which ones wasn't recorded"}).` : "None during these sessions.",
+          b: `${plural(w.length, "session")} with distraction apps picked, last ${PAT_DAYS} days${DEMO ? "" : ` · names stay on ${PHONEVIEW ? "your Mac" : here}`}` });
       } else if (w.length || MAC) out.push({ k: "distract", l: "Distractions", na: true, t: MAC && !distractOn() && !w.length ? "Pick your distraction apps and sites in Settings, and this shows which take the most time." : `Not enough data yet: this shows after ${PAT_NEED} sessions with distraction apps picked (you have ${w.length}).` });
     }
     return out;
@@ -1332,7 +1423,9 @@
     const awayMinAll = sum(away);
     const facts = [row("Studied", dur(s.minutes)),
       // time away counts as a break (as in the saved count, s.breaks, and the list below), so the total includes it
-      row("Breaks", detail ? `${plural(real.length + away.length, "break")}${brk.length > paused.length ? `, ${minTxt(sum(real) + awayMinAll)}` : ""}` : plural(s.breaks || 0, "break")),
+      row("Breaks", detail ? `${plural(real.length + away.length, "break")}${brk.length > paused.length ? `, ${minTxt(sum(real) + awayMinAll)}` : ""}`
+        // a session from the Mac, on the phone: only the rounded total was shared, so 0 with a break means under a minute
+        : `${plural(s.breaks || 0, "break")}${s.remote && s.breaks && s.breakMin != null ? `, ${s.breakMin ? dur(s.breakMin) : "under 1 min"}` : ""}`),
       paused.length ? row("Paused", minTxt(sum(paused))) : "",
       (detail && MAC) || awayMinAll ? row(`Away from ${MAC ? "the Mac" : "the computer"}`, awayMinAll ? `${minTxt(awayMinAll)}${real.length ? ` <small>(${away.length === 1 ? "1 of the breaks" : `${away.length} of the breaks`})</small>` : ""}` : "none") : "",
       PHONE && s.awayN ? row("Out of view", `${s.awayN}× · ${dur(s.awayMin || 0)}`) : "",
@@ -1348,10 +1441,11 @@
       ...cl.filter((c) => c.r === "snooze").map((c) => ({ at: c.at, h: `<b>Suggested, snoozed</b> 10 min.` })),
       ...cl.filter((c) => c.r === "wrong").map((c) => ({ at: c.at, h: `<b>Suggested</b>; you said it didn't fit.` }))].sort((a, z) => a.at - z.at);
     const breaksCard = `<section class="card" data-attn="v2-sess-breaks"><h2>Breaks</h2><p class="fine sh">${head}.</p>
-      ${!detail ? `<p class="fine">Break-by-break detail wasn't recorded for this session: sessions saved from Dec 8 have it.</p>` : items.length ? `<ul class="bl">${items.map((i) => `<li><span class="at">${atTxt(i.at)}</span><span>${i.h}</span></li>`).join("")}</ul>` : `<p class="fine">No breaks in this session.</p>`}</section>`;
+      ${!detail ? `<p class="fine">${s.remote ? "Break-by-break detail stays on your Mac: open this session there to see each break." : "Break-by-break detail wasn't recorded for this session: sessions saved from Dec 8 have it."}</p>` : items.length ? `<ul class="bl">${items.map((i) => `<li><span class="at">${atTxt(i.at)}</span><span>${i.h}</span></li>`).join("")}</ul>` : `<p class="fine">No breaks in this session.</p>`}</section>`;
     // distractions, by the name picked (kept on this device)
     const apps = (s.apps || []).filter(([a]) => a !== "Other");
     const disTxt = !watched(s) ? `Distraction apps weren't being watched in this session${MAC ? ": pick them in Settings" : " (the Mac app watches the ones you pick)"}.`
+      : s.remote && s.distractMin ? `<b>${dur(s.distractMin)}</b> in distraction apps, not counted as study. Which ones stays on your Mac.`
       : !s.distractMin ? "None in this session."
       : apps.length ? `<b>${dur(s.distractMin)}</b>, not counted as study: ${apps.map(([a, m]) => { const t = appTimes(s, a); return `${esc(a)} ${m} min${t > 1 ? ` (${t} times)` : ""}`; }).join(", ")}.`
       : `<b>${dur(s.distractMin)}</b> in distraction apps, not counted as study (which ones wasn't recorded for this session).`;
@@ -1376,8 +1470,8 @@
       <h1 class="title">${esc(s.plan || "Study session")}</h1>
       <p class="sbig">${s.minutes}<small>of ${base} min studied${s.extended ? ` (+${s.extended} added)` : ""}</small></p>
       <div class="keptbar" role="img" aria-label="${pct}% of your planned time studied"><i style="width:${pct}%"></i></div>
-      ${replayHtml(s)}${sessionCards(s)}
-      <p class="foot">What Halftime recorded ${onHere} during this session${DEMO ? " (sample data, synthetic)" : ""}. A wellness tool, not medical advice.</p>`;
+      ${s.remote ? "" : replayHtml(s)}${sessionCards(s)}
+      <p class="foot">${s.remote ? "What your Mac shared for this session" : `What Halftime recorded ${onHere} during this session`}${DEMO ? " (sample data, synthetic)" : ""}. A wellness tool, not medical advice.</p>`;
   }
 
   // ---------- replay a past session (2026-12-11, Heramb: "open it, drag it, and see how stats change"). The numbers
@@ -1465,13 +1559,13 @@
     const back = `<header class="sub"><button type="button" class="back" data-s="day-back">‹ Week</button>${DEMO ? `<span class="smp">sample</span>` : "<span></span>"}</header>`;
     const [y, m, dd] = k.split("-").map(Number), title = new Date(y, m - 1, dd).toLocaleDateString("en-US", { weekday: "long", month: "short", day: "numeric" });
     // the night before
-    const src = n ? (n.edited ? "You edited it." : bandSrc(n.src) ? `From your ${srcName(n.src)}.` : DEMO ? "Sample night, made up." : "You typed it.") : "";
-    const nightTxt = !n ? "No night logged for this day."
+    const src = n ? (n.edited ? "You edited it." : bandSrc(n.src) ? `From your ${srcName(n.src)}.` : DEMO ? "Sample night, made up." : n.src === "mac" ? "Typed on your Mac." : "You typed it.") : "";
+    const nightTxt = !n ? (PHONEVIEW && !DEMO ? "No night for this day. Only sleep typed on your Mac reaches this phone." : "No night logged for this day.")
       : u.mid == null ? `Halftime learns your usual night after ${u.need} nights (it has ${u.n} before this one).`
       : n.sleepMin <= u.mid - L.SHORT_BY ? `A shorter night: ${hm(u.mid - n.sleepMin)} under your usual ${hm(u.mid)} (the middle of your nights in the 28 days before).`
       : `A usual night: your usual is ${hm(u.mid)} (the middle of your nights in the 28 days before). Shorter means 45 min or more under it.`;
     const nightCard = `<section class="card" data-attn="v2-day-night"><h2>The night before</h2>${n ? `<p class="dbig">${sleepShort(n.sleepMin)}</p>` : ""}<p class="fine sh">${nightTxt}${src ? ` ${src}` : ""}</p>
-      <p class="fine"><button type="button" class="link sm" data-s="night-edit" data-v="${k}">${n ? "Edit this night" : "Add this night"}</button></p></section>`;
+      ${PHONEVIEW ? "" : `<p class="fine"><button type="button" class="link sm" data-s="night-edit" data-v="${k}">${n ? "Edit this night" : "Add this night"}</button></p>`}</section>`;
     if (!list.length) return `${back}<p class="kick">Your day</p><h1 class="title">${esc(title)}</h1>${nightCard}<section class="card"><h2>Studying</h2><p class="fine sh">No sessions on this day.</p></section>`;
     const row = (a, b) => `<div><dt>${a}</dt><dd>${b}</dd></div>`;
     const studyCard = `<section class="card" data-attn="v2-day-study"><h2>Studying</h2><p class="dbig">${d.kept}<small>of ${d.planned} min planned</small></p>
@@ -1481,7 +1575,7 @@
     const per = new Map(), seen = new Map();
     for (const s of list) for (const [a, x] of s.apps || []) { if (a === "Other") continue; per.set(a, (per.get(a) || 0) + x); seen.set(a, (seen.get(a) || 0) + 1); }
     const top = [...per].sort((a, z) => z[1] - a[1]);
-    const disCard = d.distract == null ? "" : `<section class="card" data-attn="v2-day-distract"><h2>Distractions</h2><p class="fine sh">${!d.distract ? "None on this day." : top.length ? top.map(([a, x]) => `${esc(a)} ${x} min${seen.get(a) > 1 ? ` (${seen.get(a)} sessions)` : ""}`).join(", ") + "." : `${dur(d.distract)} in distraction apps (which ones wasn't recorded).`}</p>${top.length && !DEMO ? `<p class="fine">Names kept on ${here} only.</p>` : ""}</section>`;
+    const disCard = d.distract == null ? "" : `<section class="card" data-attn="v2-day-distract"><h2>Distractions</h2><p class="fine sh">${!d.distract ? "None on this day." : top.length ? top.map(([a, x]) => `${esc(a)} ${x} min${seen.get(a) > 1 ? ` (${seen.get(a)} sessions)` : ""}`).join(", ") + "." : `${dur(d.distract)} in distraction apps (${PHONEVIEW ? "which ones stays on your Mac" : "which ones wasn't recorded"}).`}</p>${top.length && !DEMO ? `<p class="fine">Names kept on ${here} only.</p>` : ""}</section>`;
     // the day against the middle of their other study days in the last 4 weeks
     const since = L.addDays(todayKey(), -27), others = [...new Set(logList().filter(shownS).map((s) => L.dayOf(s.startAt)))].filter((x) => x !== k && x >= since).map((x) => dayStats(daySessions(x)));
     const mid = (f) => { const v = others.map(f).filter((x) => x != null); return v.length >= DAY_NEED ? Math.round(L.median(v)) : null; };
@@ -1523,7 +1617,8 @@
       const aria = `${dayLabel(k)}: ${n ? "slept " + sleepText(n.sleepMin) + (n.edited ? ", edited" : "") + (short ? ", a shorter night" : "") : "no sleep logged"}; ${sess.length ? `kept ${kept} of ${planned} min` : "no studying"}. Tap to ${n ? "change" : "add"} the night.`;
       // the date and the studied bar open the day (2026-12-08); the night cell still edits the night
       return `<li class="pair"><button type="button" class="pd" data-s="day-open" data-v="${k}" aria-label="${esc(`Open ${dayLabel(k)}: the night, the sessions and how the day went`)}">${k === t ? "Today" : esc(dayLabel(k))}</button>
-        <button type="button" class="pn ned" data-s="night-edit" data-v="${k}" aria-label="${esc(aria)}">${n ? `<span class="bar${short ? " short" : ""}"><i style="width:${nw}%"></i>${uw != null ? `<em style="left:${uw}%"></em>` : ""}</span><b>${sleepShort(n.sleepMin)}${n.edited ? `<small class="edt">edited</small>` : ""}</b>` : `<span class="dash">–</span><b class="add">Add</b>`}</button>
+        ${PHONEVIEW ? `<span class="pn" aria-label="${esc(aria.replace(/ Tap to (change|add) the night\.$/, ""))}">${n ? `<span class="bar${short ? " short" : ""}"><i style="width:${nw}%"></i>${uw != null ? `<em style="left:${uw}%"></em>` : ""}</span><b>${sleepShort(n.sleepMin)}</b>` : `<span class="dash">–</span>`}</span>`
+          : `<button type="button" class="pn ned" data-s="night-edit" data-v="${k}" aria-label="${esc(aria)}">${n ? `<span class="bar${short ? " short" : ""}"><i style="width:${nw}%"></i>${uw != null ? `<em style="left:${uw}%"></em>` : ""}</span><b>${sleepShort(n.sleepMin)}${n.edited ? `<small class="edt">edited</small>` : ""}</b>` : `<span class="dash">–</span><b class="add">Add</b>`}</button>`}
         ${sess.length ? `<button type="button" class="pk" data-s="day-open" data-v="${k}" aria-label="${esc(`${dayLabel(k)}: studied ${kept} of ${planned} min. Open the day`)}"><span class="bar day"><i style="width:${clampN((kept / maxKept) * 100, 3, 100)}%"></i></span><b>${kept}<small> min</small></b></button>` : `<span class="pk"><span class="dash">–</span></span>`}</li>`;
     }).join("");
     const linkBlock = link.state === "ready" && link.hidePct ? `<p class="early">Early</p><p class="ls">${esc(link.sentence)}</p>`
@@ -1541,15 +1636,15 @@
       <h1 class="title">Your week</h1>
       ${weekSync()}
       <section class="card" data-attn="v2-week-pairs"><div class="phead"><span></span><span>Night</span><span>Studied (of planned)</span></div><ul class="pairs">${rows}</ul>
-        <p class="fine">The red tick is your usual night (after 7 nights). An outlined bar is a shorter night: 45 min or more under your usual. Tap a day to see how it went, or a night to change it; an edited night says “edited”.</p></section>
+        <p class="fine">The red tick is your usual night (after 7 nights). An outlined bar is a shorter night: 45 min or more under your usual. ${PHONEVIEW ? `Tap a day to see how it went.${DEMO ? "" : " Nights here are the ones typed on your Mac; change them there."}` : "Tap a day to see how it went, or a night to change it; an edited night says “edited”."}</p></section>
       ${(() => { const h = sleepHistory(); return h ? `<section class="card" data-attn="v2-week-sleep"><h2>Your sleep, last 4 weeks</h2><div class="cmp three"><div><span>Usual night</span><b>${h.usual != null ? sleepShort(h.usual) : "–"}</b><em>the middle of your nights</em></div><div><span>Last ${plural(h.n7, "night")}</span><b>${h.avg7 != null ? sleepShort(h.avg7) : "–"}</b><em>on average</em></div><div><span>Shorter nights</span><b>${h.shortN}</b><em>45+ min under usual</em></div></div>
         <p class="fine">${plural(h.n, "night")} ${h.src ? `from your ${h.src}` : "you logged"}.</p></section>` : ""; })()}
       <section class="card" data-attn="v2-week-link"><h2>How your sleep affects your studying</h2>${linkBlock}${daysBlock}${lapWeek() ? `<p class="fine">${esc(lapWeek())} Laptop minutes are a team test.</p>` : ""}
         <button type="button" class="link sm" data-s="how" aria-expanded="${howOpen}">${howOpen ? "Hide how it's worked out" : "How it's worked out"}</button>
         ${howOpen ? `<div class="how"><p>Plain code compares two numbers. For each day you studied, it takes the minutes you kept on the timer (breaks left out) against the minutes you planned. It splits those days by the night before: <b>shorter</b> (45 min or more under your usual) or <b>usual</b>. Your usual is the middle night of the 28 days before, once there are 7.</p><p>It needs ${L.NEED_NIGHTS} logged nights and ${L.NEED_DAYS} study days after them, and ${L.PCT_SIDE} on each side before it compares them, and it always says how many it rests on. An edited night counts as you set it. AI summaries, if you turn them on, only describe these numbers. Method: ${esc(link.v)}.</p></div>` : ""}</section>
       ${weekDistract()}
-      <section class="card" data-attn="v2-week-sessions"><h2>Sessions</h2>${log.length ? `<ul class="log">${sessRows}</ul><p class="fine">Tap a session to see how it went.${log.length > 10 ? ` <button type="button" class="link sm" data-s="sess-all">${sessAll ? "Show the last 10" : `Show all ${log.length}`}</button>` : ""}</p>` : `<p class="fine">None yet. Start one from Today.</p>`}</section>
-      <p class="foot">${typedNights().length || whoopNights().length ? `Nights and sessions are kept ${onHere}.` : ""} A wellness tool, not medical advice.</p>`;
+      <section class="card" data-attn="v2-week-sessions"><h2>Sessions</h2>${log.length ? `<ul class="log">${sessRows}</ul><p class="fine">Tap a session to see how it went.${log.length > 10 ? ` <button type="button" class="link sm" data-s="sess-all">${sessAll ? "Show the last 10" : `Show all ${log.length}`}</button>` : ""}</p>` : `<p class="fine">${PHONEVIEW ? "None yet. Sessions you run on your Mac show here." : "None yet. Start one from Today."}</p>`}</section>
+      <p class="foot">${PHONEVIEW && !DEMO ? "Sessions and typed nights shared from your Mac. " : typedNights().length || whoopNights().length ? `Nights and sessions are kept ${onHere}.` : ""} A wellness tool, not medical advice.</p>`;
   }
 
   // ---------- first run: consent and the band question
@@ -1570,7 +1665,7 @@
         ${li("The leaderboard.", "Your username, your study minutes per day in Halftime sessions and the points they earn, shown to other Halftime users.")}
         ${li("Community messages.", "What you post in the community chat, with your username: kept and shown to all Halftime users. Each message is checked by OpenAI's moderation model first, and once a day an AI reviews the day's messages together (only usernames and text are sent); a message it finds harmful is hidden, not deleted. Delete my data removes your messages.")}
         ${li("If you turn on AI session summaries:", "after each session, its numbers (minutes, breaks, sleep hours, your taps; never your name, email or notes) go to OpenAI to write the summary. Off unless you turn it on.")}
-        ${li("If you turn on notifications:", `a push address for ${here}, used only to send your break.`)}</ul></section>
+        ${li("If you turn on notifications:", PHONEVIEW ? "a push address for this phone, used only to send your Mac session's breaks. It carries your account's coded number, so your Mac can reach it." : `a push address for ${here}, used only to send your break.${MAC || COMPUTER ? " If a phone of yours asked for them, your sessions' breaks go to it too." : ""}`)}</ul></section>
       <section class="card"><h2>Kept only on ${here}</h2><ul class="clist">
         ${li("What you're working on.", "The \"Working on\" text.")}
         ${li("A tracker's readings.", `A WHOOP or Fitbit you connect: its nights, HRV and heart rate stay on ${here}. Halftime's server passes them from WHOOP or Google to you and keeps nothing; a session notes only that sleep came from a tracker.`)}
@@ -1602,42 +1697,28 @@
     try {
       const r = await (await fetch("/api/me", { cache: "no-store", credentials: "same-origin" })).json();
       Object.assign(ME, { known: true, signedIn: !!r.signedIn, name: r.name || "", email: r.email || "" });
+      { const c = store.get("ht2-remote", null); if (c && (!r.signedIn || c.email !== ME.email)) forgetRemote(); } // signed out, or someone else: not their sessions
       if (r.signedIn) store.set("ht2-me", { name: ME.name, email: ME.email, at: Date.now() }); else store.del("ht2-me");
       if (r.signedIn && r.settings && store.get("ht2-prefs", null) == null) store.set("ht2-prefs", r.settings); // a new device starts with your settings
       if (r.signedIn && joined() && !r.settings) syncPrefs(); // signed in and sharing, but no profile yet: /api/me makes it
     } catch { const c = meCache(); Object.assign(ME, { known: true, signedIn: !!c, name: c ? c.name : "", email: c ? c.email : "" }); } // offline: trust the last answer
   }
   const firstName = () => (ME.name || "").split(" ")[0];
-  // The phone (2026-12-11, Heramb's report): sessions run and are saved on the laptop, so a phone can't show them. Signed
-  // in, the phone shows what the team's server has for you (your points and your own minutes per day, from the sessions
-  // you shared; /api/community?op=board) and says plainly what stays on the laptop. The sample week is still there,
-  // labelled as made-up. Whether phones get more (the full app, or synced history) is a team decision.
-  const sampleNote = `<section class="note"><h2>Just looking?</h2><p>The sample week is made-up data, not yours.</p><div class="row"><a class="btn ghost sm" href="/v2?demo=week">See a sample week</a></div></section>`;
-  function phoneAccount() {
-    const b = COMM.board, y = b && b.you;
-    const tiles = y ? `<div class="tiles"><div class="tile"><span class="tl">This week</span><b>${y.week}</b><span class="ts">points since Monday</span></div><div class="tile"><span class="tl">Rank</span><b>${y.rank}</b><span class="ts">of ${b.rows.length >= 50 ? "50+" : b.rows.length} this week</span></div><div class="tile"><span class="tl">Streak</span><b>${y.streak}<small> ${y.streak === 1 ? "day" : "days"}</small></b><span class="ts">25+ min a day</span></div><div class="tile"><span class="tl">All time</span><b>${y.total}</b><span class="ts">points</span></div></div>` : "";
-    const days = y && (y.recent || []).length ? `<dl class="dl">${y.recent.map((d) => `<div><dt>${esc(dayLabel(d.day))}</dt><dd>${dur(d.minutes)}${d.taken ? ` · ${plural(d.taken, "break")} taken` : ""}</dd></div>`).join("")}</dl>` : `<p class="fine sh">No shared sessions in the last 14 days.</p>`;
-    const points = !b ? `<p class="fine">${COMM.boardErr ? "Couldn't reach the server. Check the connection and reload." : "Loading your account…"}</p>`
-      : y ? `<section class="card"><h2>Your points${COMM.username ? ` · ${esc(COMM.username)}` : ""}</h2>${tiles}</section><section class="card"><h2>Your last 14 days</h2><p class="fine">Study minutes in Halftime sessions you shared, by day (New York time).</p>${days}</section>`
-      : `<section class="card"><h2>Nothing on the server yet</h2><p class="fine sh">${COMM.known && !COMM.username ? "You don't have a username yet, so you're not on the leaderboard. You pick one on your laptop after your first session." : "The server has no shared sessions for you yet. They come from Halftime sessions on your laptop, with <b>Share with the team</b> on."}</p></section>`;
-    return `<header class="top"><p class="brand"><span class="dot" aria-hidden="true"></span>Halftime</p></header>
-      <h1 class="title">Hi${firstName() ? ` ${esc(firstName())}` : ""}. Your sessions are on your laptop.</h1>
-      <p class="lead">You're signed in${ME.email ? ` as <b>${esc(ME.email)}</b>` : ""}. Halftime runs and saves your sessions on your laptop for now. Here's what the team's server has for your account.</p>
-      ${points}
-      <section class="card"><h2>Not on this phone</h2><p class="fine sh">Your sleep, each session's details and your break timing stay on the laptop where you recorded them. They aren't stored on the server, so this phone can't show them. Open Halftime on that laptop to see them.</p></section>
-      ${sampleNote}
-      <p class="fine"><button type="button" class="link sm" data-s="signout">Sign out</button></p>
-      <p class="foot">A class project (BINF 4070). A wellness tool, not medical advice.</p>`;
+  // the phone's copy of your sessions: on sign-in, when the app comes back (at most once a minute), and Check again
+  async function loadRemote(force) {
+    if (!PHONEVIEW || DEMO || !ME.signedIn || REMOTE.busy || (!force && Date.now() - REMOTE.tried < 60000)) return;
+    REMOTE.busy = true; REMOTE.tried = Date.now(); if (booted && force) draw();
+    try {
+      const res = await fetch("/api/me?op=sessions", { cache: "no-store", credentials: "same-origin" });
+      const r = await res.json().catch(() => ({}));
+      if (r.ok && Array.isArray(r.sessions)) { Object.assign(REMOTE, { sessions: r.sessions, at: r.at || Date.now(), state: "ok" }); store.set("ht2-remote", { at: REMOTE.at, email: ME.email, sessions: REMOTE.sessions }); }
+      else REMOTE.state = r.off ? "off" : res.status === 401 ? "signin" : "error";
+    } catch { REMOTE.state = "offline"; }
+    REMOTE.busy = false;
+    if (force) toast(REMOTE.state === "ok" ? `Up to date: ${plural(REMOTE.sessions.length, "session")} from your Mac.` : REMOTE.state === "off" ? "The team's server isn't connected here." : "Couldn't reach the server. Try again in a minute.");
+    if (booted && (tabView() || ["sess", "day", "settings"].includes(view))) draw();
   }
-  function drawLaptopOnly() {
-    if (ME.signedIn) return phoneAccount();
-    return `<header class="top"><p class="brand"><span class="dot" aria-hidden="true"></span>Halftime</p></header>
-      <h1 class="title">Halftime runs on a laptop for now.</h1>
-      <p class="lead">The team is testing it on laptops first. Open this page on your laptop to study with it.</p>
-      ${ME.known ? `<section class="note"><h2>Already use it on your laptop?</h2><p>Sign in with the same Google account to see your points here.</p><div class="row">${btn("Sign in with Google", "signin", "ghost sm")}</div></section>` : ""}
-      ${sampleNote}
-      <p class="foot">A class project (BINF 4070). A wellness tool, not medical advice.</p>`;
-  }
+  function forgetRemote() { store.del("ht2-remote"); store.del("ht2-relay"); Object.assign(REMOTE, { state: "idle", at: 0, sessions: [], tried: 0 }); }
   function drawMacOnly() {
     return `<header class="top"><p class="brand"><span class="dot" aria-hidden="true"></span>Halftime</p></header>
       <h1 class="title">Halftime runs in the Mac app.</h1>
@@ -1692,8 +1773,8 @@
   function drawSignin() {
     if (!ME.known) return `<p class="lead center" aria-live="polite">Checking your sign-in…</p>`;
     return `<header class="top"><p class="brand"><span class="dot" aria-hidden="true"></span>Halftime</p></header>
-      <h1 class="title">Halftime tells you when to take a study break, and why.</h1>
-      <p class="lead">Anyone can join: students, athletes and researchers. Sign in with Google and your account is made right away.</p>
+      <h1 class="title">${PHONEVIEW ? "Your Mac's study sessions, on your phone." : "Halftime tells you when to take a study break, and why."}</h1>
+      <p class="lead">${PHONEVIEW ? "Halftime runs on your Mac. Sign in here with the same Google account to see your sessions and get your Mac's breaks on this phone." : "Anyone can join: students, athletes and researchers. Sign in with Google and your account is made right away."}</p>
       <div class="go">${btn("Sign in with Google", "signin", "big")}
         <p class="fine">Halftime gets your name and email from Google, only to make your account. Not your Gmail, contacts or files.</p></div>
       ${reqOpen() ? `<section class="card" id="request" style="margin-top:22px"><h2>Ask the team</h2>${requestForm(MAC ? "app" : "signin")}</section>` : ""}
@@ -1703,14 +1784,15 @@
   // three plain lines before the full list (Heramb, 2026-12-08). The full list below stays open and unchanged.
   const consentShort = () => `<section class="card" data-attn="v2-consent-short"><h2>In short</h2><ul class="clist">
       <li><b>Sent to the team's server if you join:</b> your sessions and breaks, your answers, how you use the app, your profile (name, email, settings), and your username and points on the leaderboard.</li>
-      <li><b>Kept only on ${here}:</b> your tracker's readings, the nights you type and what you're working on.</li>
+      <li><b>Kept only on ${PHONEVIEW ? "your Mac" : here}:</b> your tracker's readings, the nights you type and what you're working on.</li>
       <li><b>Never collected:</b> your keystrokes, screen, browsing history, messages, photos, contacts or location.</li></ul>
       <p class="fine">Use it without sharing and nothing is shared from ${here}. Everything is listed below.</p></section>`;
   function drawConsent() {
     const c = consent();
     return `<header class="sub"><button type="button" class="back" data-s="consent-back">‹ Back</button><span>${stepTag("consent", "Class project · BINF 4070")}</span></header>
-      <h1 class="title">${consentOld() ? "What's saved has changed" : c ? "What's collected" : "Before your first session"}</h1>
+      <h1 class="title">${consentOld() ? "What's saved has changed" : c ? "What's collected" : PHONEVIEW ? "Before you turn this on" : "Before your first session"}</h1>
       <p class="lead">${consentOld() ? "Since you last chose, Halftime added usernames, a leaderboard and a community chat (checked by AI for anything unkind). Please choose again." : "Halftime is a student prototype, and this is a class test of it. If you join, this is everything it saves."}</p>
+      ${PHONEVIEW && !DEMO ? `<section class="note" data-attn="v2-consent-phone"><h2>On this phone</h2><p>This phone runs no sessions: it shows what your Mac shared. Agreeing here lets it record how you use the app, and keep a push address so your Mac's breaks can reach it. The address carries the coded number for your account, never your name or email.</p></section>` : ""}
       ${consentShort()}
       ${consentList()}
       <div class="stick">${btn(c && c.choice === "agree" && !consentOld() ? "Keep sharing" : "Agree and join", "consent-yes", c && !consentOld() ? "big ghost" : "big")}${btn(c && c.choice === "decline" && !consentOld() ? "Keep not sharing" : "Use it without sharing", "consent-no", "ghost")}</div>`;
@@ -2447,14 +2529,16 @@
     return `<header class="sub"><button type="button" class="back" data-s="settings-back">‹ Back</button><span></span></header>
       <h1 class="title">Settings</h1>
       <div class="rows" id="set-account">${ME.signedIn && !DEMO ? row(esc(ME.name || "Signed in"), `${esc(ME.email)} · ${COMM.username ? `username ${esc(COMM.username)}` : "no username yet"}`, "name-open") : DEMO && REAL.signedIn ? `<a class="srow" href="/v2"><span><b>${esc(REAL.name || "Signed in")}</b><small>The sample doesn't use your account. See your account</small></span><em>›</em></a>` : row("Not signed in", "Sign in with Google", "signin")}</div>
-      <p class="sh-l">Sessions</p>
+ ${PHONEVIEW ? `<p class="sh-l">This phone</p>
+      <div class="rows">${DEMO ? offRow("Your Mac's breaks on this phone", "The sample doesn't send notifications") : relayOn() ? row("Your Mac's breaks on this phone", "On: this phone buzzes when your Mac suggests a break and when it's over", "relay-off", "On") : row("Your Mac's breaks on this phone", Push.state === "install" ? "Add Halftime to your Home Screen first" : Push.state === "denied" ? "Notifications are off for Halftime in Settings" : "Off: tap to get them here too", "relay-on", "Off")}
+        ${DEMO ? "" : row("Your sessions from your Mac", REMOTE.at ? `${plural(logList().length, "session")} · updated ${esc(syncedWhen(REMOTE.at))}` : "Not loaded yet", "remote-refresh", "↻")}</div>` : `<p class="sh-l">Sessions</p>
       <div class="rows">${row("Break timing", `${esc(tmName)}${priorToday() ? ` · ${hm(priorToday())} studied before Halftime today` : ""}`, "set-page", "", "timing")}
         ${MAC ? row("Distractions", pickedN() ? `${pickedN()} picked · minutes in them don't count as study` : "None picked · optional", "set-page", "", "distract") : ""}
         ${MAC ? row("Reminders", remOn ? `${remOn} on` : "Bring to the front, 20-20-20 eye rest · off", "set-page", "", "reminders") : ""}</div>
       <p class="sh-l">Connections</p>
       <div class="rows">${row("Sleep tracker", b && b !== "none" ? esc(bandName()) : "Not connected: needed to start a session", "band-change")}
         ${cloud() ? (cloudOn() ? row(`Disconnect ${cloud().name}`, `Stops Halftime reading it, and cancels the access at ${cloud().via}`, "cloud-disconnect", "") : row(`Connect ${cloud().name}`, cs().reason === "reconnect" ? `The connection expired. Sign in with ${cloud().via} again` : `Sign in with ${cloud().via} to read ${cloud().reads}`, "cloud-connect")) : ""}
-        ${row("Notifications", esc(deliveryLine()), "notif", Push.state === "on" ? "On" : Push.state === "ask" ? "Off" : "")}</div>
+        ${row("Notifications", esc(deliveryLine()), "notif", Push.state === "on" ? "On" : Push.state === "ask" ? "Off" : "")}</div>`}
       <p class="sh-l" id="set-privacy">Privacy</p>
       <div class="rows"><button type="button" class="srow" role="switch" aria-checked="${joined()}" data-s="share"><span><b>Share with the team</b><small>${joined() ? "On: what's listed under What's collected is sent" : c ? `Off: nothing leaves ${here}` : "Not chosen yet"}</small></span><i class="tg"></i></button>
         ${row("Everything that's collected", DEMO ? "The sample collects nothing. The full list" : c ? `You chose “${c.choice === "agree" ? "Agree and join" : "Use it without sharing"}” on ${esc(new Date(c.at).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" }))} (consent version ${c.v || 1}${(c.v || 1) < CONSENT_V ? `; version ${CONSENT_V} is new` : ""})` : "The full list", "collected")}
@@ -2538,7 +2622,7 @@
     if (r && r.ok) STATS.data = r.stats;
     if (view === "stats") draw();
   }
-  async function loadBoard() { const r = await cfetch("board").catch(() => null); COMM.boardErr = !(r && r.ok); if (r && r.ok) COMM.board = r; if (view === "board" || view === "laptoponly") draw(); }
+  async function loadBoard() { const r = await cfetch("board").catch(() => null); COMM.boardErr = !(r && r.ok); if (r && r.ok) COMM.board = r; if (view === "board") draw(); }
   const notShared = (what) => `<section class="note"><h2>For people who share with the team</h2><p>${what} uses what you share. You chose to use Halftime without sharing, so nothing about you leaves ${here}. To join, turn on <b>Share with the team</b> in Settings.</p><div class="row">${btn("Open Settings", "privacy", "ghost sm")}</div></section>`;
   const offNote = `<section class="note"><h2>Not connected here</h2><p>This copy of Halftime isn't connected to the team's database, so the community and leaderboard are empty.</p></section>`;
   // Leaderboard | Community (Raghavan, 2026-12-10: "add it to the Leaderboard section and keep two tabs there"): one
@@ -2723,7 +2807,7 @@
   function closeSheet() { sheet = null; paintSheet(); }
 
   // ---------- draw
-  const VIEWS = { maconly: drawMacOnly, laptoponly: drawLaptopOnly, signin: drawSignin, today: drawToday, week: drawWeek, consent: drawConsent, band: drawBand, setup: drawSetup, settings: drawSettings, apps: drawApps, notif: drawNotif, username: drawUsername, community: drawCommunity, board: drawBoard, stats: drawStats, support: drawSupport, live: drawLive, break: drawBreak, stale: drawStale, checkin: drawCheckin, done: drawDone, sess: drawSession, day: drawDay, sus: drawSus, delete: drawDelete };
+  const VIEWS = { maconly: drawMacOnly, signin: drawSignin, today: drawToday, week: drawWeek, consent: drawConsent, band: drawBand, setup: drawSetup, settings: drawSettings, apps: drawApps, notif: drawNotif, username: drawUsername, community: drawCommunity, board: drawBoard, stats: drawStats, support: drawSupport, live: drawLive, break: drawBreak, stale: drawStale, checkin: drawCheckin, done: drawDone, sess: drawSession, day: drawDay, sus: drawSus, delete: drawDelete };
   // a redraw that lands between a finger going down and coming up would swallow the tap: wait for the finger
   let fingerDown = false, drawLater = false;
   function draw() {
@@ -2771,6 +2855,7 @@
     // U3 (Ethan, day 4): opened from Settings, so both answers go back there
     if (next === "settings") { toast(yes ? "Sharing on. Thanks." : `OK. Nothing is shared from ${here}.`); return go("settings"); }
     if (next === "push") { go(home()); if (yes) return turnOnPush(); toast(`OK. Nothing is shared from ${here}, so notifications stay off.`); return; }
+    if (next === "relay") { go("today"); if (yes) return turnOnRelay(); toast("OK. Nothing is shared from this phone, so your Mac's breaks can't reach it."); return; }
     toast(yes ? "Thanks for joining." : `OK. Nothing is shared from ${here}.`);
     return go(home());
   }
@@ -2846,8 +2931,9 @@
     if (k === "signin") { sev("signin", "start"); sflush(); location.href = "/api/me?op=start"; return; }
     if (k === "signout") {
       if (S) { closeSheet(); return toast("Finish this session first."); }
-      closeSheet(); fetch("/api/me?op=signout", { method: "POST", credentials: "same-origin" }).catch(() => {});
-      store.del("ht2-me"); Object.assign(ME, { signedIn: false, name: "", email: "" }); COMM.board = null; sev("signin", "signout"); toast("Signed out of Halftime."); return go(view === "laptoponly" ? "laptoponly" : "signin");
+      // a linked phone stops getting this account's breaks first (the unlink needs the sign-in), then signs out
+      closeSheet(); (store.get("ht2-relay", false) ? relayLink(false) : Promise.resolve()).finally(() => fetch("/api/me?op=signout", { method: "POST", credentials: "same-origin" }).catch(() => {}));
+      store.del("ht2-me"); forgetRemote(); Object.assign(ME, { signedIn: false, name: "", email: "" }); COMM.board = null; sev("signin", "signout"); toast("Signed out of Halftime."); return go("signin");
     }
     if (k === "privacy") return openSettings();
     if (k === "set-page") { setPage = SET_PAGES[v] ? v : null; if (setPage === "distract") Mac.post("apps-list"); draw(); scrollTo(0, 0); screen("settings" + (setPage ? "_" + setPage : "")); return; }
@@ -2901,12 +2987,16 @@
     if (k === "collected") { closeSheet(); afterConsent = view === "settings" ? "settings" : "back"; return go("consent"); }
     if (k === "delete") { if (taskRunning) return; backTo = view === "settings" ? "settings" : null; closeSheet(); delBusy = false; return go("delete"); }
     if (k === "push-on") { if (!consent()) { afterConsent = "push"; return go("consent"); } return turnOnPush(); }
+    if (k === "relay-on") { closeSheet(); return void turnOnRelay(); }
+    if (k === "relay-off") { relayLink(false).then((ok) => { toast(ok ? "Off. Your Mac's breaks stay on your Mac." : "That didn't go through. Try again in a minute."); draw(); }); return; }
+    if (k === "push-test") return void Push.test();
+    if (k === "remote-refresh") { loadRemote(true); return; }
     if (k === "hint") { hintOpen = !hintOpen; return draw(); }
     if (k === "install-hide") { store.set("ht2-install-hide", true); return draw(); }
     if (k === "how") { howOpen = !howOpen; return draw(); }
     if (k === "plan-how") { planHow = !planHow; return draw(); }
     // first run
-    if (k === "start") return startFlow();
+    if (k === "start") { if (PHONEVIEW && !DEMO) return toast("Start a session on your Mac. It shows here when it's done."); return startFlow(); }
     if (k === "consent-back") { const a = afterConsent; afterConsent = null; return a === "settings" ? go("settings") : go(a === "back" && S ? home() : "today"); }
     if (k === "consent-yes" || k === "consent-no") {
       const yes = k === "consent-yes";
@@ -3109,20 +3199,6 @@
   }
 
   // ---------- boot
-  // the phone (no sessions here): who is signed in, then their account from the server (2026-12-11)
-  function phoneGate() {
-    view = "laptoponly"; booted = true;
-    const c = meCache(); if (c) Object.assign(ME, { signedIn: true, name: c.name, email: c.email });
-    const si = Qs.get("signin");
-    if (si) { try { const u = new URL(location.href); u.searchParams.delete("signin"); history.replaceState(null, "", u.pathname + u.search + u.hash); } catch {} }
-    draw(); screen(view);
-    checkMe().then(() => {
-      draw();
-      const msg = { ok: ME.signedIn ? `Signed in${firstName() ? ` as ${firstName()}` : ""}.` : "", denied: "You didn't sign in.", error: "Sign-in didn't work. Please try again.", off: "Sign-in isn't switched on here yet." }[si] || "";
-      if (msg) toast(msg);
-      if (ME.signedIn) { commMe().then(draw); loadBoard(); }
-    });
-  }
   function init() {
     root = document.getElementById("v2"); if (!root) return;
     if (DEMO) seedDemo();
@@ -3144,7 +3220,8 @@
     if (S && S.phase === "checkin") { checkin = S.ck || { step: "place", task: null, place: null, timing: null, pull: null }; if (checkin.step === "finished") checkin.step = "place"; S.ck = checkin; view = "checkin"; }
     else if (S) { view = home(); cardOpen = !!(S.cue && S.cue.shownAt && !S.cue.done); }
     const t = Qs.get("tab"); if (!S && t === "week") view = "week";
-    if (!PHONE && !COMPUTER && !DEMO) { phoneGate(); return; } // phone parts off: your account from the server, read only
+    // the phone (2026-12-08): the read-only view, from the last copy of your sessions until the server answers
+    if (PHONEVIEW && !DEMO) { const c = store.get("ht2-remote", null); if (c && Array.isArray(c.sessions)) Object.assign(REMOTE, { sessions: c.sessions, at: c.at || 0, state: "cached" }); if (S) { S = null; view = "today"; } }
     if (!BROWSER && !MAC && !DEMO) { view = "maconly"; booted = true; draw(); screen(view); return; } // the Mac app only
     Mac.listen();
     const wanted = view; if (!DEMO) { const c = meCache(); if (c) Object.assign(ME, { known: true, signedIn: true, name: c.name, email: c.email }); else view = "signin"; }
@@ -3160,7 +3237,7 @@
       else if (view === "signin") { view = wanted === "signin" ? "today" : wanted; draw(); if (S && (view === "live" || view === "break") && !tickT) { tickT = setInterval(tick, 1000); tick(); } }
       const msg = { ok: ME.signedIn ? `Signed in${firstName() ? ` as ${firstName()}` : ""}.` : "", denied: "You didn't sign in.", needed: "Sign in first, then connect your tracker.", error: "Sign-in didn't work. Please try again.", off: "Sign-in isn't switched on here yet." }[si] || "";
       if (msg) toast(msg);
-      if (ME.signedIn) { cloudSync(false); commMe().then(() => { if (tabView()) draw(); }); }
+      if (ME.signedIn) { cloudSync(false); loadRemote(false); commMe().then(() => { if (tabView()) draw(); }); }
     });
     if (S && (view === "live" || view === "break")) { tickT = setInterval(tick, 1000); tick(); } // (not while the sign-in screen is up)
     pushOpen = false;
@@ -3172,7 +3249,7 @@
       if (document.visibilityState === "hidden") { if (PHONE && S && S.phase === "live" && !S.brk && !S.hidAt) { S.hidAt = now; save(); } else if (S) save(); }
       else {
         if (S) { tick(); if (view !== "stale") closeAway(now); save(); } // left running overnight: the stale screen asks first, and the night isn't "out of view"
-        if (wakeWanted && !wake) setWake(true); Push.refresh(); cloudSync(false); if (tabView()) draw();
+        if (wakeWanted && !wake) setWake(true); Push.refresh(); cloudSync(false); loadRemote(false); if (tabView()) draw();
       }
     });
     addEventListener("pagehide", () => { if (S) save(); });

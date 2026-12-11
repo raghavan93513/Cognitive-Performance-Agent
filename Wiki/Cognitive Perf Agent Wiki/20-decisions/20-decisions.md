@@ -9,7 +9,7 @@ lifecycle: draft
 lifecycle_changed: 2026-10-26
 tier: core
 created: 2026-10-26T20:00:00Z
-updated: 2026-12-10T22:00:00Z
+updated: 2026-12-11T18:00:00Z
 ---
 
 # 20 · Decisions
@@ -29,6 +29,7 @@ updated: 2026-12-10T22:00:00Z
 - [[20-decisions/adr-007-community-leaderboard-support|ADR-007 — Usernames, community chat, leaderboard and human support]] — accepted 2026-12-05 (team to confirm)
 - [[20-decisions/adr-009-mac-dark-mode|ADR-009 — Dark mode in Halftime for Mac ("Lamp off"), with a light/dark button]] — accepted 2026-12-08 by Heramb (team to confirm)
 - [[20-decisions/adr-010-plan-agent|ADR-010 — The Plan Agent: an AI agent that picks among plans code scored]] — accepted 2026-12-10 by Raghavan (team to confirm)
+- [[20-decisions/adr-008-phone-read-only-view-and-break-relay|ADR-008 — The phone: a read-only view, and your Mac's breaks on your phone]] — proposed 2026-12-08 by Heramb (team to confirm)
 - [[24-synthesis/open-decisions|Open decisions]] — The queue of decisions waiting to be made
 
 ## Planned pages
