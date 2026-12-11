@@ -1507,7 +1507,7 @@
       <div class="rpw"><div class="track sbar rpbar" aria-hidden="true"><span class="done" style="width:100%"></span>
         ${c.brk.map((b) => `<span class="${b.from === "pause" ? "fill paused" : "fill"}" style="left:${pc(b.at)}%;width:${Math.max(1.2, pc(b.len))}%"></span>`).join("")}${c.dis.map((d) => `<span class="dis" style="left:${pc(d.at)}%;width:${Math.max(1.2, pc(d.len))}%"></span>`).join("")}${cues}
         <span class="rph-line" id="v-rp-line" style="left:${pc(m)}%"></span></div>
-        <input id="v-rp" class="rpin" type="range" min="0" max="${total}" step="1" value="${m}" aria-label="Minute of the session" aria-valuetext="Minute ${m} of ${total}"></div>
+        <input id="v-rp" class="rpin" type="range" min="0" max="${total}" step="1" value="${m}" aria-label="Minute of the session" aria-valuetext="Minute ${m} of ${total}"><span class="rphit" aria-hidden="true"></span></div>
       <div class="row rpr">${btn("‹ Back", "rp-prev", "ghost sm")}${btn(rp.timer ? "Pause" : "Play", "rp-play", "ghost sm")}${btn("Next ›", "rp-next", "ghost sm")}<span class="fine rpt">${total} min</span></div>
       <div id="v-rp-out" aria-live="${rp.timer ? "off" : "polite"}">${replayOut(s, m)}</div></section>`;
   }
@@ -3207,6 +3207,20 @@
     document.addEventListener("pointerdown", () => { fingerDown = true; setTimeout(up, 1500); }, true); // never stuck: a lost pointerup lets go after 1.5 s
     document.addEventListener("pointerup", up, true); document.addEventListener("pointercancel", up, true);
     root.addEventListener("input", onInput);
+    // the replay bar (2026-12-11, Heramb: "the study scroll is not working"): Safari and the Mac app (WebKit) only drag a
+    // range input from its thumb, and here the thumb is invisible. So a press, drag or finger anywhere on the bar sets the
+    // minute under it, and a sideways two-finger trackpad swipe steps through the minutes (an up-down one still scrolls
+    // the page). The input stays for the keyboard (arrows, Home, End) and screen readers.
+    let rpDrag = null, rpWheel = 0;
+    const rpAt = (e) => { const h = e.target && e.target.closest && e.target.closest(".rphit"), inp = h && document.getElementById("v-rp"); if (!inp) return null;
+      const b = h.getBoundingClientRect(); return { h, inp, m: Math.round(clampN((e.clientX - b.left) / (b.width || 1), 0, 1) * (+inp.max || 0)) }; };
+    root.addEventListener("pointerdown", (e) => { if (e.button) return; const a = rpAt(e); if (!a) return; e.preventDefault(); rpDrag = e.pointerId;
+      try { a.h.setPointerCapture(e.pointerId); } catch {} try { a.inp.focus({ preventScroll: true }); } catch {} rpStop(); rpSet(a.m); });
+    root.addEventListener("pointermove", (e) => { if (rpDrag !== e.pointerId) return; const a = rpAt(e); if (a) rpSet(a.m); });
+    const rpEnd = (e) => { if (rpDrag === e.pointerId) rpDrag = null; };
+    root.addEventListener("pointerup", rpEnd); root.addEventListener("pointercancel", rpEnd);
+    root.addEventListener("wheel", (e) => { const a = rpAt(e); if (!a || Math.abs(e.deltaX) <= Math.abs(e.deltaY)) return; e.preventDefault();
+      rpWheel += e.deltaX; const step = Math.trunc(rpWheel / 12); if (step) { rpWheel -= step * 12; rpStop(); rpSet(rp.m + step); } }, { passive: false });
     root.addEventListener("change", (e) => { if (e.target && e.target.id === "v-ff" && +e.target.value) fastForward(+e.target.value); });
     root.addEventListener("keydown", (e) => { if (e.key === "Enter" && e.target && e.target.id === "v-ffn") { e.preventDefault(); const b = root.querySelector('[data-s="ff-go"]'); if (b) b.click(); } });
     document.getElementById("sheet").addEventListener("input", onInput); // the sheets (Week → a night, last night's sleep) sit outside root
