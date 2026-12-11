@@ -61,8 +61,6 @@
   const WEARABLES = { none: "No wearable", fitbit: "Fitbit", oura: "Oura Ring", whoop: "WHOOP", apple: "Apple Watch", garmin: "Garmin", unknown: "Not recorded" };
   const ROLES = { student: "Student", athlete: "Athlete", unknown: "Not recorded" };
   const SETUP_ORDER = ["login", "account", "about", "reads", "laptop", "wearable", "permission", "syncing", "data", "calendar", "done"];
-  const TOUR_ORDER = ["compare", "pill", "forecast", "body", "calendar", "card", "sources", "decide", "tabs"];
-  const TOUR_LABEL = { compare: "Welcome", pill: "Pill", forecast: "Forecast", body: "Body", calendar: "Calendar", card: "Card", sources: "Sources", decide: "Decide", tabs: "Tabs" };
   const wearLabel = (k) => WEARABLES[k] || (k ? String(k) : "Not recorded");
   const roleLabel = (k) => ROLES[k] || (k ? String(k) : "Not recorded");
   const pageLabel = (p) => (p === "/" ? "Landing" : p === "/start" ? "Setup" : p === "/app" ? "App" : p ? String(p) : "—");
@@ -159,7 +157,7 @@
   }
 
   // ------------------------------------------------------------------ state, kept in the hash: #pulse/today[/tests]
-  const VIEWS = ["pulse", "issues", "people", "journey", "requests", "study", "evaluation", "eda", "funnel", "screens", "tour", "taps", "visitors", "devices", "health"];
+  const VIEWS = ["pulse", "issues", "people", "journey", "requests", "study", "evaluation", "eda", "screens", "taps", "visitors", "devices", "health"];
   const RANGES = ["live", "today", "24h", "7d", "all"];
   const S = { view: "pulse", range: "today", tests: false };
   const ui = { sort: { key: "views", dir: -1 }, q: "", heatKey: null, heatDesk: false, visitors: [], showMove: false };
@@ -338,8 +336,8 @@
         ${card("Visitors over time", `People per ${S.range === "live" ? "minute" : S.range === "7d" ? "6 hours" : S.range === "all" ? "day" : "30 minutes"}, ${RANGE_WORDS[S.range]}`, `<div id="chartHost"></div>`)}
       </div>
       <div class="kpis">
-        ${kpi("Visitors", fmt(d.visitors))}${kpi("Sessions", fmt(d.sessions))}${kpi("Typed a name", fmt(d.named))}${kpi("Events", fmt(d.events))}
-        ${kpi("Avg minutes per session", d.avg_minutes == null ? "—" : fmt(d.avg_minutes, 1))}${kpi("Came from the QR code", fmt(d.qr))}
+        ${kpi("Visitors", fmt(d.visitors))}${kpi("Visits", fmt(d.sessions), false, "browser visits, not study sessions")}${kpi("Signed in", fmt(d.signed_in))}${kpi("Events", fmt(d.events))}
+        ${kpi("Typical visit", d.median_minutes == null ? "—" : fmt(d.median_minutes, 1) + " min", false, "median; a few tabs left open for hours made the average useless")}${kpi("Came from the QR code", fmt(d.qr))}
         ${kpi("Rage taps", fmt(rage), rage > 0)}${kpi("JS errors", fmt(errors), errors > 0)}
       </div>
       ${card("What people did", `Latest milestones ${RANGE_WORDS[S.range]}`, feedH)}
@@ -352,51 +350,6 @@
   }
 
   // ------------------------------------------------------------------ Funnel
-  function renderFunnel(d) {
-    const steps = arr(d.steps).map((s) => ({ label: String(s[0] || ""), n: n0(s[1]) }));
-    const base = (steps[0] && steps[0].n) || Math.max(0, ...steps.map((s) => s.n));
-    const rows = steps.map((s, i) => {
-      const prev = i ? steps[i - 1].n : null, lost = prev != null ? prev - s.n : 0;
-      return { label: s.label, n: s.n, val: `${fmt(s.n)} · ${pct(s.n, base)}`, drop: prev != null && lost > 0 ? `−${fmt(lost)} (${pct(lost, prev)})` : "" };
-    });
-    const funnel = base > 0 ? bars(rows, { cls: "funnel", base }) : empty(`No visitors ${RANGE_WORDS[S.range]} yet.`);
-    const fromObj = (o, label) => Object.entries(obj(o)).map(([k, v]) => ({ label: label(k), n: n0(v) })).sort((a, b) => b.n - a.n);
-    const roles = fromObj(d.roles, roleLabel), wear = fromObj(d.wearables, wearLabel);
-    const totalR = roles.reduce((a, r) => a + r.n, 0), totalW = wear.reduce((a, r) => a + r.n, 0);
-    roles.forEach((r) => { r.val = `${fmt(r.n)} · ${pct(r.n, totalR)}`; });
-    wear.forEach((r) => { r.val = `${fmt(r.n)} · ${pct(r.n, totalW)}`; });
-    const setup = arr(d.setup_steps).map((s) => ({ key: String(s[0] || ""), label: String(s[0] || "—"), n: n0(s[1]) }))
-      .sort((a, b) => { const ia = SETUP_ORDER.indexOf(a.key), ib = SETUP_ORDER.indexOf(b.key); return (ia < 0 ? 99 : ia) - (ib < 0 ? 99 : ib) || b.n - a.n; });
-    view.innerHTML = `<div class="stack">
-      ${card("Funnel", `People who reached each step ${RANGE_WORDS[S.range]}. The bar is the share of people who opened the landing page; red is the drop from the step before.`, funnel)}
-      <div class="grid g3">
-        ${card("Role", "People who finished setup", bars(roles, { empty: "Nobody finished setup in this range yet." }))}
-        ${card("Wearable", "What they said they wear", bars(wear, { empty: "Nobody finished setup in this range yet." }))}
-        ${card("Setup screens reached", "People who saw each setup screen", bars(setup, { mint: true, empty: "Nobody opened setup in this range yet." }))}
-      </div>
-    </div>`;
-  }
-
-  // ------------------------------------------------------------------ Screens
-  const SCREEN_COLS = [
-    { k: "page", h: "Page" }, { k: "screen", h: "Screen" }, { k: "people", h: "People", n: true }, { k: "views", h: "Views", n: true },
-    { k: "avg_s", h: "Avg s", n: true }, { k: "median_s", h: "Median s", n: true }, { k: "avg_scroll", h: "Avg scroll", n: true },
-  ];
-  function screensTable(list) {
-    if (!list.length) return empty(`No screens viewed ${RANGE_WORDS[S.range]} yet.`);
-    const { key, dir } = ui.sort, col = SCREEN_COLS.find((c) => c.k === key) || SCREEN_COLS[3];
-    const sorted = list.slice().sort((a, b) => {
-      const x = a[col.k], y = b[col.k];
-      const c = col.n ? (num(x) ?? -Infinity) - (num(y) ?? -Infinity) : String(x == null ? "" : x).localeCompare(String(y == null ? "" : y));
-      return c * dir;
-    });
-    const th = SCREEN_COLS.map((c) => {
-      const on = c.k === col.k, sort = on ? (dir > 0 ? "ascending" : "descending") : "none";
-      return `<th${c.n ? ' class="n"' : ""} scope="col" aria-sort="${sort}"><button class="sort" type="button" data-sort="${c.k}" data-k="sort:${c.k}">${esc(c.h)}<span aria-hidden="true">${on ? (dir > 0 ? "↑" : "↓") : ""}</span></button></th>`;
-    }).join("");
-    const tr = sorted.map((s) => `<tr><td>${esc(pageLabel(s.page))}</td><td>${trunc(s.screen, 200)}</td><td class="n">${esc(fmt(s.people))}</td><td class="n">${esc(fmt(s.views))}</td><td class="n">${esc(fmt(s.avg_s, 1))}</td><td class="n">${esc(fmt(s.median_s, 1))}</td><td class="n">${s.avg_scroll == null ? "—" : esc(fmt(s.avg_scroll)) + "%"}</td></tr>`).join("");
-    return `<div class="scroll"><table><thead><tr>${th}</tr></thead><tbody>${tr}</tbody></table></div>`;
-  }
   function renderScreens(d) {
     const list = arr(d.screens).map(obj);
     const exits = arr(d.exits), total = exits.reduce((a, e) => a + n0(e[2]), 0);
@@ -427,35 +380,6 @@
   }
 
   // ------------------------------------------------------------------ Tour
-  function renderTour(d) {
-    const started = n0(d.started), done = n0(d.done), skipped = n0(d.skipped);
-    const by = new Map(arr(d.steps).map((s) => [String(s[0]), n0(s[1])]));
-    const order = TOUR_ORDER.concat([...by.keys()].filter((k) => !TOUR_ORDER.includes(k)));
-    const rows = order.map((k) => ({ label: TOUR_LABEL[k] || k, n: by.get(k) || 0, val: `${fmt(by.get(k) || 0)} · ${pct(by.get(k) || 0, started)}` }));
-    const sk = arr(d.skipped_at).map((s) => ({ label: s[0] ? TOUR_LABEL[s[0]] || String(s[0]) : "Before the first step", n: n0(s[1]) }));
-    view.innerHTML = `<div class="stack">
-      <div class="kpis">
-        ${kpi("Started the tour", fmt(started))}${kpi("Finished", fmt(done), false, started ? `${pct(done, started)} of those who started` : "")}
-        ${kpi("Skipped", fmt(skipped), false, started ? `${pct(skipped, started)} of those who started` : "")}${kpi("Replays", fmt(d.replays), false, "Taps on a tour button")}
-      </div>
-      <div class="grid g2">
-        ${card("Tour steps", "People who reached each step, and the share of those who started", started ? bars(rows, { base: Math.max(1, started) }) : empty(`Nobody started the tour ${RANGE_WORDS[S.range]} yet.`))}
-        ${card("Where people skipped", "The step on screen when they skipped", bars(sk, { empty: `Nobody skipped the tour ${RANGE_WORDS[S.range]}.` }))}
-      </div>
-    </div>`;
-  }
-
-  // ------------------------------------------------------------------ Taps and the heat map
-  const PREVIEW_PAGES = new Set(["/", "/app", "/start"]);
-  function previewUrl(page, state) {
-    const st = state ? String(state) : "";
-    if (page === "/app") return `/app?preview=1&state=${encodeURIComponent(!st || /^tab_/.test(st) ? "idle" : st)}`;
-    if (page === "/start") return `/start?preview=1${st ? "#" + encodeURIComponent(st) : ""}`;
-    if (page === "/") return "/?preview=1";
-    return null; // only our own pages go in the frame
-  }
-  const HEAT_INK = "#141414", HEAT_DEAD = "#D9822B", HEAT_RAGE = "#D43A2F";
-  const heat = { points: [], box: null, frame: null, canvas: null, ro: null, url: null, desk: null, n: 0, gen: 0 };
   async function renderTaps(d, c) {
     const top = arr(d.top), rage = arr(d.rage), dead = arr(d.dead), screens = arr(d.screens);
     const tables = `<div class="stack">
@@ -868,11 +792,12 @@
     const t = table([{ h: "When" }, { h: "Google email" }, { h: "Tracker" }, { h: "Tracker email" }, { h: "Note" }, { h: "From" }, { h: "" }],
       rows.map((r) => [`<span style="white-space:nowrap">${esc(when(r.updated || r.at))}</span>`, `<b>${esc(r.email)}</b>`, esc(tr[r.tracker] || r.tracker), esc(r.tracker_email || "—"), trunc(r.note, 260), esc(r.source || "—"), act(r)]),
       { empty: "No requests yet. They appear here when someone uses Request access on the landing page or the sign-in screen." });
+    // Mac installs first; the old access requests only show if there are any (sign-in is open since 2026-12-10)
     view.innerHTML = `<div class="stack">
-      <div class="kpis">${kpi("New", fmt(c.new), n0(c.new) > 0, "waiting to be added")}${kpi("Added", fmt(c.added))}${kpi("Declined", fmt(c.declined))}</div>
-      ${card("Requests to join", "Since 2026-12-10 anyone can sign up with Google, so nobody needs adding (once the Google app is published). Older requests stay here; reply if they asked something, then mark them.",
-        `${fresh.length ? `<p style="margin:0 0 12px"><button type="button" class="btn sm" id="req-copy">Copy the ${fresh.length} new email${fresh.length === 1 ? "" : "s"}</button></p>` : ""}${t}`)}
       ${installsHtml(obj(d.installs))}
+      ${rows.length ? `<div class="kpis">${kpi("New", fmt(c.new), n0(c.new) > 0, "waiting to be added")}${kpi("Added", fmt(c.added))}${kpi("Declined", fmt(c.declined))}</div>
+      ${card("Notes from the Ask the team form", "Since 2026-12-10 anyone can sign up with Google, so nobody needs adding (once the Google app is published). Older requests stay here; reply if they asked something, then mark them.",
+        `${fresh.length ? `<p style="margin:0 0 12px"><button type="button" class="btn sm" id="req-copy">Copy the ${fresh.length} new email${fresh.length === 1 ? "" : "s"}</button></p>` : ""}${t}`)}` : ""}
     </div>`;
     const copy = $("req-copy");
     if (copy) copy.onclick = () => { const txt = fresh.join(", "); (navigator.clipboard ? navigator.clipboard.writeText(txt) : Promise.reject()).then(() => { copy.textContent = "Copied"; }, () => { prompt("Copy these emails:", txt); }); };
@@ -1207,7 +1132,7 @@
     </div>`;
   }
 
-  const RENDER = { issues: renderIssues, people: renderPeople, journey: renderJourney, requests: renderRequests, study: renderStudy, evaluation: renderEvaluation, eda: renderEda, pulse: renderPulse, funnel: renderFunnel, screens: renderScreens, tour: renderTour, taps: renderTaps, visitors: renderVisitors, devices: renderDevices, health: renderHealth };
+  const RENDER = { issues: renderIssues, people: renderPeople, journey: renderJourney, requests: renderRequests, study: renderStudy, evaluation: renderEvaluation, eda: renderEda, pulse: renderPulse, screens: renderScreens, taps: renderTaps, visitors: renderVisitors, devices: renderDevices, health: renderHealth };
 
   // ------------------------------------------------------------------ Export CSV
   const CSV_HEAD = ["received_at", "ip", "country", "region", "city", "visitor", "session", "name", "device", "os", "browser", "screen", "viewport", "event", "page", "state", "target", "x", "y", "scroll", "dwell", "value", "client_time", "seq", "referrer", "extra"];
@@ -1293,7 +1218,7 @@
     btn.disabled = true; err.textContent = "";
     try {
       const r = await call("login", { user, pass });
-      if (r.status === 200 && r.data.ok) { $("pass").value = ""; showApp(r.data.user || user); return; }
+      if (r.status === 200 && r.data.ok) { $("pass").value = ""; await loadProfiles(); showApp(r.data.user || user); return; }
       err.textContent = r.data.error === "locked" ? "Too many tries. Wait 15 minutes."
         : r.data.error === "setup" ? (r.data.message || "The analytics database isn't connected yet.")
         : r.data.error === "wrong" ? "Wrong username or password." : "Couldn't sign in. Try again in a moment.";
