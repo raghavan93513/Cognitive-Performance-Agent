@@ -1490,13 +1490,17 @@
       : halftime ? `<p class="fine rpn">The break meter replays for sessions recorded from Dec 11 on. This one replays everything else.</p>` : "";
     const ev = a.events.slice(-3).reverse();
     const evs = ev.length ? `<ul class="bl rpev">${ev.map((x, i) => `<li${i ? "" : ' class="now"'}><span class="at">min ${Math.round(x.m)}</span><span>${i ? esc(x.text) : `<b>${esc(x.text)}</b>`}</span></li>`).join("")}</ul>` : `<p class="fine">Nothing has happened yet: just studying.</p>`;
+    // saved before Dec 8 (no break-by-break record): only the study minutes were kept, so that's all it replays (Heramb, 2026-12-11)
+    if (!Array.isArray(s.brk)) return `<p class="rph"><b>Minute ${Math.round(a.m)}</b>${esc(when)} · <span class="rps rp-${a.state}">${RP_STATE[a.state]}</span></p>
+      <div class="tiles">${tile("Studied", dur(a.studied), a.state === "ended" ? "in all" : "so far")}${tile("Breaks", String(s.breaks || 0), "in the whole session")}</div>
+      <p class="fine rpn">This session was saved before Dec 8, when Halftime began keeping when each break came. It replays your study minutes; sessions from Dec 8 on replay breaks, distractions and suggestions too.</p>`;
     return `<p class="rph"><b>Minute ${Math.round(a.m)}</b>${esc(when)} · <span class="rps rp-${a.state}">${a.state === "distract" && a.app ? `In ${esc(a.app)}` : RP_STATE[a.state]}</span></p>
       <div class="tiles">${tile("Studied", dur(a.studied), "so far")}${tile("Breaks", String(a.breaks), a.breaks && !a.breakMin ? "the first just started" : `${dur(a.breakMin)} in all${a.awayMin ? `, ${dur(a.awayMin)} away` : ""}`)}${tile("In distractions", dur(a.distractMin), "not counted as study")}${tile("Longest stretch", dur(a.longest), "of study so far")}${meter}</div>${evs}`;
   }
   // the replay must never break the page it sits on: any error leaves it out (or stops it) and the rest still draws
   function replayHtml(s) { try { return replayHtml2(s); } catch (err) { rpStop(); console.warn("replay", err); return ""; } }
   function replayHtml2(s) {
-    if (!RP || !s || !Array.isArray(s.brk)) return "";
+    if (!RP || !s || s.remote) return ""; // a phone's copy has no timeline to replay
     const total = RP.end(s); if (!(total > 0)) return "";
     if (rp.id !== s.id) { rpStop(); rp.id = s.id; rp.m = 0; }
     const m = clampN(rp.m, 0, total), pc = (x) => clampN((x / total) * 100, 0, 100);
