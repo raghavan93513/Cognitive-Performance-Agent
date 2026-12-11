@@ -404,7 +404,9 @@
   // the replay of a past session (assets/replay.js, 2026-12-11, Heramb): each time the formula's inputs change, a small
   // snapshot of them is kept with the session, so the replayed break meter reads exactly as the live one did. Only the
   // numbers the formula uses; saved in ht2-log on this device, never sent.
-  function snapBf(at = Date.now()) {
+  // a snapshot that fails is only a replay without a meter: it must never stop a live session
+  function snapBf(at = Date.now()) { try { snapBf2(at); } catch (err) { console.warn("replay snapshot", err); } }
+  function snapBf2(at) {
     if (!S || !S.bf || !S.bf.inp || !isV2()) return;
     const i = S.bf.inp, x = { m: Math.round(sessMin(at) * 10) / 10, from: Math.round((S.bfFrom || 0) * 100) / 100, t0: Math.round((S.bfT0 || 0) * 100) / 100, T: S.bf.T,
       inp: { S: i.S, F: i.F, H: i.H, wakeMin: i.wakeMin, nowMs: i.nowMs, A0: i.A0 } };
@@ -1386,7 +1388,7 @@
   const rpSession = () => (view === "sess" ? logList().find((x) => x.id === sessSel) : null);
   const RP_STATE = { study: "Studying", break: "On a break", away: "Away from the Mac", pause: "Paused", distract: "In a distraction", ended: "Session over" };
   function replayOut(s, m) {
-    const a = RP.at(s, m, rpFx(s)), sp = s.speed || 1, when = clock(s.startAt + (a.m * MIN) / sp);
+    const a = RP.at(s, m, rpFx(s)), sp = s.speed > 0 ? s.speed : 1, when = Number.isFinite(s.startAt) ? ` · ${clock(s.startAt + (a.m * MIN) / sp)}` : "";
     const tile = (l, v, sub) => `<div class="tile"><span class="tl">${l}</span><b>${v}</b><span class="ts">${sub}</span></div>`;
     const halftime = s.arm !== "pomodoro";
     const meter = a.meter != null ? `<div class="tile wide"><span class="tl">Break meter then</span><b>${a.meter}<small>%</small></b><span class="bar meter${a.meter >= 80 ? " warm" : ""}"><i style="width:${a.meter}%"></i></span>
@@ -1394,46 +1396,54 @@
       : halftime ? `<p class="fine rpn">The break meter replays for sessions recorded from Dec 11 on. This one replays everything else.</p>` : "";
     const ev = a.events.slice(-3).reverse();
     const evs = ev.length ? `<ul class="bl rpev">${ev.map((x, i) => `<li${i ? "" : ' class="now"'}><span class="at">min ${Math.round(x.m)}</span><span>${i ? esc(x.text) : `<b>${esc(x.text)}</b>`}</span></li>`).join("")}</ul>` : `<p class="fine">Nothing has happened yet: just studying.</p>`;
-    return `<p class="rph"><b>Minute ${Math.round(a.m)}</b> · ${esc(when)} · <span class="rps rp-${a.state}">${a.state === "distract" && a.app ? `In ${esc(a.app)}` : RP_STATE[a.state]}</span></p>
-      <div class="tiles">${tile("Studied", dur(a.studied), "so far")}${tile("Breaks", String(a.breaks), `${dur(a.breakMin)} in all${a.awayMin ? `, ${dur(a.awayMin)} away` : ""}`)}${tile("In distractions", dur(a.distractMin), "not counted as study")}${tile("Longest stretch", dur(a.longest), "of study so far")}${meter}</div>${evs}`;
+    return `<p class="rph"><b>Minute ${Math.round(a.m)}</b>${esc(when)} · <span class="rps rp-${a.state}">${a.state === "distract" && a.app ? `In ${esc(a.app)}` : RP_STATE[a.state]}</span></p>
+      <div class="tiles">${tile("Studied", dur(a.studied), "so far")}${tile("Breaks", String(a.breaks), a.breaks && !a.breakMin ? "the first just started" : `${dur(a.breakMin)} in all${a.awayMin ? `, ${dur(a.awayMin)} away` : ""}`)}${tile("In distractions", dur(a.distractMin), "not counted as study")}${tile("Longest stretch", dur(a.longest), "of study so far")}${meter}</div>${evs}`;
   }
-  function replayHtml(s) {
-    if (!RP || !Array.isArray(s.brk)) return "";
-    const total = Math.round(RP.total(s)); if (!(total > 0)) return "";
+  // the replay must never break the page it sits on: any error leaves it out (or stops it) and the rest still draws
+  function replayHtml(s) { try { return replayHtml2(s); } catch (err) { rpStop(); console.warn("replay", err); return ""; } }
+  function replayHtml2(s) {
+    if (!RP || !s || !Array.isArray(s.brk)) return "";
+    const total = RP.end(s); if (!(total > 0)) return "";
     if (rp.id !== s.id) { rpStop(); rp.id = s.id; rp.m = 0; }
     const m = clampN(rp.m, 0, total), pc = (x) => clampN((x / total) * 100, 0, 100);
-    const cues = (s.cueLog || []).map((c) => `<span class="rpc" style="left:${pc(c.at)}%"></span>`).join("");
+    const c = RP.clean(s); // the bar is drawn from the checked copy, so a damaged entry can't break it
+    const cues = c.cueLog.map((x) => `<span class="rpc" style="left:${pc(x.at)}%"></span>`).join("");
     return `<section class="card rp" aria-label="Replay this session" data-attn="v2-replay"><h2>Replay this session</h2>
       <p class="fine">Drag along the session to see how it went, minute by minute. It shows what happened and changes nothing.</p>
       <div class="rpw"><div class="track sbar rpbar" aria-hidden="true"><span class="done" style="width:100%"></span>
-        ${s.brk.map((b) => `<span class="${b.from === "pause" ? "fill paused" : "fill"}" style="left:${pc(b.at)}%;width:${Math.max(1.2, pc(b.len))}%"></span>`).join("")}${(s.dis || []).map((d) => `<span class="dis" style="left:${pc(d.at)}%;width:${Math.max(1.2, pc(d.len))}%"></span>`).join("")}${cues}
+        ${c.brk.map((b) => `<span class="${b.from === "pause" ? "fill paused" : "fill"}" style="left:${pc(b.at)}%;width:${Math.max(1.2, pc(b.len))}%"></span>`).join("")}${c.dis.map((d) => `<span class="dis" style="left:${pc(d.at)}%;width:${Math.max(1.2, pc(d.len))}%"></span>`).join("")}${cues}
         <span class="rph-line" id="v-rp-line" style="left:${pc(m)}%"></span></div>
         <input id="v-rp" class="rpin" type="range" min="0" max="${total}" step="1" value="${m}" aria-label="Minute of the session" aria-valuetext="Minute ${m} of ${total}"></div>
       <div class="row rpr">${btn("‹ Back", "rp-prev", "ghost sm")}${btn(rp.timer ? "Pause" : "Play", "rp-play", "ghost sm")}${btn("Next ›", "rp-next", "ghost sm")}<span class="fine rpt">${total} min</span></div>
-      <div id="v-rp-out" aria-live="polite">${replayOut(s, m)}</div></section>`;
+      <div id="v-rp-out" aria-live="${rp.timer ? "off" : "polite"}">${replayOut(s, m)}</div></section>`;
   }
   // moves the playhead and redraws only the readout, so dragging stays smooth
-  function rpSet(m) {
+  function rpSet(m) { try { rpSet2(m); } catch (err) { rpStop(); console.warn("replay", err); } }
+  function rpSet2(m) {
     const s = rpSession(); if (!s || !RP) return rpStop();
-    const total = Math.round(RP.total(s)); rp.m = clampN(Math.round(m), 0, total);
+    const total = RP.end(s); if (!(total > 0)) return rpStop();
+    rp.m = clampN(Math.round(m), 0, total);
     const inp = document.getElementById("v-rp"), line = document.getElementById("v-rp-line"), out = document.getElementById("v-rp-out");
     if (inp) { inp.value = String(rp.m); inp.setAttribute("aria-valuetext", `Minute ${rp.m} of ${total}`); }
     if (line) line.style.left = `${clampN((rp.m / total) * 100, 0, 100)}%`;
     if (out) out.innerHTML = replayOut(s, rp.m);
     if (rp.m >= total) rpStop();
   }
-  function rpStop() { if (rp.timer) { clearInterval(rp.timer); rp.timer = 0; const b = document.querySelector('[data-s="rp-play"]'); if (b) b.textContent = "Play"; } }
+  function rpStop() { if (rp.timer) { clearInterval(rp.timer); rp.timer = 0; const b = document.querySelector('[data-s="rp-play"]'), o = document.getElementById("v-rp-out"); if (b) b.textContent = "Play"; if (o) o.setAttribute("aria-live", "polite"); } }
   function rpPlay() {
     const s = rpSession(); if (!s || !RP) return;
     if (rp.timer) return rpStop();
-    if (rp.m >= Math.round(RP.total(s))) rp.m = 0;
-    const b = document.querySelector('[data-s="rp-play"]'); if (b) b.textContent = "Pause";
-    rp.timer = setInterval(() => { if (!rpSession() || rpSession().id !== rp.id) return rpStop(); rpSet(rp.m + 1); }, 120);
+    if (rp.m >= RP.end(s)) rp.m = 0;
+    const b = document.querySelector('[data-s="rp-play"]'), o = document.getElementById("v-rp-out"); if (b) b.textContent = "Pause";
+    if (o) o.setAttribute("aria-live", "off"); // a screen reader isn't read every tick while it plays
+    // stops by itself if you leave the page, open another session or the card is gone
+    rp.timer = setInterval(() => { const x = rpSession(); if (!x || x.id !== rp.id || !document.getElementById("v-rp")) return rpStop(); rpSet(rp.m + 1); }, 120);
   }
   function rpJump(dir) {
     const s = rpSession(); if (!s || !RP) return; rpStop();
-    const marks = RP.marks(s), to = dir > 0 ? marks.find((x) => x > rp.m) : [...marks].reverse().find((x) => x < rp.m);
-    rpSet(to != null ? to : dir > 0 ? Math.round(RP.total(s)) : 0);
+    let marks; try { marks = RP.marks(s); } catch (err) { return console.warn("replay", err); }
+    const to = dir > 0 ? marks.find((x) => x > rp.m) : [...marks].reverse().find((x) => x < rp.m);
+    rpSet(to != null ? to : dir > 0 ? RP.end(s) : 0);
   }
 
   // ---------- one day, opened from Week (2026-12-08, Heramb: "when one clicks on a day he should be able to see the
