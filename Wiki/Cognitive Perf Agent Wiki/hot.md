@@ -1,6 +1,6 @@
 ---
 title: Hot Cache
-updated: 2026-12-11T04:00:00Z
+updated: 2026-12-11T04:30:00Z
 ---
 
 # Hot Cache
@@ -8,6 +8,8 @@ updated: 2026-12-11T04:00:00Z
 *A ~500-word semantic snapshot of recent activity. Updated after every major write operation.*
 
 ## Recent Activity
+
+- [2026-12-11] **Sign-in is open to every Google account** (Heramb: "it should open to all"). The Google app is In production; a privacy page is live at /privacy (PR #22) and linked from Google's consent screen and the landing footer. Fitbit connections now show Google's "unverified app" screen (health scopes need Google's review; 100-user lifetime cap); sign-in and WHOOP don't. Team to confirm the privacy page's wording.
 
 - [2026-12-10] **Demo-day state, on main and live** (Heramb: "merge the demo-fixes branch and deploy that too", "apply it"). PR #19 (landing page in the app's current words; a plain-code / Plan Agent / guardrail band; the 25/5 study in the join band) and PR #20 (demo fixes: `/how`, fast-forward, admin Evaluation and EDA) are merged and deployed as halftime-study-4ip1lc82q. **Sign-in is open to anyone in code:** every landing Sign in goes straight to Google, the Request access form and the invite list are gone. Google's OAuth app is still in Testing, so only listed test users get through until Heramb publishes it (Google Auth Platform → Audience → Publish app). `halftime_admin_eval` is applied in Supabase, so /admin → Evaluation and EDA have data. Team to confirm: the landing's learning bar is 7 nights (was 14), and the new AI band.
 
