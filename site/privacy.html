@@ -1,0 +1,135 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#F4F3EF">
+<title>Privacy · Halftime</title>
+<meta name="robots" content="noindex">
+<meta name="description" content="What Halftime collects, what it never collects, who it is shared with, and how to delete it.">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&family=Geist+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+/* /privacy (2026-12-11, Heramb: "it should open to all"). Google needs a privacy policy link before the OAuth app can
+   leave Testing. Every claim here comes from the consent screen (assets/v2.js consentList), README.md → Data, and the
+   code (api/collect.js, assets/track.js, api/_oauth.js, api/insight.js, api/review.js). Change them together. */
+:root{--paper:#F4F3EF;--card:#FFFFFF;--ink:#141414;--ink2:#46453F;--muted:#64625C;--line:#E3E1DB;--mint:#8ED6BC;--mint-ink:#0F5E46;
+  --ui:"Geist",system-ui,-apple-system,sans-serif;--mono:"Geist Mono",ui-monospace,Menlo,monospace;color-scheme:light}
+@media (prefers-color-scheme:dark){:root{--paper:#101011;--card:#1B1B1C;--ink:#F2F2F2;--ink2:#C8C8CA;--muted:#9B9BA0;--line:#2A2A2C;--mint-ink:#8ED6BC;color-scheme:dark}}
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:var(--paper);color:var(--ink);font:400 1rem/1.55 var(--ui);-webkit-font-smoothing:antialiased}
+main{max-width:720px;margin:0 auto;padding:calc(env(safe-area-inset-top,0px) + 18px) max(20px,env(safe-area-inset-right,0px)) 64px max(20px,env(safe-area-inset-left,0px))}
+a{color:inherit;text-underline-offset:3px}
+:focus-visible{outline:3px solid var(--mint-ink);outline-offset:3px;border-radius:8px}
+.top{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:44px}
+.brand{display:flex;align-items:center;gap:8px;font-weight:600;text-decoration:none;min-height:44px}
+.dot{width:9px;height:9px;border-radius:50%;background:var(--mint);box-shadow:0 0 0 2px var(--ink) inset}
+.top a.link{font-size:.9375rem;color:var(--ink2);padding:12px 0}
+h1{font:600 2.125rem/1.1 var(--ui);letter-spacing:-.03em;margin-top:18px;text-wrap:balance}
+.lead{font-size:1.0625rem;color:var(--ink2);margin-top:12px}
+.when{font:400 .8125rem/1.5 var(--mono);color:var(--muted);margin-top:10px}
+section{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:18px 20px;margin-top:16px}
+h2{font:600 1.1875rem/1.25 var(--ui);letter-spacing:-.01em}
+h3{font:600 1rem/1.3 var(--ui);margin-top:14px}
+p,li{color:var(--ink2);font-size:.9688rem}
+p{margin-top:8px}
+ul{margin-top:8px;padding-left:20px;display:grid;gap:6px}
+li b{color:var(--ink);font-weight:600}
+.foot{font-size:.875rem;color:var(--muted);margin-top:24px}
+</style>
+</head>
+<body>
+<main>
+  <header class="top"><a class="brand" href="/"><span class="dot" aria-hidden="true"></span>Halftime</a><a class="link" href="/v2">Open Halftime</a></header>
+
+  <h1>Privacy</h1>
+  <p class="lead">Halftime is a student project (BINF 4070, Columbia University) that suggests study breaks from your sleep and your study time. This page says what it collects, what it never collects, who sees it, and how to delete it. It's a wellness tool, not medical advice.</p>
+  <p class="when">Last updated December 11, 2026</p>
+
+  <section aria-labelledby="short">
+    <h2 id="short">In short</h2>
+    <ul>
+      <li><b>Your tracker's readings stay on your device.</b> Sleep, HRV and heart rate from a WHOOP or Fitbit pass through Halftime's server and are not kept there.</li>
+      <li><b>The team gets your sessions and answers only if you choose to share</b> ("Agree and join"). "Use it without sharing" sends nothing from the app.</li>
+      <li><b>Never collected:</b> your keystrokes, screen, browsing history, messages, photos, contacts, Screen Time or location.</li>
+      <li><b>No ads, and nothing is sold.</b></li>
+      <li><b>Delete my data</b> in Settings removes everything the team holds about you.</li>
+    </ul>
+  </section>
+
+  <section aria-labelledby="google">
+    <h2 id="google">Signing in with Google</h2>
+    <p>When you sign in, Google shares your name, email address and profile picture with Halftime. Not your Gmail, contacts, calendar or files.</p>
+    <ul>
+      <li>Your name and email are kept in your sign-in cookie, and in a profile on Halftime's server only if you choose to share. Only Halftime's server can read that profile.</li>
+      <li>Usage records carry a coded number for you, not your email.</li>
+      <li>If you connect a Fitbit, Halftime reads your sleep and health metrics (heart rate, resting heart rate, HRV) through Google, read-only. They go to your device and are not stored on Halftime's server.</li>
+    </ul>
+    <p>Halftime's use of information received from Google APIs adheres to the <a href="https://developers.google.com/terms/api-services-user-data-policy">Google API Services User Data Policy</a>, including the Limited Use requirements. Google user data is used only to run Halftime for you. It isn't sold, used for ads, or used to train AI models.</p>
+  </section>
+
+  <section aria-labelledby="shared">
+    <h2 id="shared">What the team's server keeps if you share</h2>
+    <ul>
+      <li><b>Your sessions:</b> start and end, the length you planned, your breaks, and what you tapped on each suggestion.</li>
+      <li><b>Time away from the Mac</b> (Halftime for Mac): when breaks of 5 minutes or more away from the keyboard and trackpad start and end, and when the screen locks or the Mac sleeps.</li>
+      <li><b>Distraction minutes,</b> if you pick distraction apps or websites: the total minutes per session. Never which app or site.</li>
+      <li><b>Your answers:</b> sleep hours you type, which tracker you have, how tired you say you are, your check-ins and a short survey.</li>
+      <li><b>How you use the app:</b> screens, taps or clicks, scrolling, time on each screen and rough pointer paths.</li>
+      <li><b>Your device and IP address.</b> The IP address is used only to limit spam and abuse. No location.</li>
+      <li><b>Problems:</b> error messages and failed requests, and anything you send with Report a problem.</li>
+      <li><b>Your account:</b> name, email, when you joined, your consent choice and your settings.</li>
+      <li><b>Your username, leaderboard minutes and points,</b> which other Halftime users see instead of your name.</li>
+      <li><b>Community messages</b> you post, with your username, shown to all Halftime users.</li>
+    </ul>
+  </section>
+
+  <section aria-labelledby="device">
+    <h2 id="device">What stays on your device</h2>
+    <ul>
+      <li>Your tracker's nights, HRV and heart rate.</li>
+      <li>The nights you type or edit, and what you're working on.</li>
+      <li>Which distraction apps and websites you pick. To spot a picked website, the front tab's address is checked during a session and never stored.</li>
+      <li>The insights after each session.</li>
+    </ul>
+  </section>
+
+  <section aria-labelledby="ai">
+    <h2 id="ai">AI and OpenAI</h2>
+    <p>Your break is computed by plain code, not by AI. Two AI features are off unless you turn them on:</p>
+    <ul>
+      <li><b>AI session summaries</b> and the <b>AI study planner</b> send derived numbers to OpenAI, such as "330 min sleep, 60 min studied today, 50 min free". Never your name, email or notes.</li>
+      <li><b>Community chat:</b> each message and username is checked by OpenAI's moderation model before it shows, and once a day an AI reviews the day's messages (usernames and text only). A message it finds harmful is hidden, not deleted.</li>
+    </ul>
+  </section>
+
+  <section aria-labelledby="site">
+    <h2 id="site">This website</h2>
+    <p>The public pages record how they're used (screens, taps, scrolling, device, and an IP address kept only to limit spam) so the team can improve them. No location. Inside the app, nothing is recorded until you choose "Agree and join".</p>
+  </section>
+
+  <section aria-labelledby="who">
+    <h2 id="who">Who sees it and where it's kept</h2>
+    <ul>
+      <li><b>The team:</b> the four students on the project, for the course report.</li>
+      <li><b>Services that run Halftime:</b> Vercel (hosting), Supabase (the database), Google and WHOOP (sign-in and tracker data you connect), and OpenAI (the AI features above and chat moderation).</li>
+      <li><b>Other Halftime users</b> see only your username, your leaderboard minutes and points, and the messages you post.</li>
+    </ul>
+    <p>How long shared data is kept hasn't been set yet. You can delete it at any time.</p>
+  </section>
+
+  <section aria-labelledby="choices">
+    <h2 id="choices">Your choices</h2>
+    <ul>
+      <li><b>Delete my data</b> (Settings) removes everything from the server, including your profile and messages, and from your device.</li>
+      <li><b>Stop sharing from now on:</b> Settings → Everything that's collected → Use it without sharing. To remove what was already shared, use Delete my data.</li>
+      <li><b>Disconnect a tracker</b> in Settings. You can also remove Halftime's access from your Google account at <a href="https://myaccount.google.com/permissions">myaccount.google.com/permissions</a>.</li>
+      <li><b>Questions:</b> use Report a problem in the app, and the team will answer.</li>
+    </ul>
+  </section>
+
+  <p class="foot">Halftime is a BINF 4070 student project at Columbia University, a wellness tool and not medical advice. If you're struggling, Support in the app has Columbia's 24/7 counseling line and 988. <a href="/">Back to Halftime</a></p>
+</main>
+</body>
+</html>
