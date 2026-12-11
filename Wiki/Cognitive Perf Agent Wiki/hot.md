@@ -1,6 +1,6 @@
 ---
 title: Hot Cache
-updated: 2026-12-09T18:45:00Z
+updated: 2026-12-11T04:00:00Z
 ---
 
 # Hot Cache
@@ -8,6 +8,8 @@ updated: 2026-12-09T18:45:00Z
 *A ~500-word semantic snapshot of recent activity. Updated after every major write operation.*
 
 ## Recent Activity
+
+- [2026-12-10] **Demo-day state, on main and live** (Heramb: "merge the demo-fixes branch and deploy that too", "apply it"). PR #19 (landing page in the app's current words; a plain-code / Plan Agent / guardrail band; the 25/5 study in the join band) and PR #20 (demo fixes: `/how`, fast-forward, admin Evaluation and EDA) are merged and deployed as halftime-study-4ip1lc82q. **Sign-in is open to anyone in code:** every landing Sign in goes straight to Google, the Request access form and the invite list are gone. Google's OAuth app is still in Testing, so only listed test users get through until Heramb publishes it (Google Auth Platform → Audience → Publish app). `halftime_admin_eval` is applied in Supabase, so /admin → Evaluation and EDA have data. Team to confirm: the landing's learning bar is 7 nights (was 14), and the new AI band.
 
 - [2026-12-09] **On main and live: near-black dark mode, a shorter Today, and the Community row back on Board** (Heramb: "commit, update wiki, push and deploy", "include the community row too"). Dark is a neutral near-black room with colour in the accents; Today is 359 → 258 words with the same findings, sources and "could be chance"; Community chat is one quiet row at the bottom of Board (ADR-007 amended, team to confirm). Checked with `tools/qa/dark-parity.sh`: light and dark the same across 148 screens and 1,057 clicks, Mac self-test 209/209 in both. The Mac window's own near-black (window background, offline and first-run pages) needs a new Mac download. [[20-decisions/adr-009-mac-dark-mode]] [[20-decisions/adr-007-community-leaderboard-support]]
 - [2026-12-09] **Dark mode on main and live** (pushed and deployed, Heramb): the site carries ADR-009 dark mode; the new Mac download (build 2612091324) brings it; installed apps are offered the update and stay light until they take it. The dimmed session behind the break card now steps back by colour (`--muted`, AA in both looks) instead of opacity.
