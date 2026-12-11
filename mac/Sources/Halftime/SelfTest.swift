@@ -413,11 +413,15 @@ final class SelfTest {
         await snapshot("08a-board")
         await noOverflow("board tab")
         // Leaderboard | Community: two tabs at the top of the page (2026-12-10); the bar keeps Leaderboard lit on both
-        check("Leaderboard: has Leaderboard and Community tabs", (await js("[...document.querySelectorAll('main .seg [role=tab]')].map(b => b.textContent + ':' + b.getAttribute('aria-selected')).join(',')") as? String) == "Leaderboard:true,Community:false")
+        check("Leaderboard: has Leaderboard, Community and Stats tabs", (await js("[...document.querySelectorAll('main .seg [role=tab]')].map(b => b.textContent + ':' + b.getAttribute('aria-selected')).join(',')") as? String) == "Leaderboard:true,Community:false,Stats:false")
         check("Community tab opens Community, Leaderboard stays lit in the bar", both(await tap("tab", "community"), await waitFor("document.body.dataset.view === 'community' && document.querySelector('#tabs [data-tab=board]').getAttribute('aria-current') === 'page' && document.querySelector('main .seg [aria-selected=true]').textContent === 'Community'", 3)))
         await snapshot("08b-community")
         await noOverflow("community tab")
         check("Leaderboard tab comes back from Community", both(await tap("tab", "board"), await viewIs("board")))
+        // Study stats (2026-12-10, Heramb): everyone's totals, a third tab inside Leaderboard
+        check("Stats tab opens Study stats, Leaderboard stays lit in the bar", both(await tap("tab", "stats"), await waitFor("document.body.dataset.view === 'stats' && /Study stats/.test(document.querySelector('main').textContent) && document.querySelector('#tabs [data-tab=board]').getAttribute('aria-current') === 'page'", 3)))
+        await noOverflow("stats tab")
+        check("Leaderboard tab comes back from Stats", both(await tap("tab", "board"), await viewIs("board")))
         _ = await tap("about")
         check("the Halftime name opens About and Check for updates", await waitFor("/Check for updates/.test(document.getElementById('sheet').textContent)", 3))
         await snapshot("08c-halftime-menu")

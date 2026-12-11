@@ -272,6 +272,7 @@ The database schema is `tools/site/supabase.sql`. Deploying: [tools/site/README.
 | `site/api/review.js` | AI chat reviewer |
 | `site/api/_moderate.js` | AI message screener |
 | `site/api/community.js` | Leaderboard and chat |
+| `site/api/_stats.js` | Study stats for every signed-in tester (`/api/community?op=stats`): totals only, groups under 3 people hidden |
 | `mac/` | The Mac app (Swift) |
 | `tools/qa/` | Tests |
 | `Wiki/` | Research, decisions (ADRs) and the project log |

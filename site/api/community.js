@@ -5,6 +5,7 @@
 //   POST ?op=username {username}  { ok } | { ok:false, why }        3–20 of a–z, 0–9, _; unique; checked by AI moderation
 //   GET  ?op=chat                 { messages: [{ id, username, body, at }] }   the newest 150, oldest first
 //   POST ?op=chat {text}          { ok } | { ok:false, why, wait? } one message an hour; checked by AI moderation first
+//   GET  ?op=stats                the study's totals for every signed-in tester (_stats.js)
 //   GET  ?op=board                { rows: [...], you, rules }       this week's points (_points.js), study in Halftime only;
 //                                 you.recent: your own minutes and breaks per day, last 14 days (for the phone view).
 //                                 Real people only (2026-12-10: the sample players are gone); it needs a sign-in, and
@@ -16,6 +17,7 @@ import { personFor } from "./_person.js";
 import { profilesOn } from "./_profile.js";
 import { moderate } from "./_moderate.js";
 import { board, RULES, nyNow } from "./_points.js";
+import stats from "./_stats.js";
 
 const KEY = () => process.env.HALFTIME_DB_KEY || "";
 const NAME = /^[a-z0-9_]{3,20}$/;
@@ -23,6 +25,7 @@ const NAME = /^[a-z0-9_]{3,20}$/;
 export default async function handler(req, res) {
   res.setHeader("Cache-Control", "no-store");
   const op = new URL(req.url, "http://x").searchParams.get("op") || "";
+  if (op === "stats") return stats(req, res); // the study's totals (_stats.js): its own sign-in and method checks
   if (req.method === "POST" && req.headers["x-halftime"] !== "1") return res.status(403).json({ ok: false });
   const u = readUser(req);
   // signed out (or no team database) the board answers, empty, so the page can say why
