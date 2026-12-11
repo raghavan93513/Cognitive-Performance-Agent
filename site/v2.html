@@ -381,6 +381,23 @@ details.card[open]>summary::after{transform:translateY(2px) rotate(-135deg)}
 .sbig{font:300 2.75rem/1 var(--ui);letter-spacing:-.04em;margin-top:16px;white-space:nowrap}
 .sbig small{font:500 1rem/1 var(--ui);letter-spacing:0;color:var(--muted);margin-left:8px;white-space:normal}
 .sbar{margin-top:12px;overflow:hidden}
+/* replay a past session (2026-12-11): the time bar with a playhead, a slider over it, and the state at that minute */
+.rpw{position:relative;margin-top:12px}
+.rpbar{margin-top:0;overflow:visible}
+.rpbar .rpc{position:absolute;top:-4px;width:2px;height:24px;margin-left:-1px;border-radius:1px;background:var(--ink);opacity:.45}
+.rph-line{position:absolute;top:-6px;width:3px;height:28px;margin-left:-1.5px;border-radius:2px;background:var(--ink);box-shadow:0 0 0 2px var(--card);pointer-events:none}
+.rpin{position:absolute;inset:-14px 0 auto;width:100%;height:44px;margin:0;opacity:0;cursor:ew-resize}
+.rpw:focus-within .rph-line{box-shadow:0 0 0 2px var(--card),0 0 0 4px var(--ink)}
+.rpr{align-items:center;margin-top:14px;gap:8px}
+.rpr .rpt{margin-left:auto}
+.rph{margin-top:14px;font:400 .9375rem/1.4 var(--ui);color:var(--ink2)}.rph b{color:var(--ink);font-weight:600}
+.rps{font-weight:600;color:var(--ink)}.rps.rp-break,.rps.rp-away{color:var(--mint-ink)}.rps.rp-distract{color:var(--ink2)}
+.rpev{margin-top:12px}.rpev li.now{color:var(--ink)}
+.rpn{margin-top:10px}
+.rp .tiles{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.rp .tile{min-width:0;padding:12px;background:var(--paper)}
+.rp .tile b{font-size:1.375rem}
+@media (min-width:640px){.rp .tiles{grid-template-columns:repeat(4,minmax(0,1fr))}.rp .tile.wide{grid-column:1/-1}}
 .dl{display:grid;gap:8px;margin-top:12px}
 .dl div{display:flex;justify-content:space-between;align-items:baseline;gap:12px;font:400 .9375rem/1.35 var(--ui);color:var(--ink2)}
 .dl dd{font-weight:600;color:var(--ink);text-align:right}
@@ -525,6 +542,7 @@ try { var c = JSON.parse(localStorage.getItem("ht2-consent") || "null"); window.
 <script src="/assets/study.js"></script>
 <script src="/assets/link.js"></script>
 <script src="/assets/break.js"></script>
+<script src="/assets/replay.js"></script>
 <script src="/assets/plan.js"></script>
 <script src="/assets/evidence.js"></script>
 <script src="/assets/insight.js"></script>

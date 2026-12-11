@@ -4,7 +4,7 @@
 #   bash tools/qa/run-all.sh
 cd "$(dirname "$0")/../.." || exit 1
 fail=0
-for t in break study-rule link night evidence insight guard agent community native-auth webpush compare evaldata; do
+for t in break study-rule link night evidence insight guard agent community native-auth webpush compare evaldata replay; do
   out=$(node "tools/qa/$t-test.mjs" 2>&1); code=$?
   printf "%-12s %s\n" "$t" "$(echo "$out" | tail -1)"
   [ $code -ne 0 ] && { fail=1; echo "$out" | grep -E "FAIL" | head -5; }

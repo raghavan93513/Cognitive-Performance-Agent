@@ -401,6 +401,18 @@
   }
   // t: active minutes since the start or the last break (v1: what a short break left of it, S.bfT0, carries on)
   const sinceBreakMin = (at = Date.now()) => (S.bfT0 || 0) + studyMin(at) - (S.bfFrom != null ? S.bfFrom : 0);
+  // the replay of a past session (assets/replay.js, 2026-12-11, Heramb): each time the formula's inputs change, a small
+  // snapshot of them is kept with the session, so the replayed break meter reads exactly as the live one did. Only the
+  // numbers the formula uses; saved in ht2-log on this device, never sent.
+  function snapBf(at = Date.now()) {
+    if (!S || !S.bf || !S.bf.inp || !isV2()) return;
+    const i = S.bf.inp, x = { m: Math.round(sessMin(at) * 10) / 10, from: Math.round((S.bfFrom || 0) * 100) / 100, t0: Math.round((S.bfT0 || 0) * 100) / 100, T: S.bf.T,
+      inp: { S: i.S, F: i.F, H: i.H, wakeMin: i.wakeMin, nowMs: i.nowMs, A0: i.A0 } };
+    const l = (S.snaps = S.snaps || []), last = l[l.length - 1];
+    if (last && JSON.stringify({ ...last, m: 0 }) === JSON.stringify({ ...x, m: 0 })) return;
+    if (last && last.m === x.m) l.pop();
+    if (l.length < 60) l.push(x);
+  }
   // after any break, suggested, taken, or away from the Mac: v0 starts D again; v1 winds t back by the break's length
   // kind "away": time away from the Mac rests you less than a break you take (break-v2, 2026-12-05)
   // t0: the load before the break, when it was saved (an overrun re-runs this after the first wind-back; code review 2026-12-07)
@@ -411,7 +423,7 @@
     S.bfWound = S.bfT0 > 0.5 ? Math.round(len) : 0; // a short break left part of the load: See why says by how much
     S.bfFrom = studyMin(endedAt);
     if (isTimed()) S.bf.inp = bfInputs(S.bf.rating);
-    replan();
+    snapBf(endedAt); replan();
   }
   // when the formula's break would have come, in study minutes, for the "keep going" card (null: nothing to show)
   // real active minutes since the last break ended (or the start). The formula's t can be higher after a short break,
@@ -486,7 +498,7 @@
       sleepH, sleepSrc, sleepDev: sleepSrc === "wearable" ? srcName(night.src) : "", endMin: draft.planned, speed: SPEED, breaks: [], away: [], distract: [], hidAt: 0, cues: 0, taken: 0, seenAt: now, phase: "live", eyeNext: 20 };
     if (arm === "halftime") {
       S.bf = { v: NEW ? NEW.version : BF.version, T: myT(), skip: draft.sleepSkip, rating: draft.rating, ratingStart: draft.rating, inp: null, dismissed: 0, notNow: { busy: 0, not_tired: 0, skip: 0 }, selfEarly: false, keepShown: false, fb: [] };
-      S.bf.inp = bfInputs(draft.rating); S.bfFrom = 0;
+      S.bf.inp = bfInputs(draft.rating); S.bfFrom = 0; snapBf(now);
       S.cue = planCue();
     } else S.pomo = { cycle: -1, work, brk: brkFor(work) };
     S.timer = forced ? "qa" : tm;
@@ -704,6 +716,7 @@
     for (const w of S.away || []) sh(w, "at");
     if (S.cue) { sh(S.cue, "at"); sh(S.cue, "shownAt"); }
     if (S.bf && S.bf.inp) sh(S.bf.inp, "nowMs");
+    for (const x of S.snaps || []) sh(x.inp, "nowMs");
     S.ff = (S.ff || 0) + min;
     sev("study_ff", String(min), { study: S.id, arm: S.arm, min: Math.round(sessMin()), total: S.ff });
     // the notifications queued for the old times go; the waiting suggestion and a break's end are queued again
@@ -1021,7 +1034,7 @@
   // a new tiredness rating (1–5) moves F, so the next break moves too (a card already on screen stays)
   function setRating(r, where) {
     if (!S || !S.bf) return;
-    S.bf.rating = r; S.bf.inp = bfInputs(r); replan();
+    S.bf.rating = r; S.bf.inp = bfInputs(r); snapBf(); replan();
     sev("study_rating", String(r), { study: S.id, arm: S.arm, where, min: Math.round(studyMin()), bf_fire: Math.round(S.bfFrom + fx().fireMin(S.bf.inp, S.bf.T) - (S.bfT0 || 0)) });
     save();
   }
@@ -1056,7 +1069,7 @@
     const stretch = (() => { let from = S.startAt, best = 0; for (const b of [...(S.breaks || [])].sort((a, z) => a.startAt - z.startAt)) { best = Math.max(best, b.startAt - from); from = Math.max(from, b.endAt || b.startAt); } return Math.round((Math.max(best, (S.endAt || Date.now()) - from) * SPEED) / MIN); })();
     log.unshift({ id: S.id, n: S.n, arm: S.arm, startAt: S.startAt, minutes: S.minutes, stretch, planned: S.planned, extended: S.extended || 0, plan: S.plan, breaks: S.breaks.filter(isBreak).length, pauses: S.breaks.filter((b) => !isBreak(b)).length, awayN: S.awayN, awayMin: S.awayMin, distractMin: S.distractMin,
       cue: S.cue ? { kind: S.cue.kind, response: S.cue.response || (S.cue.shownAt ? "seen" : "none") } : null, cues: S.cues, offers: S.offers || 0, taken: S.taken, place: checkin.place, timing, pull: checkin.pull, qa: SPEED !== 1 || !!S.ff, ...(S.ff ? { ff: S.ff } : {}),
-      ...(S.bf ? { bf: { v: S.bf.v, T: S.bf.T, Tafter: S.bf.Tafter, notNow: S.bf.dismissed, answers: S.bf.notNow, selfEarly: S.bf.selfEarly, byTiming: !!S.bf.byTiming, rating: S.bf.rating, ratingStart: S.bf.ratingStart, fb: S.bf.fb } } : {}), ...(S.laptop ? { laptop: S.laptop } : {}), ...logDetail(S, checkin) });
+      ...(S.bf ? { bf: { v: S.bf.v, T: S.bf.T, Tafter: S.bf.Tafter, notNow: S.bf.dismissed, answers: S.bf.notNow, selfEarly: S.bf.selfEarly, byTiming: !!S.bf.byTiming, rating: S.bf.rating, ratingStart: S.bf.ratingStart, fb: S.bf.fb } } : {}), ...(S.laptop ? { laptop: S.laptop } : {}), ...(S.snaps ? { snaps: S.snaps } : {}), ...logDetail(S, checkin) });
     store.set("ht2-log", log.slice(0, 120));
     const done = S; S = null; save(); checkin.done = done;
     insight = { inputs: insightInputs(done, checkin.place), text: null, by: "code", busy: false };
@@ -1361,8 +1374,66 @@
       <h1 class="title">${esc(s.plan || "Study session")}</h1>
       <p class="sbig">${s.minutes}<small>of ${base} min studied${s.extended ? ` (+${s.extended} added)` : ""}</small></p>
       <div class="keptbar" role="img" aria-label="${pct}% of your planned time studied"><i style="width:${pct}%"></i></div>
-      ${sessionCards(s)}
+      ${replayHtml(s)}${sessionCards(s)}
       <p class="foot">What Halftime recorded ${onHere} during this session${DEMO ? " (sample data, synthetic)" : ""}. A wellness tool, not medical advice.</p>`;
+  }
+
+  // ---------- replay a past session (2026-12-11, Heramb: "open it, drag it, and see how stats change"). The numbers
+  // come from assets/replay.js over what the session saved on this device; replaying changes nothing and sends nothing.
+  const RP = window.HalftimeReplay || null;
+  const rp = { id: "", m: 0, timer: 0 };
+  const rpFx = (s) => (s && s.bf && V2 && (s.bf.v === V2.version || s.bf.v === "break-v2") ? V2 : null);
+  const rpSession = () => (view === "sess" ? logList().find((x) => x.id === sessSel) : null);
+  const RP_STATE = { study: "Studying", break: "On a break", away: "Away from the Mac", pause: "Paused", distract: "In a distraction", ended: "Session over" };
+  function replayOut(s, m) {
+    const a = RP.at(s, m, rpFx(s)), sp = s.speed || 1, when = clock(s.startAt + (a.m * MIN) / sp);
+    const tile = (l, v, sub) => `<div class="tile"><span class="tl">${l}</span><b>${v}</b><span class="ts">${sub}</span></div>`;
+    const halftime = s.arm !== "pomodoro";
+    const meter = a.meter != null ? `<div class="tile wide"><span class="tl">Break meter then</span><b>${a.meter}<small>%</small></b><span class="bar meter${a.meter >= 80 ? " warm" : ""}"><i style="width:${a.meter}%"></i></span>
+        <span class="ts">${a.state === "ended" ? "Where it stood when the session ended." : a.meter >= 100 ? "Full: Halftime suggests a break here." : a.due != null ? `Full in about ${plural(a.due, "more study minute")}.` : "It fills as you study and drops after a break."}</span></div>`
+      : halftime ? `<p class="fine rpn">The break meter replays for sessions recorded from Dec 11 on. This one replays everything else.</p>` : "";
+    const ev = a.events.slice(-3).reverse();
+    const evs = ev.length ? `<ul class="bl rpev">${ev.map((x, i) => `<li${i ? "" : ' class="now"'}><span class="at">min ${Math.round(x.m)}</span><span>${i ? esc(x.text) : `<b>${esc(x.text)}</b>`}</span></li>`).join("")}</ul>` : `<p class="fine">Nothing has happened yet: just studying.</p>`;
+    return `<p class="rph"><b>Minute ${Math.round(a.m)}</b> · ${esc(when)} · <span class="rps rp-${a.state}">${a.state === "distract" && a.app ? `In ${esc(a.app)}` : RP_STATE[a.state]}</span></p>
+      <div class="tiles">${tile("Studied", dur(a.studied), "so far")}${tile("Breaks", String(a.breaks), `${dur(a.breakMin)} in all${a.awayMin ? `, ${dur(a.awayMin)} away` : ""}`)}${tile("In distractions", dur(a.distractMin), "not counted as study")}${tile("Longest stretch", dur(a.longest), "of study so far")}${meter}</div>${evs}`;
+  }
+  function replayHtml(s) {
+    if (!RP || !Array.isArray(s.brk)) return "";
+    const total = Math.round(RP.total(s)); if (!(total > 0)) return "";
+    if (rp.id !== s.id) { rpStop(); rp.id = s.id; rp.m = 0; }
+    const m = clampN(rp.m, 0, total), pc = (x) => clampN((x / total) * 100, 0, 100);
+    const cues = (s.cueLog || []).map((c) => `<span class="rpc" style="left:${pc(c.at)}%"></span>`).join("");
+    return `<section class="card rp" aria-label="Replay this session" data-attn="v2-replay"><h2>Replay this session</h2>
+      <p class="fine">Drag along the session to see how it went, minute by minute. It shows what happened and changes nothing.</p>
+      <div class="rpw"><div class="track sbar rpbar" aria-hidden="true"><span class="done" style="width:100%"></span>
+        ${s.brk.map((b) => `<span class="${b.from === "pause" ? "fill paused" : "fill"}" style="left:${pc(b.at)}%;width:${Math.max(1.2, pc(b.len))}%"></span>`).join("")}${(s.dis || []).map((d) => `<span class="dis" style="left:${pc(d.at)}%;width:${Math.max(1.2, pc(d.len))}%"></span>`).join("")}${cues}
+        <span class="rph-line" id="v-rp-line" style="left:${pc(m)}%"></span></div>
+        <input id="v-rp" class="rpin" type="range" min="0" max="${total}" step="1" value="${m}" aria-label="Minute of the session" aria-valuetext="Minute ${m} of ${total}"></div>
+      <div class="row rpr">${btn("‹ Back", "rp-prev", "ghost sm")}${btn(rp.timer ? "Pause" : "Play", "rp-play", "ghost sm")}${btn("Next ›", "rp-next", "ghost sm")}<span class="fine rpt">${total} min</span></div>
+      <div id="v-rp-out" aria-live="polite">${replayOut(s, m)}</div></section>`;
+  }
+  // moves the playhead and redraws only the readout, so dragging stays smooth
+  function rpSet(m) {
+    const s = rpSession(); if (!s || !RP) return rpStop();
+    const total = Math.round(RP.total(s)); rp.m = clampN(Math.round(m), 0, total);
+    const inp = document.getElementById("v-rp"), line = document.getElementById("v-rp-line"), out = document.getElementById("v-rp-out");
+    if (inp) { inp.value = String(rp.m); inp.setAttribute("aria-valuetext", `Minute ${rp.m} of ${total}`); }
+    if (line) line.style.left = `${clampN((rp.m / total) * 100, 0, 100)}%`;
+    if (out) out.innerHTML = replayOut(s, rp.m);
+    if (rp.m >= total) rpStop();
+  }
+  function rpStop() { if (rp.timer) { clearInterval(rp.timer); rp.timer = 0; const b = document.querySelector('[data-s="rp-play"]'); if (b) b.textContent = "Play"; } }
+  function rpPlay() {
+    const s = rpSession(); if (!s || !RP) return;
+    if (rp.timer) return rpStop();
+    if (rp.m >= Math.round(RP.total(s))) rp.m = 0;
+    const b = document.querySelector('[data-s="rp-play"]'); if (b) b.textContent = "Pause";
+    rp.timer = setInterval(() => { if (!rpSession() || rpSession().id !== rp.id) return rpStop(); rpSet(rp.m + 1); }, 120);
+  }
+  function rpJump(dir) {
+    const s = rpSession(); if (!s || !RP) return; rpStop();
+    const marks = RP.marks(s), to = dir > 0 ? marks.find((x) => x > rp.m) : [...marks].reverse().find((x) => x < rp.m);
+    rpSet(to != null ? to : dir > 0 ? Math.round(RP.total(s)) : 0);
   }
 
   // ---------- one day, opened from Week (2026-12-08, Heramb: "when one clicks on a day he should be able to see the
@@ -2705,6 +2776,9 @@
     if (k === "sess-open") { if (!logList().some((x) => x.id === v)) return; if (view !== "sess") sessFrom = view === "week" || view === "day" ? view : "today"; sessSel = v; return go("sess"); }
     if (k === "day-open") { if (!/^\d{4}-\d\d-\d\d$/.test(v || "")) return; daySel = v; return go("day"); }
     if (k === "day-back") return go("week");
+    if (k === "rp-play") return rpPlay();
+    if (k === "rp-prev" || k === "rp-next") return rpJump(k === "rp-next" ? 1 : -1);
+    if (k === "sess-back") { rpStop(); rp.id = ""; } // the replay starts at minute 0 next time
     if (k === "sess-back") return go(sessFrom === "day" && daySel ? "day" : sessFrom === "week" ? "week" : "today");
     if (k === "sess-all") { sessAll = !sessAll; return draw(); }
     if (k === "days-all") { daysAll = !daysAll; return draw(); }
@@ -2737,7 +2811,7 @@
     if (k === "apps-open") { Mac.post("apps-list"); return go("apps"); }
     if (k === "apps-later") { store.set("ht2-apps-asked", true); sev("apps_step", "later"); return draw(); }
     if (k === "apps-done" || k === "apps-skip") { store.set("ht2-apps-asked", true); sev("apps_step", k === "apps-done" ? "done" : "skip", { picked: (apps || []).filter((x) => x.picked).length, sites: (sites || []).filter((x) => x.picked).length }); return go("today"); }
-    if (k === "sprior-inc" || k === "sprior-dec") { setPrior(priorToday() + (k === "sprior-inc" ? 30 : -30)); if (S && S.bf && isTimed()) { S.bf.inp = bfInputs(S.bf.rating); replan(); save(); } return draw(); }
+    if (k === "sprior-inc" || k === "sprior-dec") { setPrior(priorToday() + (k === "sprior-inc" ? 30 : -30)); if (S && S.bf && isTimed()) { S.bf.inp = bfInputs(S.bf.rating); snapBf(); replan(); save(); } return draw(); }
     if (k === "set-timer") { store.set("ht2-last", { ...store.get("ht2-last", {}), timer: v }); return draw(); }
     if (k === "night-edit") { const n = nights().find((x) => x.date === v); editNight = { key: v, min: n ? Math.round(n.sleepMin) : lastTyped() }; return openSheet("night"); }
     if (k === "en-inc" || k === "en-dec") { editNight.min = clampN(editNight.min + (k === "en-inc" ? 15 : -15), 0, 840); return paintSheet(); }
@@ -2906,6 +2980,7 @@
     else if (id === "v-chat") COMM.text = e.target.value;
     else if (id === "v-ff") { const x = +e.target.value, w = x ? `${x > 0 ? "+" : "−"}${Math.abs(x)} min` : "0 min"; e.target.setAttribute("aria-valuetext", w); const n = document.getElementById("v-ff-n"); if (n) n.textContent = x ? `${w}, let go to move` : "drag to move"; }
     else if (id === "v-own" && draft) draft.own = clampN(Math.round(+e.target.value || 40), 10, 120);
+    else if (id === "v-rp") { rpStop(); rpSet(+e.target.value); }
     else if (id === "s-own") store.set("ht2-last", { ...store.get("ht2-last", {}), own: clampN(Math.round(+e.target.value || 40), 10, 120) });
     else if (/^v-(sleep|sl|en)-[hm]$/.test(id)) { // typed sleep: keep the number, show it, no redraw while typing
       const pre = id.slice(0, -2), min = typedMin(pre), v = document.querySelector(`[data-val="${pre}"]`);
