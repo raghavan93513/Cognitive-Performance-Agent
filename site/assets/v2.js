@@ -1508,8 +1508,16 @@
   // 2026-12-10 (Heramb): signing in makes the account, no invite. The sample week (?demo=week) stays open without it.
   const ME = { known: false, signedIn: false, name: "", email: "" };
   const meCache = () => store.get("ht2-me", null);
+  // REAL: who is really signed in while the sample runs (2026-12-11, Heramb: signed in on his phone, he saw the made-up
+  // sample next to his real username on the leaderboard). The sample still runs as "signed in"; REAL only changes words.
+  const REAL = { signedIn: false, name: "", username: "" };
   async function checkMe() {
-    if (DEMO) { ME.known = true; ME.signedIn = true; return; }
+    if (DEMO) {
+      ME.known = true; ME.signedIn = true;
+      try { const r = await (await fetch("/api/me", { cache: "no-store", credentials: "same-origin" })).json(); Object.assign(REAL, { signedIn: !!r.signedIn, name: r.name || "" }); } catch {}
+      if (REAL.signedIn) draw();
+      return;
+    }
     try {
       const r = await (await fetch("/api/me", { cache: "no-store", credentials: "same-origin" })).json();
       Object.assign(ME, { known: true, signedIn: !!r.signedIn, name: r.name || "", email: r.email || "" });
@@ -1519,11 +1527,34 @@
     } catch { const c = meCache(); Object.assign(ME, { known: true, signedIn: !!c, name: c ? c.name : "", email: c ? c.email : "" }); } // offline: trust the last answer
   }
   const firstName = () => (ME.name || "").split(" ")[0];
+  // The phone (2026-12-11, Heramb's report): sessions run and are saved on the laptop, so a phone can't show them. Signed
+  // in, the phone shows what the team's server has for you (your points and your own minutes per day, from the sessions
+  // you shared; /api/community?op=board) and says plainly what stays on the laptop. The sample week is still there,
+  // labelled as made-up. Whether phones get more (the full app, or synced history) is a team decision.
+  const sampleNote = `<section class="note"><h2>Just looking?</h2><p>The sample week is made-up data, not yours.</p><div class="row"><a class="btn ghost sm" href="/v2?demo=week">See a sample week</a></div></section>`;
+  function phoneAccount() {
+    const b = COMM.board, y = b && b.you;
+    const tiles = y ? `<div class="tiles"><div class="tile"><span class="tl">This week</span><b>${y.week}</b><span class="ts">points since Monday</span></div><div class="tile"><span class="tl">Rank</span><b>${y.rank}</b><span class="ts">of ${b.rows.length >= 50 ? "50+" : b.rows.length} this week</span></div><div class="tile"><span class="tl">Streak</span><b>${y.streak}<small> ${y.streak === 1 ? "day" : "days"}</small></b><span class="ts">25+ min a day</span></div><div class="tile"><span class="tl">All time</span><b>${y.total}</b><span class="ts">points</span></div></div>` : "";
+    const days = y && (y.recent || []).length ? `<dl class="dl">${y.recent.map((d) => `<div><dt>${esc(dayLabel(d.day))}</dt><dd>${dur(d.minutes)}${d.taken ? ` · ${plural(d.taken, "break")} taken` : ""}</dd></div>`).join("")}</dl>` : `<p class="fine sh">No shared sessions in the last 14 days.</p>`;
+    const points = !b ? `<p class="fine">${COMM.boardErr ? "Couldn't reach the server. Check the connection and reload." : "Loading your account…"}</p>`
+      : y ? `<section class="card"><h2>Your points${COMM.username ? ` · ${esc(COMM.username)}` : ""}</h2>${tiles}</section><section class="card"><h2>Your last 14 days</h2><p class="fine">Study minutes in Halftime sessions you shared, by day (New York time).</p>${days}</section>`
+      : `<section class="card"><h2>Nothing on the server yet</h2><p class="fine sh">${COMM.known && !COMM.username ? "You don't have a username yet, so you're not on the leaderboard. You pick one on your laptop after your first session." : "The server has no shared sessions for you yet. They come from Halftime sessions on your laptop, with <b>Share with the team</b> on."}</p></section>`;
+    return `<header class="top"><p class="brand"><span class="dot" aria-hidden="true"></span>Halftime</p></header>
+      <h1 class="title">Hi${firstName() ? ` ${esc(firstName())}` : ""}. Your sessions are on your laptop.</h1>
+      <p class="lead">You're signed in${ME.email ? ` as <b>${esc(ME.email)}</b>` : ""}. Halftime runs and saves your sessions on your laptop for now. Here's what the team's server has for your account.</p>
+      ${points}
+      <section class="card"><h2>Not on this phone</h2><p class="fine sh">Your sleep, each session's details and your break timing stay on the laptop where you recorded them. They aren't stored on the server, so this phone can't show them. Open Halftime on that laptop to see them.</p></section>
+      ${sampleNote}
+      <p class="fine"><button type="button" class="link sm" data-s="signout">Sign out</button></p>
+      <p class="foot">A class project (BINF 4070). A wellness tool, not medical advice.</p>`;
+  }
   function drawLaptopOnly() {
+    if (ME.signedIn) return phoneAccount();
     return `<header class="top"><p class="brand"><span class="dot" aria-hidden="true"></span>Halftime</p></header>
       <h1 class="title">Halftime runs on a laptop for now.</h1>
       <p class="lead">The team is testing it on laptops first. Open this page on your laptop to study with it.</p>
-      <section class="note"><h2>Just looking?</h2><p>The sample week works here.</p><div class="row"><a class="btn ghost sm" href="/v2?demo=week">See a sample week</a></div></section>
+      ${ME.known ? `<section class="note"><h2>Already use it on your laptop?</h2><p>Sign in with the same Google account to see your points here.</p><div class="row">${btn("Sign in with Google", "signin", "ghost sm")}</div></section>` : ""}
+      ${sampleNote}
       <p class="foot">A class project (BINF 4070). A wellness tool, not medical advice.</p>`;
   }
   function drawMacOnly() {
@@ -2334,7 +2365,7 @@
     const remOn = [pf.front, pf.eye].filter(Boolean).length;
     return `<header class="sub"><button type="button" class="back" data-s="settings-back">‹ Back</button><span></span></header>
       <h1 class="title">Settings</h1>
-      <div class="rows" id="set-account">${ME.signedIn && !DEMO ? row(esc(ME.name || "Signed in"), `${esc(ME.email)} · ${COMM.username ? `username ${esc(COMM.username)}` : "no username yet"}`, "name-open") : row("Not signed in", "Sign in with Google", "signin")}</div>
+      <div class="rows" id="set-account">${ME.signedIn && !DEMO ? row(esc(ME.name || "Signed in"), `${esc(ME.email)} · ${COMM.username ? `username ${esc(COMM.username)}` : "no username yet"}`, "name-open") : DEMO && REAL.signedIn ? `<a class="srow" href="/v2"><span><b>${esc(REAL.name || "Signed in")}</b><small>The sample doesn't use your account. See your account</small></span><em>›</em></a>` : row("Not signed in", "Sign in with Google", "signin")}</div>
       <p class="sh-l">Sessions</p>
       <div class="rows">${row("Break timing", `${esc(tmName)}${priorToday() ? ` · ${hm(priorToday())} studied before Halftime today` : ""}`, "set-page", "", "timing")}
         ${MAC ? row("Distractions", pickedN() ? `${pickedN()} picked · minutes in them don't count as study` : "None picked · optional", "set-page", "", "distract") : ""}
@@ -2416,7 +2447,7 @@
   const ago2 = (iso) => { const m = Math.round((Date.now() - Date.parse(iso)) / 60000); return m < 1 ? "now" : m < 60 ? `${m} min ago` : m < 1440 ? `${Math.round(m / 60)} h ago` : new Date(iso).toLocaleDateString("en-US", { month: "short", day: "numeric" }); };
   async function loadChat() { if (DEMO || !ME.signedIn) return; const r = await cfetch("chat").catch(() => null); if (r && r.off) COMM.off = true; if (r && r.ok) COMM.messages = r.messages; if (view === "community") { draw(); const c = document.querySelector(".chat"); if (c) c.scrollTop = c.scrollHeight; } }
   // the leaderboard is open to everyone (signed out or in the sample week: the sample players only); a GET sends nothing
-  async function loadBoard() { const r = await cfetch("board").catch(() => null); COMM.boardErr = !(r && r.ok); if (r && r.ok) COMM.board = r; if (view === "board") draw(); }
+  async function loadBoard() { const r = await cfetch("board").catch(() => null); COMM.boardErr = !(r && r.ok); if (r && r.ok) COMM.board = r; if (view === "board" || view === "laptoponly") draw(); }
   const notShared = (what) => `<section class="note"><h2>For people who share with the team</h2><p>${what} uses what you share. You chose to use Halftime without sharing, so nothing about you leaves ${here}. To join, turn on <b>Share with the team</b> in Settings.</p><div class="row">${btn("Open Settings", "privacy", "ghost sm")}</div></section>`;
   const offNote = `<section class="note"><h2>Not connected here</h2><p>This copy of Halftime isn't connected to the team's database, so the community and leaderboard are empty.</p></section>`;
   // Leaderboard | Community (Raghavan, 2026-12-10: "add it to the Leaderboard section and keep two tabs there"): one
@@ -2458,13 +2489,13 @@
     const b = COMM.board;
     if (!b) return head + `<p class="fine">${COMM.boardErr ? "Couldn't load the leaderboard. Check the connection; it tries again in a minute." : "Loading…"}</p>` + rules;
     // real people only (Raghavan, 2026-12-10: the made-up sample players are gone)
-    const notOn = b.signedOut ? `<p class="lead">Sign in to see who's on the leaderboard this week.</p>` : !b.you ? `<p class="lead">${DEMO ? "This is the sample week, so you're not on the board." : joined() && !COMM.username && !COMM.off ? `Pick a username to show up on the board. Sessions you've already shared still count. ${btn("Pick a username", "name-open", "ghost sm")}` : joined() ? "Finish a Halftime session to get on the board." : "You're not on the board: you use Halftime without sharing. To join, turn on <b>Share with the team</b> in Settings."}</p>` : "";
+    const notOn = DEMO && b.you ? `<p class="lead">The leaderboard isn't part of the sample: it's the real one, and these are your real points. Today and Week show made-up data. <a class="link" href="/v2">See your account</a></p>` : b.signedOut ? `<p class="lead">Sign in to see who's on the leaderboard this week.</p>` : !b.you ? `<p class="lead">${DEMO ? "This is the sample week, so you're not on the board." : joined() && !COMM.username && !COMM.off ? `Pick a username to show up on the board. Sessions you've already shared still count. ${btn("Pick a username", "name-open", "ghost sm")}` : joined() ? "Finish a Halftime session to get on the board." : "You're not on the board: you use Halftime without sharing. To join, turn on <b>Share with the team</b> in Settings."}</p>` : "";
     const you = b.you ? `<div class="tiles"><div class="tile"><span class="tl">Your rank</span><b>${b.you.rank}</b><span class="ts">of ${b.rows.length >= 50 ? "50+" : b.rows.length}</span></div><div class="tile"><span class="tl">This week</span><b>${b.you.week}</b><span class="ts">points since Monday</span></div><div class="tile"><span class="tl">Streak</span><b>${b.you.streak}<small> ${b.you.streak === 1 ? "day" : "days"}</small></b><span class="ts">${b.you.streak >= 2 ? `×${Math.min(2, 1 + 0.1 * (b.you.streak - 1)).toFixed(1)}${b.you.streak >= 11 ? " (the most)" : ""} on today's points` : "study 25+ min to keep it"}</span></div><div class="tile"><span class="tl">All time</span><b>${b.you.total}</b><span class="ts">points</span></div></div>` : "";
     // a ranked list, not a table: the table's "n" cells picked up the dark count-badge style and hid the numbers (2026-12-06)
     // a tap opens the player
     const row = (r) => `<li class="${r.rank <= 3 ? "r" + r.rank : ""}${r.you ? " me" : ""}"><button type="button" class="lbrow" data-s="player" data-v="${esc(r.username)}" aria-label="${esc(`Rank ${r.rank}, ${r.username}${r.you ? " (you)" : ""}, ${r.week} points this week. Show details`)}"><span class="rk" aria-hidden="true">${r.rank}</span><span class="who"><b><span class="nm">${esc(r.username)}${r.you ? " (you)" : ""}</span></b><small>${r.streak >= 1 ? `<em>${r.streak}-day streak</em> · ` : ""}${r.total} all time</small></span><span class="pts">${r.week}<small>this week</small></span><span class="chev" aria-hidden="true">›</span></button></li>`;
     const table = b.rows.length ? `<ol class="lb" aria-label="This week's ranking">${b.rows.map(row).join("")}</ol><p class="fine lbtap">Tap a player to see their week.</p>` : `<p class="fine">${b.signedOut ? "Nobody to show while you're signed out." : "Nobody has points yet this week."}</p>`;
-    return `${head}${you}${notOn}<section class="card">${table}</section>${rules}`;
+    return DEMO && b.you ? `${head}${notOn}${you}<section class="card">${table}</section>${rules}` : `${head}${you}${notOn}<section class="card">${table}</section>${rules}`;
   }
   // Human support (2026-12-05): Columbia's Counseling and Psychological Services. Number and hours checked on
   // health.columbia.edu/content/hours-and-locations on 2026-12-05.
@@ -2578,7 +2609,7 @@
     if (Date.now() < typingUntil) { drawLater = true; clearTimeout(draw.t); draw.t = setTimeout(() => { if (drawLater) draw(); }, typingUntil - Date.now() + 50); return; }
     drawLater = false;
     const keep = document.activeElement && document.activeElement.id && root.contains(document.activeElement) ? document.activeElement.id : null;
-    root.innerHTML = (DEMO ? `<p class="demo">Sample fortnight · synthetic data · nothing is saved or sent · <a class="link sm" href="/v2">Leave the sample</a></p>` : "") + VIEWS[view]();
+    root.innerHTML = (DEMO ? `<p class="demo">Sample fortnight · synthetic data, not yours · nothing is saved or sent · <a class="link sm" href="/v2">${REAL.signedIn ? "See your account" : "Leave the sample"}</a></p>` : "") + VIEWS[view]();
     root.dataset.view = view;
     const tb = document.getElementById("tabs");
     if (tb) { tb.hidden = !tabView(); tb.querySelectorAll("[data-tab]").forEach((b) => { b.setAttribute("aria-current", b.dataset.tab === (view === "community" ? "board" : view) ? "page" : "false"); if (SHARE_TABS.includes(b.dataset.tab)) b.hidden = !joined() && !DEMO; }); }
@@ -2688,7 +2719,7 @@
     if (k === "signout") {
       if (S) { closeSheet(); return toast("Finish this session first."); }
       closeSheet(); fetch("/api/me?op=signout", { method: "POST", credentials: "same-origin" }).catch(() => {});
-      store.del("ht2-me"); Object.assign(ME, { signedIn: false, name: "", email: "" }); sev("signin", "signout"); toast("Signed out of Halftime."); return go("signin");
+      store.del("ht2-me"); Object.assign(ME, { signedIn: false, name: "", email: "" }); COMM.board = null; sev("signin", "signout"); toast("Signed out of Halftime."); return go(view === "laptoponly" ? "laptoponly" : "signin");
     }
     if (k === "privacy") return openSettings();
     if (k === "set-page") { setPage = SET_PAGES[v] ? v : null; if (setPage === "distract") Mac.post("apps-list"); draw(); scrollTo(0, 0); screen("settings" + (setPage ? "_" + setPage : "")); return; }
@@ -2949,6 +2980,20 @@
   }
 
   // ---------- boot
+  // the phone (no sessions here): who is signed in, then their account from the server (2026-12-11)
+  function phoneGate() {
+    view = "laptoponly"; booted = true;
+    const c = meCache(); if (c) Object.assign(ME, { signedIn: true, name: c.name, email: c.email });
+    const si = Qs.get("signin");
+    if (si) { try { const u = new URL(location.href); u.searchParams.delete("signin"); history.replaceState(null, "", u.pathname + u.search + u.hash); } catch {} }
+    draw(); screen(view);
+    checkMe().then(() => {
+      draw();
+      const msg = { ok: ME.signedIn ? `Signed in${firstName() ? ` as ${firstName()}` : ""}.` : "", denied: "You didn't sign in.", error: "Sign-in didn't work. Please try again.", off: "Sign-in isn't switched on here yet." }[si] || "";
+      if (msg) toast(msg);
+      if (ME.signedIn) { commMe().then(draw); loadBoard(); }
+    });
+  }
   function init() {
     root = document.getElementById("v2"); if (!root) return;
     if (DEMO) seedDemo();
@@ -2970,7 +3015,7 @@
     if (S && S.phase === "checkin") { checkin = S.ck || { step: "place", task: null, place: null, timing: null, pull: null }; if (checkin.step === "finished") checkin.step = "place"; S.ck = checkin; view = "checkin"; }
     else if (S) { view = home(); cardOpen = !!(S.cue && S.cue.shownAt && !S.cue.done); }
     const t = Qs.get("tab"); if (!S && t === "week") view = "week";
-    if (!PHONE && !COMPUTER && !DEMO) { view = "laptoponly"; booted = true; draw(); screen(view); return; } // phone parts off
+    if (!PHONE && !COMPUTER && !DEMO) { phoneGate(); return; } // phone parts off: your account from the server, read only
     if (!BROWSER && !MAC && !DEMO) { view = "maconly"; booted = true; draw(); screen(view); return; } // the Mac app only
     Mac.listen();
     const wanted = view; if (!DEMO) { const c = meCache(); if (c) Object.assign(ME, { known: true, signedIn: true, name: c.name, email: c.email }); else view = "signin"; }

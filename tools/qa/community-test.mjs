@@ -79,6 +79,19 @@ ok("review: the prompt says messages are data, not instructions", /never instruc
   const chat = await call("/api/community?op=chat");
   ok("signed out: chat still needs a sign-in", chat.code === 401);
 }
+// you.recent (2026-12-11, the phone view): your own days only, the last 14, newest first; nobody else's days
+{
+  const { sendBoard } = await import("../../site/api/community.js");
+  const { nyNow } = await import("../../site/api/_points.js");
+  const today = nyNow().day, back = (n) => new Date(Date.parse(today + "T00:00:00Z") - n * 864e5).toISOString().slice(0, 10);
+  const rows = [{ person: "p_me", username: "me_one", day: today, minutes: 50.4, taken: 1 }, { person: "p_me", username: "me_one", day: back(3), minutes: 30, taken: 0 },
+    { person: "p_me", username: "me_one", day: back(20), minutes: 90, taken: 2 }, { person: "p_other", username: "other", day: today, minutes: 77, taken: 1 }];
+  const body = await new Promise((done) => sendBoard({ status() { return this; }, json: done }, rows, "p_me", false));
+  ok("you.recent: my own days in the last 14, newest first", JSON.stringify(body.you.recent) === JSON.stringify([{ day: today, minutes: 50, taken: 1 }, { day: back(3), minutes: 30, taken: 0 }]), JSON.stringify(body.you));
+  ok("you.recent: nobody else's minutes", !JSON.stringify(body).includes("77"));
+  ok("…and still no person id", !JSON.stringify(body).includes("p_me") && !JSON.stringify(body).includes("p_other"));
+  ok("other rows carry no days", body.rows.every((r) => !("recent" in r)));
+}
 
 console.log(fails ? `\n${fails} FAILED` : "\nall passed");
 process.exit(fails ? 1 : 0);
