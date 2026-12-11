@@ -6,7 +6,7 @@ It times your study on your Mac, reads last night's sleep from your WHOOP or Fit
 
 A BINF 4070 project (Columbia, fall 2026). A wellness tool, not medical advice.
 
-- **Live site:** https://halftime-study.vercel.app (invite-only sign-in)
+- **Live site:** https://halftime-study.vercel.app (open sign-up with Google)
 - **Try it with made-up data, no sign-in:** https://halftime-study.vercel.app/v2?demo=week (a sample fortnight, labelled synthetic)
 - **Mac app:** `curl -fsSL https://halftime-study.vercel.app/mac/install.sh | bash` (see [mac/GUIDE.md](mac/GUIDE.md))
 
@@ -196,7 +196,7 @@ Each part goes from 0 (no sign of tiredness) to 1. The **study clock** runs fast
 - **A human when it matters:**
   - **Support** puts Columbia's counseling line (212-854-2878, 24/7), 988 and 911 one tap away.
   - Chat that sounds like self-harm isn't posted; you're shown support instead.
-- **Privacy by design:** the database tables are locked; only server functions holding a server key can read them. Sign-in is invite-only.
+- **Privacy by design:** the database tables are locked; only server functions holding a server key can read them. Anyone can sign up with Google (open since 2026-12-10, Heramb); an account only keeps derived numbers.
 
 ### Where Halftime may be wrong
 
@@ -253,7 +253,7 @@ cd mac && ./test.sh
 - `WHOOP_CLIENT_ID` and `WHOOP_CLIENT_SECRET`, plus the `GOOGLE_HEALTH_*` variables (trackers)
 - `VAPID_*` (notifications)
 - `CRON_SECRET` (daily chat review)
-- `ALLOWED_EMAILS` (invite list)
+- `ALLOWED_EMAILS` is no longer used: sign-in is open to anyone (2026-12-10). Google's OAuth app must be published (Google Auth Platform → Audience → Publish app) or only its test users can sign in.
 
 The database schema is `tools/site/supabase.sql`. Deploying: [tools/site/README.md](tools/site/README.md).
 

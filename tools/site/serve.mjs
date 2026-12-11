@@ -21,7 +21,7 @@ if (process.env.HALFTIME_NO_DOTENV !== '1') {
 const ROOT = normalize(join(fileURLToPath(import.meta.url), '../../../site'));
 const PORT = +(process.argv[2] || 3007);
 const cfg = JSON.parse(await readFile(join(ROOT, 'vercel.json'), 'utf8'));
-const TYPES = { '.html': 'text/html; charset=utf-8', '.svg': 'image/svg+xml', '.png': 'image/png', '.jpg': 'image/jpeg', '.txt': 'text/plain; charset=utf-8', '.json': 'application/json', '.js': 'text/javascript; charset=utf-8', '.webmanifest': 'application/manifest+json' };
+const TYPES = { '.html': 'text/html; charset=utf-8', '.svg': 'image/svg+xml', '.png': 'image/png', '.jpg': 'image/jpeg', '.txt': 'text/plain; charset=utf-8', '.json': 'application/json', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.webmanifest': 'application/manifest+json' };
 const { appendFile } = await import('node:fs/promises');
 async function api(name, req, res) {
   const mod = await import(join(ROOT, 'api', name + '.js'));

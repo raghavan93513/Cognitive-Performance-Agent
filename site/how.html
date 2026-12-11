@@ -1,0 +1,182 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#F4F3EF">
+<title>How your break moves · Halftime</title>
+<meta name="robots" content="noindex">
+<meta name="description" content="What changes in Halftime's break timing when your sleep, tiredness or time of day change, worked out by the real formula.">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&family=Geist+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+/* /how (2026-12-10, Heramb: "show what changes when the input changes", for the Dec 11 demo). Every number on this page
+   is computed in the browser by assets/break.js (break-v2.1) and assets/plan.js through assets/compare.js. */
+:root{--paper:#F4F3EF;--card:#FFFFFF;--ink:#141414;--ink2:#46453F;--muted:#64625C;--line:#E3E1DB;--track:#E6E4DE;--mint:#8ED6BC;--mint-ink:#0F5E46;--cue:#4A55C9;--warn:#A1401C;
+  --ui:"Geist",system-ui,-apple-system,sans-serif;--mono:"Geist Mono",ui-monospace,Menlo,monospace;color-scheme:light}
+@media (prefers-color-scheme:dark){:root{--paper:#101011;--card:#1B1B1C;--ink:#F2F2F2;--ink2:#C8C8CA;--muted:#9B9BA0;--line:#2A2A2C;--track:#262628;--mint-ink:#8ED6BC;--cue:#9BA3F5;--warn:#F0A07E;color-scheme:dark}}
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:var(--paper);color:var(--ink);font:400 1rem/1.5 var(--ui);font-variant-numeric:tabular-nums;-webkit-font-smoothing:antialiased}
+main{max-width:980px;margin:0 auto;padding:calc(env(safe-area-inset-top,0px) + 18px) max(20px,env(safe-area-inset-right,0px)) 64px max(20px,env(safe-area-inset-left,0px))}
+a{color:inherit}
+:focus-visible{outline:3px solid var(--mint-ink);outline-offset:3px;border-radius:8px}
+.top{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:44px}
+.brand{display:flex;align-items:center;gap:8px;font-weight:600;text-decoration:none}
+.dot{width:9px;height:9px;border-radius:50%;background:var(--mint);box-shadow:0 0 0 2px var(--ink) inset}
+.top a.link{font-size:.9375rem;color:var(--ink2);text-underline-offset:3px;padding:12px 0}
+h1{font:600 2.125rem/1.1 var(--ui);letter-spacing:-.03em;margin-top:18px;text-wrap:balance}
+.lead{font-size:1.0625rem;color:var(--ink2);margin-top:12px;max-width:62ch}
+h2{font:600 1.1875rem/1.25 var(--ui);letter-spacing:-.01em}
+.card{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:18px 20px;margin-top:16px;min-width:0}
+.sub{font-size:.875rem;color:var(--muted);margin-top:4px}
+.tagline{display:inline-block;margin-top:14px;padding:3px 10px;border-radius:8px;border:1px solid var(--line);font:500 .75rem/1.5 var(--mono);color:var(--muted);text-transform:uppercase;letter-spacing:.04em}
+.pairs{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,280px),1fr));gap:12px;margin-top:12px}
+.pair{border:1px solid var(--line);border-radius:14px;padding:12px 14px}
+.pair p{font-size:.9375rem;color:var(--ink2)}
+.pair b.big{display:block;font:500 1.75rem/1.1 var(--mono);letter-spacing:-.02em;color:var(--ink);margin-top:6px}
+.scroll{overflow-x:auto;-webkit-overflow-scrolling:touch;margin-top:12px}
+table{width:100%;border-collapse:collapse;font-size:.875rem}
+th,td{text-align:left;padding:8px 8px;border-bottom:1px solid var(--line);vertical-align:top}
+th{font-weight:500;color:var(--muted);font-size:.75rem;white-space:nowrap}
+td.n,th.n{text-align:right;font-family:var(--mono);white-space:nowrap}
+tbody tr:last-child td{border-bottom:0}
+td.hi{font-weight:600}
+tbody td:first-child{min-width:210px}
+.bars{display:grid;gap:10px;margin-top:14px}
+.brow{display:grid;grid-template-columns:minmax(140px,1.4fr) 3fr 92px;gap:10px;align-items:center;font-size:.875rem}
+.brow .trk{height:14px;background:var(--track);border-radius:7px;overflow:hidden;position:relative}
+.brow .fill{position:absolute;left:0;top:0;bottom:0;background:var(--ink);border-radius:7px}
+.brow .val{font-family:var(--mono);text-align:right;white-space:nowrap}
+@media (max-width:560px){.brow{grid-template-columns:1fr 92px}.brow .trk{grid-column:1/-1;grid-row:2}}
+.axis{display:flex;justify-content:space-between;font:400 .6875rem var(--mono);color:var(--muted);margin-top:6px}
+.try{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.2fr);gap:18px;margin-top:12px}
+@media (max-width:760px){.try{grid-template-columns:1fr}}
+.ctl{display:grid;gap:12px}
+.ctl label{display:grid;gap:2px;font-size:.875rem;color:var(--ink2)}
+.ctl label b{font:500 .875rem var(--mono);color:var(--ink)}
+.ctl input[type=range]{width:100%;height:36px;accent-color:var(--ink)}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:4px}
+.chips button{min-height:40px;min-width:44px;padding:0 12px;border-radius:12px;border:1px solid var(--line);background:var(--card);color:var(--ink);font:500 .875rem var(--ui);cursor:pointer}
+.chips button[aria-pressed=true]{background:var(--ink);color:var(--paper);border-color:var(--ink)}
+.out{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.out div{border:1px solid var(--line);border-radius:14px;padding:10px 12px}
+.out b{display:block;font:500 1.5rem/1.15 var(--mono);letter-spacing:-.02em}
+.out span{font-size:.75rem;color:var(--muted)}
+svg.line{display:block;width:100%;height:auto;margin-top:12px}
+svg text{font:400 11px var(--mono);fill:var(--muted)}
+.legend{display:flex;flex-wrap:wrap;gap:14px;font-size:.8125rem;color:var(--muted);margin-top:6px}
+.legend i{display:inline-block;width:14px;height:3px;border-radius:2px;margin-right:6px;vertical-align:middle}
+.fine{font-size:.8125rem;color:var(--muted);margin-top:10px}
+code{font-family:var(--mono);font-size:.8125rem}
+.foot{font-size:.8125rem;color:var(--muted);margin-top:28px;text-align:center}
+.err{color:var(--warn)}
+</style>
+</head>
+<body>
+<main>
+  <header class="top"><a class="brand" href="/"><span class="dot" aria-hidden="true"></span>Halftime</a><a class="link" href="/v2?demo=week">See a sample week</a></header>
+  <h1>What changes when the input changes</h1>
+  <p class="lead">Halftime suggests a break when its break score reaches your threshold. Below, the same code the app runs works out when the first break would come for different nights, tiredness and times of day. Nothing here is typed in by hand: change the formula and this page changes with it.</p>
+  <span class="tagline">Made-up examples · not anyone's data</span>
+
+  <section class="card" aria-labelledby="h-pairs"><h2 id="h-pairs">Side by side</h2>
+    <p class="sub">The first "Consider a break?" for two examples, at the same threshold (0.40). Each starts at 2 pm unless it says otherwise.</p>
+    <div class="pairs" id="pairs"></div></section>
+
+  <section class="card" aria-labelledby="h-bars"><h2 id="h-bars">When the first break comes</h2>
+    <p class="sub">Minutes of study before the first suggested break, and how long a break it suggests. Fewer minutes means it asks sooner.</p>
+    <div class="bars" id="bars"></div><div class="axis" aria-hidden="true"><span>0 min</span><span>30</span><span>60</span><span>90</span></div></section>
+
+  <section class="card" aria-labelledby="h-table"><h2 id="h-table">Every number, per example</h2>
+    <p class="sub">Each input runs from 0 (no sign of tiredness) to 1. The break score is 0.60 × study clock + 0.15 × sleep pressure + 0.10 × tiredness + 0.10 × studied today + 0.05 × HRV drop; a break is suggested once it reaches the threshold, and never before minute 15.</p>
+    <div class="scroll" id="table"></div>
+    <p class="fine">Sleep pressure combines last night's shortfall, part of the two nights before, hours awake past 14, and the late-night hours. With fewer than 5 older nights, a usual night counts as 7 h, as it does for a new user. HRV is left out of every example (it needs 7 nights from one tracker), so it adds 0. Sleeping more than usual doesn't bank time: a surplus counts as 0, so 8 h and 9 h 30 give the same timing.</p></section>
+
+  <section class="card" aria-labelledby="h-try"><h2 id="h-try">Try your own</h2>
+    <p class="sub">Move anything. The result and the curve are worked out again by the formula each time.</p>
+    <div class="try">
+      <div class="ctl">
+        <label>Last night's sleep <b id="o-last"></b><input id="i-last" type="range" min="180" max="660" step="15" value="360"></label>
+        <label>The two nights before, each <b id="o-prior"></b><input id="i-prior" type="range" min="180" max="660" step="15" value="450"></label>
+        <div><span style="font-size:.875rem;color:var(--ink2)">How tired is your mind? (1 is not at all, 5 is extremely)</span><div class="chips" id="i-rate" role="group" aria-label="Tiredness"></div></div>
+        <label>Starting at <b id="o-start"></b><input id="i-start" type="range" min="360" max="1425" step="15" value="840"></label>
+        <label>Already studied today <b id="o-earlier"></b><input id="i-earlier" type="range" min="0" max="480" step="15" value="0"></label>
+        <label>Your threshold <b id="o-t"></b><input id="i-t" type="range" min="25" max="60" step="1" value="40"></label>
+        <p class="fine" style="margin-top:0">The threshold starts at 0.40. After each session you say whether the breaks came too soon or too late, and it moves by up to 0.04, within 0.25–0.60.</p>
+      </div>
+      <div>
+        <div class="out" aria-live="polite" id="out"></div>
+        <svg class="line" id="curve" viewBox="0 0 560 250" role="img" aria-label="Break score over 120 minutes of study, for your example and for a rested example"></svg>
+        <div class="legend"><span><i style="background:var(--ink)"></i>Your example</span><span><i style="background:var(--mint-ink)"></i>Rested: 8 h, tiredness 1, 2 pm</span><span><i style="background:var(--cue)"></i>Your threshold</span></div>
+      </div>
+    </div></section>
+
+  <p class="foot">Halftime is a BINF 4070 class project at Columbia. A wellness tool, not medical advice. Formula <code id="ver"></code>, computed in this browser by <code>assets/break.js</code> and <code>assets/plan.js</code>.</p>
+</main>
+<script src="/assets/break.js"></script>
+<script src="/assets/plan.js"></script>
+<script src="/assets/compare.js"></script>
+<script>
+(() => {
+  "use strict";
+  const C = window.HalftimeCompare, BF = window.HalftimeBreak, $ = (id) => document.getElementById(id);
+  const esc = (x) => String(x == null ? "" : x).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+  if (!C || !BF || !BF.v2) { document.querySelector("main").insertAdjacentHTML("beforeend", `<p class="err">The formula didn't load. Reload the page.</p>`); return; }
+  $("ver").textContent = BF.v2.version;
+  const hm = (min) => { const h = Math.floor(min / 60), m = min % 60; return h ? `${h} h${m ? " " + String(m).padStart(2, "0") : ""}` : `${m} min`; };
+  const clock = (min) => { let h = Math.floor(min / 60) % 24; const m = min % 60, ap = h >= 12 ? "pm" : "am"; h = h % 12 || 12; return `${h}:${String(m).padStart(2, "0")} ${ap}`; };
+  const f2 = (x) => (x == null ? "—" : x.toFixed(2));
+  const first = (r) => (r.first == null ? "none within 12 h" : `minute ${r.first}`);
+  const lenWords = (r) => (r.len == null ? "—" : `${r.len} min${r.lenBy && r.lenBy !== "time" ? ` (${C.WHY[r.lenBy]})` : ""}`);
+
+  // the table and the bars: the fixed examples
+  const rows = C.table(), by = Object.fromEntries(rows.map((r) => [r.id, r]));
+  const pair = (a, b) => { const A = by[a], B = by[b], d = A.first != null && B.first != null ? B.first - A.first : null;
+    return `<div class="pair"><p>${esc(B.label)}</p><b class="big">${esc(first(B))}</b><p style="margin-top:8px">${esc(A.label)}</p><b class="big">${esc(first(A))}</b>
+      <p style="margin-top:8px">${d == null ? "" : d === 0 ? "Same timing." : `${Math.abs(d)} minutes ${d < 0 ? "sooner" : "later"}, a ${esc(B.len)}-minute break instead of ${esc(A.len)}.`}</p></div>`; };
+  $("pairs").innerHTML = pair("rested", "short") + pair("rested", "wrecked") + pair("rested", "late");
+  const max = 90;
+  $("bars").innerHTML = rows.map((r) => `<div class="brow"><span>${esc(r.label)}</span><div class="trk" aria-hidden="true"><div class="fill" style="width:${r.first == null ? 100 : Math.min(100, (r.first / max) * 100).toFixed(1)}%"></div></div><span class="val">${r.first == null ? "—" : `min ${r.first}`} · ${r.len == null ? "—" : r.len + "′"}</span></div>`).join("");
+  const head = ["Example", "Sleep shortfall", "Sleep pressure", "Tiredness", "Hours awake", "Score at 30 min", "Score at 60 min", "First break", "Break length", "Suggested plan"];
+  $("table").innerHTML = `<table><thead><tr>${head.map((h, i) => `<th${i && i < 8 ? ' class="n"' : ""} scope="col">${h}</th>`).join("")}</tr></thead><tbody>${rows.map((r) => `<tr>
+    <td>${esc(r.label)}</td><td class="n">${r.debt == null ? "not known" : r.debt + " min"}</td><td class="n">${f2(r.P)}</td><td class="n">${r.F == null ? "not rated" : f2(r.F)}</td><td class="n">${r.hoursAwake == null ? "—" : r.hoursAwake + " h"}</td>
+    <td class="n">${f2(r.b30)}</td><td class="n">${f2(r.b60)}</td><td class="n hi">${esc(r.first == null ? "—" : "min " + r.first)}</td><td>${esc(lenWords(r))}</td><td>${esc(C.words(r))}</td></tr>`).join("")}</tbody></table>`;
+
+  // try your own
+  const st = { last: 360, prior: 450, rating: 2, start: 840, earlier: 0, T: 0.40 };
+  $("i-rate").innerHTML = [[null, "Skip"], [1, "1"], [2, "2"], [3, "3"], [4, "4"], [5, "5"]].map(([v, l]) => `<button type="button" data-r="${v == null ? "" : v}" aria-pressed="${st.rating === v}">${l}</button>`).join("");
+  const hhmm = (min) => `${String(Math.floor(min / 60)).padStart(2, "0")}:${String(min % 60).padStart(2, "0")}`;
+  function curve(ex, base, T) {
+    const W = 560, H = 250, L = 38, R = 12, Tp = 12, B = 30, x = (t) => L + (t / 120) * (W - L - R), y = (b) => Tp + (1 - Math.min(1, b)) * (H - Tp - B);
+    const path = (inp) => Array.from({ length: 121 }, (_, t) => `${t ? "L" : "M"}${x(t).toFixed(1)},${y(BF.v2.score(t, inp)).toFixed(1)}`).join("");
+    const grid = [0, 0.25, 0.5, 0.75, 1].map((v) => `<line x1="${L}" x2="${W - R}" y1="${y(v)}" y2="${y(v)}" stroke="var(--line)"/><text x="${L - 6}" y="${y(v) + 4}" text-anchor="end">${v.toFixed(2)}</text>`).join("");
+    const xt = [0, 30, 60, 90, 120].map((t) => `<text x="${x(t)}" y="${H - 10}" text-anchor="middle">${t} min</text>`).join("");
+    const fire = BF.v2.fireMin(ex, T), mark = isFinite(fire) && fire <= 120 ? `<circle cx="${x(fire)}" cy="${y(T)}" r="5" fill="var(--ink)"/>` : "";
+    return `${grid}${xt}<line x1="${L}" x2="${W - R}" y1="${y(T)}" y2="${y(T)}" stroke="var(--cue)" stroke-width="2" stroke-dasharray="6 4"/>
+      <path d="${path(base)}" fill="none" stroke="var(--mint-ink)" stroke-width="2.5"/><path d="${path(ex)}" fill="none" stroke="var(--ink)" stroke-width="2.5"/>${mark}`;
+  }
+  const baseInputs = (T) => { const r = C.SCENARIOS.find((s) => s.id === "rested"); return inputsOf(r); };
+  function inputsOf(x) {
+    const s = /^(\d\d):(\d\d)$/.exec(x.start), m = +s[1] * 60 + +s[2], nowMs = new Date(2026, 11, 10, Math.floor(m / 60), m % 60).getTime();
+    return BF.v2.inputs({ nights: C.nightsOf(x), key: C.KEY, rating: x.rating, nowMs, todayActiveMin: x.earlier || 0 });
+  }
+  function paint() {
+    $("o-last").textContent = hm(st.last); $("o-prior").textContent = hm(st.prior); $("o-start").textContent = clock(st.start);
+    $("o-earlier").textContent = st.earlier ? hm(st.earlier) : "none"; $("o-t").textContent = st.T.toFixed(2);
+    const ex = { lastSleep: st.last, priorSleep: st.prior, rating: st.rating, start: hhmm(st.start), wake: "08:00", earlier: st.earlier };
+    const r = C.custom({ ...ex, T: st.T }), rested = C.run(C.SCENARIOS[0], { T: st.T });
+    const d = r.first != null && rested.first != null ? r.first - rested.first : null;
+    $("out").innerHTML = `<div><b>${r.first == null ? "—" : "min " + r.first}</b><span>first break${d ? ` (${Math.abs(d)} min ${d < 0 ? "sooner" : "later"} than rested)` : d === 0 ? " (same as rested)" : ""}</span></div>
+      <div><b>${r.len == null ? "—" : r.len + " min"}</b><span>break length${r.lenBy && r.lenBy !== "time" ? `, from ${esc(C.WHY[r.lenBy])}` : ""}</span></div>
+      <div><b>${f2(r.P)}</b><span>sleep pressure at the start</span></div>`;
+    $("curve").innerHTML = curve(inputsOf({ ...ex, id: "x" }), baseInputs(), st.T);
+  }
+  const bind = (id, k, f = (v) => v) => $(id).addEventListener("input", (e) => { st[k] = f(+e.target.value); paint(); });
+  bind("i-last", "last"); bind("i-prior", "prior"); bind("i-start", "start"); bind("i-earlier", "earlier"); bind("i-t", "T", (v) => v / 100);
+  $("i-rate").addEventListener("click", (e) => { const b = e.target.closest("button"); if (!b) return; st.rating = b.dataset.r === "" ? null : +b.dataset.r; $("i-rate").querySelectorAll("button").forEach((x) => x.setAttribute("aria-pressed", String(x === b))); paint(); });
+  paint();
+})();
+</script>
+</body>
+</html>

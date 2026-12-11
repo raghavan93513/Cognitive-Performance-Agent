@@ -1,4 +1,4 @@
-// /api/me: who is using /v2 (invite-only, "Sign in with Google"; see _oauth.js).
+// /api/me: who is using /v2 ("Sign in with Google", open to anyone; see _oauth.js).
 //   GET              { signedIn, name, email, picture, settings? } (settings: from their profile row, if they have one)
 //   POST ?op=settings {consent, settings}  makes or updates the profile row in Supabase (C6, _profile.js): name, email,
 //                    created date, consent and the opt-in settings. /v2 calls it only for people who agreed to share.

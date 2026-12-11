@@ -1,5 +1,6 @@
 // Halftime's own Google sign-in for Fitbit data (Google Health API), added 2026-11-30.
-// Google Cloud project "halftime-study", OAuth client "Halftime web", in Testing mode (only listed test users can connect).
+// Google Cloud project "halftime-study", OAuth client "Halftime web". Sign-in is open to anyone (2026-12-10, Heramb); the
+// Google side has to be published out of Testing for that (README → "Open sign-in").
 // Two read-only scopes: sleep, and health metrics (heart rate, resting heart rate, HRV). Nothing else.
 //
 // Nothing is stored on the server. The person's refresh token lives in their own browser, in an HttpOnly cookie that is
@@ -85,9 +86,10 @@ export async function access(req, res) {
   return j.access_token;
 }
 
-// ---------- "Sign in with Google": who may use /v2 (added 2026-12-01). Invite-only: while the Google project is in
-// Testing mode, Google itself lets only the listed test users through, so the test-user list is the invite list
-// (Google Cloud → Google Auth Platform → Audience). ALLOWED_EMAILS (comma-separated), if set, is a second list on top.
+// ---------- "Sign in with Google" for /v2 (added 2026-12-01). Open to anyone since 2026-12-10 (Heramb: "any researcher or
+// student should be able to sign in and make an account immediately"): the ALLOWED_EMAILS list and the not_invited
+// answer are gone. Google still lets only its listed test users through while the project's consent screen is in
+// Testing; publishing it (Google Cloud → Google Auth Platform → Audience → Publish app) opens it to every Google account.
 // The person's name and email live only in their own sealed cookie; the server keeps nothing.
 export const USER_COOKIE = "ht_user";
 const LOGIN_SCOPES = ["openid", "email", "profile"];
@@ -99,10 +101,6 @@ export function loginUrl(req, state) {
 // the ID token comes straight from Google's token endpoint over TLS (with our client secret), so its claims are trusted
 export function claims(idToken) {
   try { return JSON.parse(Buffer.from(String(idToken).split(".")[1], "base64url").toString("utf8")); } catch { return null; }
-}
-export function allowed(email) {
-  const list = String(process.env.ALLOWED_EMAILS || "").split(",").map((s) => s.trim().toLowerCase()).filter(Boolean);
-  return !list.length || list.includes(String(email || "").toLowerCase());
 }
 export const userCookie = (req, u) => cookie(req, USER_COOKIE, u ? seal({ ...u, exp: Date.now() + USER_DAYS * 864e5 }) : "", USER_DAYS * 86400);
 export const readUser = (req) => { const u = unseal(cookies(req)[USER_COOKIE]); return u && u.email ? u : null; };

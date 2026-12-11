@@ -4,6 +4,8 @@
 //   POST ?op=logout                        ends the session
 //   POST ?op=password {old, new}           changes the password (12+ characters) and signs out other sessions
 //   POST ?op=data     {view, args}         one dashboard view: halftime_admin_data (and halftime_admin_study) in tools/site/supabase.sql
+//                                          evaluation and eda (2026-12-10): halftime_admin_eval. Until that function is in the
+//                                          database the answer is {missing: true} (after checking the session), so the tab says so
 //   POST ?op=issue    {id, status, note}   marks an issue open, fixed or ignored (halftime_admin_issue_set)
 //   POST ?op=find     {email}              the coded person id for a login (worked out here, not stored or looked up)
 // Issues, people, person and journey come from halftime_admin_insight; names and emails from halftime_admin_profiles.
@@ -11,6 +13,7 @@
 import { rpc, configured, clientIp, readJson } from "./_db.js";
 import { personFor } from "./_person.js";
 const INSIGHT = new Set(["issues", "issue", "people", "person", "journey"]);
+const EVAL = new Set(["evaluation", "eda"]);
 
 const COOKIE = "ht_admin";
 const VIEWS = new Set(["me", "profiles", "study", "requests", "pulse", "funnel", "screens", "tour", "taps", "heat", "visitors", "visitor", "devices", "health", "export"]);
@@ -69,6 +72,20 @@ export default async function handler(req, res) {
       if (INSIGHT.has(view)) {
         const args = body.args && typeof body.args === "object" && !Array.isArray(body.args) ? body.args : {};
         const r = await rpc("halftime_admin_insight", { p_token: t, p_view: view, p_args: args }, { timeout: 25000 });
+        if (r && r.error === "auth") return send(res, 401, { error: "auth" }, cookie("", 0));
+        return send(res, 200, r);
+      }
+      if (EVAL.has(view)) {
+        const args = body.args && typeof body.args === "object" && !Array.isArray(body.args) ? body.args : {};
+        let r;
+        try { r = await rpc("halftime_admin_eval", { p_token: t, p_view: view, p_args: args }, { timeout: 25000 }); }
+        catch (e) {
+          if (!/PGRST202|: 404 /.test(String(e && e.message))) throw e;
+          // the function isn't in the database yet: say so, but only to a signed-in admin
+          const me = await rpc("halftime_admin_data", { p_token: t, p_view: "me", p_args: {} });
+          if (!me || me.error === "auth") return send(res, 401, { error: "auth" }, cookie("", 0));
+          return send(res, 200, { missing: true });
+        }
         if (r && r.error === "auth") return send(res, 401, { error: "auth" }, cookie("", 0));
         return send(res, 200, r);
       }

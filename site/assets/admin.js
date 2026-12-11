@@ -100,6 +100,34 @@
     .legend i.ring{background:transparent;border:2px solid #D43A2F;width:10px;height:10px}
     td .tag + .tag{margin-left:4px}
     .val .drop{display:block;text-align:right}
+    /* Evaluation and EDA charts (2026-12-10): the dataviz reference palette, light and dark */
+    #app{--s1:#257de0;--s2:#f47230;--s3:#00b894;--s4:#f2a600;--s5:#ee7fac;--s6:#008a17;--s7:#6a4ce2;--s8:#ec4647}
+    @media (prefers-color-scheme:dark){#app{--s1:#338ced;--s2:#e76624;--s3:#00a888;--s4:#d28e05;--s5:#e24d8b;--s6:#0aac23;--s7:#9887ef;--s8:#eb6263}}
+    .s1{--c:var(--s1)}.s2{--c:var(--s2)}.s3{--c:var(--s3)}.s4{--c:var(--s4)}.s5{--c:var(--s5)}.s6{--c:var(--s6)}.s7{--c:var(--s7)}.s8{--c:var(--s8)}.mute{--c:var(--ink3)}
+    .donut{display:flex;gap:14px;align-items:center;flex-wrap:wrap}
+    .donut svg{flex:none}
+    .donut path.mk{fill:var(--c);stroke:var(--card);stroke-width:2}
+    .donut path.mk:hover,.donut path.mk:focus-visible{opacity:.8;outline:none}
+    .donut text{font:400 10px var(--mono);fill:var(--ink3)}.donut text.big{font:500 20px var(--mono);fill:var(--ink)}
+    .lg{list-style:none;margin:0;padding:0;display:grid;gap:4px;font-size:.8125rem;min-width:150px;flex:1}
+    .lg li{display:grid;grid-template-columns:12px 1fr auto 40px;gap:8px;align-items:center}
+    .lg i{width:10px;height:10px;border-radius:3px;background:var(--c)}
+    .lg b{font:500 .8125rem var(--mono)}.lg em{font:400 .75rem var(--mono);color:var(--ink3);font-style:normal;text-align:right}
+    svg.cols{width:100%;height:auto;display:block}
+    svg.cols rect.mk{fill:var(--c)}svg.cols g:hover rect.mk,svg.cols g:focus-visible rect.mk{opacity:.75}svg.cols g{outline:none}
+    svg.cols text,svg.lc text{font:400 10px var(--mono);fill:var(--ink3)}
+    svg.cols .ax,svg.lc .grid{stroke:var(--line);stroke-width:1}
+    svg.lc{width:100%;height:auto;display:block}
+    svg.lc .ref{stroke:var(--ink3);stroke-dasharray:4 4;stroke-width:1}
+    svg.lc .ln{fill:none;stroke:var(--c);stroke-width:2;stroke-linejoin:round;stroke-linecap:round}
+    svg.lc .ser.mute .ln{stroke-width:1.25;opacity:.45}
+    svg.lc .dot{fill:var(--c);stroke:var(--card);stroke-width:2}
+    svg.lc .dot.hollow{fill:var(--card);stroke:var(--c)}
+    svg.lc g[data-tip]{outline:none}svg.lc g[data-tip]:hover .dot,svg.lc g[data-tip]:focus-visible .dot{r:6}
+    .legend i.s1,.legend i.s2,.legend i.s3,.legend i.s4,.legend i.s5,.legend i.s6,.legend i.s7,.legend i.s8,.legend i.mute{background:var(--c)}
+    .legend i.dash{width:16px;height:0;border-radius:0;border-top:2px dashed var(--ink3);vertical-align:3px}
+    .legend i.hollow{background:var(--card);border:2px solid var(--ink3);width:10px;height:10px}
+    #tip{position:fixed;z-index:30;pointer-events:none;background:var(--ink);color:var(--paper);font-size:.75rem;line-height:1.35;padding:6px 9px;border-radius:8px;max-width:300px;box-shadow:0 4px 14px rgba(0,0,0,.18)}
     @media (max-width:560px){
       select{font-size:16px}
       .tl .ev{grid-template-columns:82px minmax(0,92px) minmax(0,1fr);gap:6px}
@@ -131,7 +159,7 @@
   }
 
   // ------------------------------------------------------------------ state, kept in the hash: #pulse/today[/tests]
-  const VIEWS = ["pulse", "issues", "people", "journey", "requests", "study", "funnel", "screens", "tour", "taps", "visitors", "devices", "health"];
+  const VIEWS = ["pulse", "issues", "people", "journey", "requests", "study", "evaluation", "eda", "funnel", "screens", "tour", "taps", "visitors", "devices", "health"];
   const RANGES = ["live", "today", "24h", "7d", "all"];
   const S = { view: "pulse", range: "today", tests: false };
   const ui = { sort: { key: "views", dir: -1 }, q: "", heatKey: null, heatDesk: false, visitors: [], showMove: false };
@@ -819,8 +847,7 @@
   }
 
   // ------------------------------------------------------------------ Requests: people asking to join the test (2026-12-01)
-  // From "Request access" on the landing page and the sign-in screen. Add the email in Google Cloud → Google Auth
-  // Platform → Audience → Test users (and in WHOOP's developer dashboard if needed), then mark it added here.
+  // From "Request access" on the landing page and the sign-in screen (until 2026-12-10, when sign-in opened to anyone).
   // Mac installs: each run of site/mac/install.sh (started → ok | failed at a step). All time; test runs left out.
   function installsHtml(i) {
     const STEP = { macos: "macOS too old", download: "download", unzip: "unzip", copy: "copying to Applications", start: "start" };
@@ -843,7 +870,7 @@
       { empty: "No requests yet. They appear here when someone uses Request access on the landing page or the sign-in screen." });
     view.innerHTML = `<div class="stack">
       <div class="kpis">${kpi("New", fmt(c.new), n0(c.new) > 0, "waiting to be added")}${kpi("Added", fmt(c.added))}${kpi("Declined", fmt(c.declined))}</div>
-      ${card("Requests to join", "Add each email in Google Cloud → Google Auth Platform → Audience → Test users (WHOOP: in its developer dashboard, if needed), email them, then mark it added.",
+      ${card("Requests to join", "Since 2026-12-10 anyone can sign up with Google, so nobody needs adding (once the Google app is published). Older requests stay here; reply if they asked something, then mark them.",
         `${fresh.length ? `<p style="margin:0 0 12px"><button type="button" class="btn sm" id="req-copy">Copy the ${fresh.length} new email${fresh.length === 1 ? "" : "s"}</button></p>` : ""}${t}`)}
       ${installsHtml(obj(d.installs))}
     </div>`;
@@ -1016,7 +1043,171 @@
   view.addEventListener("click", insightClick); view.addEventListener("keydown", insightClick);
   panel.addEventListener("click", insightClick);
 
-  const RENDER = { issues: renderIssues, people: renderPeople, journey: renderJourney, requests: renderRequests, study: renderStudy, pulse: renderPulse, funnel: renderFunnel, screens: renderScreens, tour: renderTour, taps: renderTaps, visitors: renderVisitors, devices: renderDevices, health: renderHealth };
+  // ------------------------------------------------------------------ Evaluation and EDA (2026-12-10, Heramb, for the Dec 11 demo)
+  // Evaluation: what people said about the break timing, and how each answer moved their break threshold T (real,
+  // from halftime_admin_eval and halftime_admin_study), then a seeded SYNTHETIC group run through the same formula,
+  // kept apart and labelled, then the input-extremes table from /how. EDA: who uses it, on what, and how.
+  // Charts are SVG strings from assets/evaldata.js; every mark has a hover/focus tooltip (data-tip).
+  const EV = () => window.HalftimeEval;
+  const tip = document.createElement("div");
+  tip.id = "tip"; tip.setAttribute("role", "tooltip"); tip.hidden = true;
+  document.body.appendChild(tip);
+  const showTip = (el, x, y) => {
+    const t = el && el.getAttribute("data-tip");
+    if (!t) { tip.hidden = true; return; }
+    tip.textContent = t; tip.hidden = false;
+    const r = tip.getBoundingClientRect();
+    tip.style.left = `${Math.max(8, Math.min(window.innerWidth - r.width - 8, x - r.width / 2))}px`;
+    tip.style.top = `${Math.max(8, y - r.height - 12)}px`;
+  };
+  view.addEventListener("pointermove", (e) => { const el = e.target.closest && e.target.closest("[data-tip]"); if (el) showTip(el, e.clientX, e.clientY); else tip.hidden = true; });
+  view.addEventListener("pointerleave", () => { tip.hidden = true; });
+  view.addEventListener("focusin", (e) => { const el = e.target.closest && e.target.closest("[data-tip]"); if (!el) return; const b = el.getBoundingClientRect(); showTip(el, b.left + b.width / 2, b.top); });
+  view.addEventListener("focusout", () => { tip.hidden = true; });
+
+  const synthBadge = `<span class="tag w">SYNTHETIC</span>`;
+  const realBadge = `<span class="tag m">REAL</span>`;
+  const T_FMT = (y) => `${y.toFixed(2)} · ~${EV().minuteOf(y)} min`;
+  const pairs = (a, label) => arr(a).map((r) => ({ label: label ? label(r[0]) : String(r[0] == null ? "—" : r[0]), n: n0(r[1]) }));
+  const missingNote = (what) => `<p class="note">${tag("needs the database update", "w")} ${esc(what)} comes from <span class="mono">halftime_admin_eval</span>, which is written in tools/site/supabase.sql but not yet run on the database.</p>`;
+  ui.evalWho = ui.evalWho || "";
+  ui.synthSeed = ui.synthSeed || 20261210;
+
+  // one person's (or a made-up person's) threshold as line points: x = session number, before the first and after each
+  const linePts = (p) => [{ x: 0, y: p.start, tip: `Start: T ${p.start.toFixed(2)} (first break near minute ${EV().minuteOf(p.start)} with nothing else known)` }]
+    .concat(p.points.map((q, i) => ({ x: i + 1, y: q.after, hollow: q.kind === "reconstructed" || q.kind === "test",
+      tip: `Session ${i + 1}, ${tDay(q.at)}: T ${q.before.toFixed(2)} → ${q.after.toFixed(2)} (${q.why}${q.kind === "reconstructed" ? "; reconstructed from the answer" : ""})` })));
+
+  function personCard(P) {
+    if (!P.length) return empty("No Halftime-timing sessions in this range yet. Pick “All”, or tick “Load tests” to include test and fast-forwarded sessions.");
+    if (!P.some((p) => p.who === ui.evalWho)) ui.evalWho = P[0].who;
+    const sel = P.find((p) => p.who === ui.evalWho);
+    const xMax = Math.max(...P.map((p) => p.points.length));
+    const series = P.filter((p) => p !== sel).map((p) => ({ id: p.who, cls: "mute", mute: true, pts: linePts(p) })).concat([{ id: sel.who, cls: "s1", pts: linePts(sel) }]);
+    const opts = P.map((p) => `<option value="${esc(p.who)}"${p === sel ? " selected" : ""}>${esc(personLabel(p.who))} · ${plural(p.sessions, "session")}</option>`).join("");
+    const rows = sel.points.map((q, i) => [esc(String(i + 1)), `<span style="white-space:nowrap">${esc(when(q.at))}</span>`, esc(q.before.toFixed(2)), esc(q.after.toFixed(2)),
+      esc(q.change === 0 ? "—" : `${q.change > 0 ? "+" : ""}${q.change.toFixed(2)} (break ${q.change > 0 ? "later" : "earlier"})`), esc(q.why),
+      q.kind === "logged" ? tag("logged", "m") : q.kind === "reconstructed" ? tag("reconstructed") : q.kind === "test" ? tag("test", "w") : tag("no change")]);
+    return `<div class="row"><label class="small">Person <select data-k="eval-who" id="eval-who">${opts}</select></label></div>
+      ${EV().svg.line(series, { left: 96, ticks: [0.3, 0.4, 0.5, 0.6], refs: [{ y: window.HalftimeBreak.T0, label: "start 0.40" }], xMax, yFmt: T_FMT, label: `Break threshold for ${personLabel(sel.who)} over ${sel.sessions} sessions` })}
+      <div class="legend"><span><i class="s1"></i>${esc(personLabel(sel.who))}</span>${P.length > 1 ? `<span><i class="mute"></i>everyone else</span>` : ""}<span><i class="hollow"></i>reconstructed or test (T not stored)</span><span><i class="dash"></i>where everyone starts (0.40)</span></div>
+      <p class="note">Higher T = a later first break. Each “too soon” answer raises T by up to 0.04, each “too late” lowers it; “Not now” raises it 0.02, a break taken early lowers it 0.02. T stays between 0.25 and 0.60.</p>
+      ${table([{ h: "#", n: true }, { h: "Session" }, { h: "T before", n: true }, { h: "T after", n: true }, { h: "Change" }, { h: "Why" }, { h: "Source" }], rows)}`;
+  }
+
+  function synthCard() {
+    const rows = EV().synthetic({ seed: ui.synthSeed }), P = EV().people(rows), sm = EV().summary(rows, P);
+    const xMax = Math.max(...P.map((p) => p.points.length));
+    const series = P.map((p, i) => ({ id: p.who, cls: `s${i + 1}`, pts: linePts(p).map((q) => Object.assign(q, { tip: `${p.who} · ${q.tip}` })) }));
+    const pref = (p) => rows.find((r) => r.who === p.who).pref;
+    return card("", "", `<div class="hd"><h2>${synthBadge} The same rule on a made-up group</h2><button type="button" class="btn sm ghost" id="synth-new">New made-up group</button></div>
+      <p class="sub">Not real people. ${plural(P.length, "made-up person", "made-up people")}, ${sm.sessions} sessions, seed ${esc(ui.synthSeed)}. Each has a minute they'd like their first break at; each session's sleep and tiredness are random, the real formula (break-v2.1) picks the break, they answer “too soon / about right / too late” 80% of the time, and the real rule moves T. It shows the rule settling near what each person wants; it is not evidence that real people do.</p>
+      ${EV().svg.line(series, { left: 96, ticks: [0.3, 0.4, 0.5, 0.6], refs: [{ y: window.HalftimeBreak.T0, label: "start 0.40" }], xMax, yFmt: T_FMT, label: "Synthetic: break threshold over sessions for each made-up person" })}
+      <div class="legend">${P.map((p, i) => `<span><i class="s${i + 1}"></i>${esc(p.who)}: likes ~${pref(p)} min → now ~${EV().minuteOf(p.end)} min</span>`).join("")}<span><i class="dash"></i>start (0.40)</span></div>
+      <div class="grid g3" style="margin-top:12px">
+        <div>${EV().svg.donut([{ label: "Too soon", n: sm.timing.soon }, { label: "About right", n: sm.timing.spot }, { label: "Too late", n: sm.timing.late }], { label: "Synthetic timing answers" })}<p class="note">Synthetic timing answers</p></div>
+        <div>${EV().svg.donut([{ label: "Break later", n: sm.moved.later }, { label: "Break earlier", n: sm.moved.earlier }, { label: "No change", n: sm.moved.same }], { label: "Synthetic threshold moves" })}<p class="note">Synthetic: what each answer did to T</p></div>
+      </div>`, ' style="border:2px dashed var(--warn)"');
+  }
+
+  function compareCard() {
+    const C = window.HalftimeCompare;
+    if (!C) return "";
+    const R = C.table();
+    const rows = R.map((r) => [esc(r.label), esc(r.first == null ? "—" : `minute ${r.first}`), esc(r.len == null ? "—" : `${r.len} min${r.lenBy && r.lenBy !== "time" ? ` (${C.WHY[r.lenBy] || r.lenBy})` : ""}`),
+      esc(r.S == null ? "—" : r.S.toFixed(2)), esc(r.F == null ? "—" : r.F.toFixed(2)), esc(r.L0.toFixed(2)), esc(C.words(r) || "—")]);
+    return card("What changes when the input changes", "Made-up examples (not anyone's data), each run through the real formula and planner at the starting threshold 0.40. The public page /how has the same table and sliders.",
+      EV().svg.cols(R.map((r) => ({ label: r.label, short: r.id, n: r.first || 0 })), { label: "First break minute by example", unit: "min" })
+      + table([{ h: "Example" }, { h: "First break", n: true }, { h: "Break length" }, { h: "Sleep S", n: true }, { h: "Tired F", n: true }, { h: "Day L", n: true }, { h: "Planner's pick" }], rows)
+      + `<p class="note"><a href="/how" target="_blank" rel="noopener">Open /how</a> to move the inputs yourself.</p>`);
+  }
+
+  async function renderEvaluation(d, c) {
+    let st = {};
+    try { st = await data("study", rangeArgs(), c && c.signal); } catch (e) { if (e instanceof AuthError) throw e; st = {}; }
+    const missing = !!d.missing, sessions = arr(d.sessions);
+    const P = EV().people(sessions), sm = EV().summary(sessions, P);
+    const arms = arr(st.arms), H = obj(arms.find((a) => a.arm === "halftime")), Po = obj(arms.find((a) => a.arm === "pomodoro"));
+    const sus = arr(st.sus), susAvg = sus.length ? sus.reduce((a, r) => a + n0(r.score), 0) / sus.length : null;
+    const tri = (a, k) => [{ label: "Too soon", n: n0(a[`${k}_soon`]) }, { label: "About right", n: n0(a[`${k}_spot`]) }, { label: "Too late", n: n0(a[`${k}_late`]) }];
+    const place = (a) => [{ label: "Yes", n: n0(a.place_yes) }, { label: "No", n: n0(a.place_no) }, { label: "Can't say", n: n0(a.place_unsure) }];
+    const armRows = [
+      ["Sessions", fmt(H.sessions), fmt(Po.sessions)],
+      ["Check-ins answered", fmt(H.checkins), fmt(Po.checkins)],
+      ["Break timing: too soon / spot on / too late", [H.timing_soon, H.timing_spot, H.timing_late].map(fmt).join(" / "), [Po.timing_soon, Po.timing_spot, Po.timing_late].map(fmt).join(" / ")],
+      ["Break timing, average (−1 … +1)", H.timing_n ? fmt(H.timing_avg, 2) : "—", Po.timing_n ? fmt(Po.timing_avg, 2) : "—"],
+      ["Better place to study: yes / no / can't say", [H.place_yes, H.place_no, H.place_unsure].map(fmt).join(" / "), [Po.place_yes, Po.place_no, Po.place_unsure].map(fmt).join(" / ")],
+      ["Suggested breaks taken", n0(H.suggested) ? `${fmt(H.taken)} of ${fmt(H.suggested)}` : "—", n0(Po.suggested) ? `${fmt(Po.taken)} of ${fmt(Po.suggested)}` : "—"],
+    ];
+    const peopleRows = P.map((p) => [esc(personLabel(p.who)), esc(fmt(p.sessions)), esc(fmt(p.answers)), esc(`${p.start.toFixed(2)} → ${p.end.toFixed(2)}`),
+      esc(`minute ${EV().minuteOf(p.start)} → ${EV().minuteOf(p.end)}`), esc(p.delta === 0 ? "no change" : `${p.delta > 0 ? "+" : ""}${p.delta.toFixed(2)}`) + (p.reconstructed ? " " + tag("part reconstructed") : "")]);
+    view.innerHTML = `<div class="stack">
+      <p class="small muted" style="margin:0">${realBadge} numbers come from real sessions ${esc(RANGE_WORDS[S.range])}${S.tests ? ", tests included" : ", tests and fast-forwarded sessions left out"}. ${synthBadge} numbers are made up and kept in their own box.</p>
+      <div class="kpis">${kpi("Halftime-timing sessions", fmt(missing ? H.sessions : sm.sessions))}${kpi("People", fmt(missing ? H.people : sm.people))}${kpi("Timing answers", fmt(missing ? H.timing_n : sm.answered))}${kpi("Timing, average", missing ? (H.timing_n ? fmt(H.timing_avg, 2) : "—") : sm.timingAvg == null ? "—" : fmt(sm.timingAvg, 2), false, "−1 too soon … +1 too late")}${kpi("People whose T moved", missing ? "—" : fmt(sm.peopleMoved))}${kpi("SUS average", susAvg === null ? "—" : fmt(susAvg, 1), false, plural(sus.length, "survey"))}</div>
+      <div class="grid g3">
+        ${card("Did the break come at the right time?", "Halftime timing, from the check-in after each session", EV().svg.donut(tri(H, "timing"), { label: "Break timing answers, Halftime timing" }))}
+        ${card("Was it a better place to study?", "Halftime timing, check-in", EV().svg.donut(place(H), { label: "Better place to study, Halftime timing" }))}
+        ${card("The fixed 25/5 timer, for comparison", "Same check-in questions", EV().svg.donut(tri(Po, "timing"), { label: "Break timing answers, fixed timer" }))}
+      </div>
+      ${card("Halftime timing vs the fixed 25/5 timer", "Each session gets one arm. With this few sessions, read these as a check that the logging works, not as a result.", table([{ h: "" }, { h: "Halftime timing", n: true }, { h: "Fixed 25/5", n: true }], armRows.map((r) => r.map(esc))))}
+      ${card("", "", `<div class="hd"><h2>${realBadge} How feedback moved each person's break threshold</h2></div><p class="sub">Each dot is a session; the line is T after the person's answers. Pick a person to follow.</p>${missing ? missingNote("Threshold history") : `<div id="eval-person">${personCard(P)}</div>`}`)}
+      ${missing || !P.length ? "" : card("Everyone's threshold, start to now", "First break near this minute when nothing else is known (timer only)", table([{ h: "Person" }, { h: "Sessions", n: true }, { h: "Answers", n: true }, { h: "T" }, { h: "First break" }, { h: "Change" }], peopleRows))}
+      ${synthCard()}
+      ${compareCard()}
+    </div>`;
+    const bindWho = () => {
+      const sel = $("eval-who");
+      if (sel) sel.addEventListener("change", () => { ui.evalWho = sel.value; const box = $("eval-person"); if (!box) return; box.innerHTML = personCard(P); bindWho(); const s2 = $("eval-who"); if (s2) s2.focus(); });
+    };
+    bindWho();
+    const nb = $("synth-new");
+    if (nb) nb.addEventListener("click", () => { ui.synthSeed = (ui.synthSeed * 7 + 13) % 100000000; load(true); });
+  }
+
+  function renderEda(d) {
+    if (d.missing) {
+      view.innerHTML = `<div class="stack">${card("EDA", "", missingNote("This tab"))}</div>`;
+      return;
+    }
+    const days = arr(d.days).map((r) => ({ label: tDay(String(r[0]) + "T12:00:00"), short: String(r[0]).slice(8, 10), p: n0(r[1]), s: n0(r[2]) }));
+    const every = Math.max(1, Math.ceil(days.length / 14));
+    const LEN = ["0–14 min", "15–29", "30–44", "45–59", "60–74", "75–89", "90+"];
+    const lens = LEN.map((label, i) => ({ label, n: n0((arr(d.lengths).find((r) => n0(r[0]) === i) || [])[1]) }));
+    const hours = Array.from({ length: 24 }, (_, h) => ({ label: `${h}:00`, short: h % 3 === 0 ? String(h) : "", n: n0((arr(d.hours).find((r) => n0(r[0]) === h) || [])[1]) }));
+    const SLEEP = { wearable: "From a watch", self: "Typed in", wearable_sample: "Sample nights", none: "Left out" };
+    const BAND = { whoop: "WHOOP", fitbit: "Fitbit", none: "None picked" };
+    const ARM = { halftime: "Halftime timing", pomodoro: "Fixed 25/5" };
+    const CONSENT = { agree: "Agreed and joined", decline: "Using it without sharing" };
+    const ratings = arr(d.ratings).map((r) => ({ label: r[0] === "not rated" ? "Not rated" : `Tiredness ${r[0]}/5`, short: r[0] === "not rated" ? "—" : String(r[0]), n: n0(r[1]) }));
+    const steps = arr(d.steps), top = Math.max(1, ...steps.map((r) => n0(r[1])));
+    const donutCard = (title, sub, rows) => card(title, sub, EV().svg.donut(rows, { label: title }));
+    view.innerHTML = `<div class="stack">
+      <p class="small muted" style="margin:0">${realBadge} Everything here is counted from logged events ${esc(RANGE_WORDS[S.range])}${S.tests ? ", tests included" : ""}. People = a signed-in login, or one browser before sign-in.</p>
+      <div class="kpis">${kpi("People", fmt(d.people))}${kpi("Signed in", fmt(d.signed_in))}${kpi("Sessions started", fmt(d.sessions))}${kpi("Sessions ended", fmt(d.ended))}${kpi("Events", fmt(d.events))}</div>
+      <div class="grid g2">
+        ${card("People per day", "New York days", EV().svg.cols(days.map((x) => ({ label: x.label, short: x.short, n: x.p })), { label: "People per day", unit: "people", every }))}
+        ${card("Sessions started per day", "Real sessions (test speed left out)", EV().svg.cols(days.map((x) => ({ label: x.label, short: x.short, n: x.s })), { label: "Sessions per day", unit: "sessions", every }))}
+      </div>
+      <div class="grid g3">
+        ${donutCard("Where they use it", "Each person's latest client", pairs(d.clients))}
+        ${donutCard("Operating system", "Each person's latest", pairs(d.os))}
+        ${donutCard("Browser", "Each person's latest", pairs(d.browsers))}
+        ${donutCard("Device", "Each person's latest", pairs(d.devices))}
+        ${donutCard("Study arm", "Sessions started", pairs(d.arms, (k) => ARM[k] || k))}
+        ${donutCard("Where last night's sleep came from", "Sessions started", pairs(d.sleep, (k) => SLEEP[k] || k))}
+        ${donutCard("Tracker", "Each person's latest pick", pairs(d.bands, (k) => BAND[k] || k))}
+        ${donutCard("Consent", "Each person's latest choice", pairs(d.consent, (k) => CONSENT[k] || k))}
+      </div>
+      <div class="grid g2">
+        ${card("How long sessions lasted", "Minutes studied, ended sessions", EV().svg.cols(lens, { label: "Session length", unit: "sessions" }))}
+        ${card("When sessions start", "Hour of the day, New York time", EV().svg.cols(hours, { label: "Start hour", unit: "sessions" }))}
+        ${card("How tired people said they were", "Halftime-timing sessions, 1 = fresh … 5 = very tired", EV().svg.cols(ratings, { label: "Tiredness rating", unit: "sessions" }))}
+        ${card("From opening to the survey", "People who reached each step", bars(steps.map((r) => ({ label: String(r[0]), n: n0(r[1]), val: `${fmt(r[1])} · ${pct(r[1], top)}` })), { cls: "funnel", mint: true }))}
+      </div>
+    </div>`;
+  }
+
+  const RENDER = { issues: renderIssues, people: renderPeople, journey: renderJourney, requests: renderRequests, study: renderStudy, evaluation: renderEvaluation, eda: renderEda, pulse: renderPulse, funnel: renderFunnel, screens: renderScreens, tour: renderTour, taps: renderTaps, visitors: renderVisitors, devices: renderDevices, health: renderHealth };
 
   // ------------------------------------------------------------------ Export CSV
   const CSV_HEAD = ["received_at", "ip", "country", "region", "city", "visitor", "session", "name", "device", "os", "browser", "screen", "viewport", "event", "page", "state", "target", "x", "y", "scroll", "dwell", "value", "client_time", "seq", "referrer", "extra"];

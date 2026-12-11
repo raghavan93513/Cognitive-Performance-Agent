@@ -608,11 +608,9 @@ final class SelfTest {
         _ = await tap("signout")
         check("Sign out → the sign-in screen", await viewIs("signin"))
         check("signed out: the menu bar offers no Start", !menuTitles().contains("Start Studying…") && !app.validateMenuItem(NSMenuItem(title: "", action: #selector(AppDelegate.startStudying), keyEquivalent: "")))
-        // S5 (Ethan, day 1): an account that isn't in the test gets a note on the screen, not a toast that's gone in 3.6 s
-        _ = await js("localStorage.removeItem('ht2-requested'); true")
+        // Open sign-in (2026-12-10, Heramb): nobody is turned away; an old ?signin=not_invited link shows the plain sign-in screen
         main.loadHome("/v2?signin=not_invited")
-        check("not in the test: the sign-in screen says so, and offers the request form", await waitFor("!!document.querySelector('[data-attn=\"v2-not-invited\"]') && !!document.getElementById('rq-email')", 6))
-        check("not in the test: Neither yet says a tracker is needed", both(await tap("rq-tracker", "none"), await waitFor("/needs a WHOOP or a Fitbit/.test(document.getElementById('request').textContent)", 2)))
+        check("open sign-in: the sign-in screen says anyone can join, with no not-invited note", await waitFor("/Anyone can join/.test(document.body.textContent) && !document.querySelector('[data-attn=\"v2-not-invited\"]')", 6))
         main.showFirstRun()
         _ = await waitFor("document.getElementById('go')", 4)
         await snapshot("14-first-run")

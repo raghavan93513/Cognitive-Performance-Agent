@@ -1,13 +1,13 @@
 // /api/fitbit-callback (served by fitbit.js through a rewrite in vercel.json, so it isn't a Vercel function of its own:
 // the Hobby plan allows 12 per deployment). The URL is unchanged, so Google's redirect URI needs no edit.
 // Where Google sends someone back, for two things (the state cookie says which):
-//   kind "login"   "Sign in with Google" for /v2 (invite-only): keeps name and email in the person's sealed cookie
+//   kind "login"   "Sign in with Google" for /v2 (open to anyone): keeps name and email in the person's sealed cookie
 //   otherwise      "Connect Fitbit": swaps the one-time code for tokens, kept only in the person's sealed cookie
 // Both return to /v2. One redirect URI serves both, so the Google client needs no extra addresses.
 // From Halftime for Mac (state.native, see _native.js): no cookies here; back to the app's sign-in sheet with a code.
 import { reportServerError } from "./_person.js";
 import { nativeBack } from "./_native.js";
-import { configured, origin, cookies, cookie, unseal, exchange, tokenCookie, SCOPES, STATE_COOKIE, claims, allowed, userCookie, readUser } from "./_oauth.js";
+import { configured, origin, cookies, cookie, unseal, exchange, tokenCookie, SCOPES, STATE_COOKIE, claims, userCookie, readUser } from "./_oauth.js";
 
 export default async function handler(req, res) {
   res.setHeader("Cache-Control", "no-store");
@@ -29,7 +29,6 @@ export default async function handler(req, res) {
     if (st.kind === "login") {
       const c = claims(j.id_token);
       if (!c || !c.email || c.email_verified === false) return back("signin", "error");
-      if (!allowed(c.email)) return back("signin", "not_invited");
       const u = { sub: c.sub, email: c.email, name: c.name || c.given_name || "", picture: c.picture || "", at: Date.now() };
       return back("signin", "ok", [userCookie(req, u)], { user: u });
     }
