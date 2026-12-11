@@ -330,6 +330,14 @@ final class SelfTest {
         check("the session keeps its breaks and distractions by name, on this Mac", (await js("(() => { const l = JSON.parse(localStorage.getItem('ht2-log'))[0]; return Array.isArray(l.brk) && l.brk.some((b) => b.from === 'away') && l.apps.some(([a]) => a === 'VideoSite') && !l.apps.some(([a]) => a === 'Distract') && l.studied.some(([a]) => a === 'Distract'); })()") as? Bool) ?? false, (await js("JSON.stringify((({ brk, apps, studied }) => ({ brk, apps, studied }))(JSON.parse(localStorage.getItem('ht2-log'))[0]))")) ?? "")
         _ = await tap("sess-open")
         check("a past session opens its own page: time, breaks, distractions, how it felt", await waitFor("(() => { const t = document.querySelector('main').textContent; return window.V2.view() === 'sess' && /How the time went/.test(t) && /Away from the Mac/.test(t) && /VideoSite \\d+ min/.test(t) && /Counted as study: Distract/.test(t) && /A better place to study\\?/.test(t) && !!document.querySelector('.sbar .fill'); })()", 3), await js("document.querySelector('main').innerText.replace(/\\n+/g, ' | ').slice(0, 700)") ?? "")
+        // the replay (2026-12-11): the slider at the end shows the saved minutes; the away stretch shows as away; snapshots were saved
+        check("a past session replays: the end matches the saved minutes, away time reads as away, the meter snapshots were kept", (await js("""
+            (() => { const s = JSON.parse(localStorage.getItem('ht2-log'))[0], i = document.getElementById('v-rp'); if (!i || !window.HalftimeReplay) return false;
+              const away = s.brk.find((b) => b.from === 'away'), a = window.HalftimeReplay.at(s, away.at + away.len / 2);
+              i.value = i.max; i.dispatchEvent(new Event('input', { bubbles: true }));
+              const t = document.getElementById('v-rp-out').textContent;
+              return a.state === 'away' && /Session over/.test(t) && window.HalftimeReplay.at(s, +i.max).studied === s.minutes && (s.arm !== 'halftime' || (Array.isArray(s.snaps) && s.snaps.length >= 1)); })()
+            """) as? Bool) ?? false, await js("document.getElementById('v-rp-out') ? document.getElementById('v-rp-out').innerText.replace(/\\n+/g, ' | ').slice(0, 400) : 'no replay'") ?? "")
         await noOverflow("A session's page at 600 wide")
         _ = await tap("sess-back")
         check("‹ Today goes back", await viewIs("today"))

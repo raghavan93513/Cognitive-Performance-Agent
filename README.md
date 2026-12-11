@@ -264,6 +264,7 @@ The database schema is `tools/site/supabase.sql`. Deploying: [tools/site/README.
 | `site/assets/break.js` | The break formula |
 | `site/assets/plan.js` | The session planner (plans and scores) |
 | `site/assets/evidence.js` | The evidence finder |
+| `site/assets/replay.js` | Replays a past session minute by minute (read only, on your own device) |
 | `site/assets/v2.js` | Every screen and the break rules |
 | `site/api/_agent.js` | The Plan Agent: tools and loop |
 | `site/api/_guard.js` | The guardrail |
