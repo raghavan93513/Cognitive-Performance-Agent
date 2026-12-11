@@ -68,13 +68,12 @@ h1 em{font-style:normal;background:linear-gradient(transparent 62%, rgba(142,214
 /* QR (2026-12-11, Heramb: the page stays open on a laptop at the demo, so people scan it). It sits beside the lede and
    next to the buttons, above the fold on a 1440×900 or MacBook Air screen. Laptop widths only: on a phone you're already here.
    The code is a static SVG (assets/qr-halftime.svg), dark on its own white square. */
-.hl{display:grid;grid-template-columns:minmax(0,1fr) auto;column-gap:20px;align-items:start}
+.hl{display:grid;grid-template-columns:minmax(0,1fr) auto;column-gap:28px;align-items:start}
 .hl>h1,.hl>.ctas,.hl>.fineprint{grid-column:1/-1}
 .hl>.lede{grid-column:1}
-.qr{grid-column:2;grid-row:2;align-self:start;display:flex;flex-direction:column;align-items:center;gap:8px;width:136px;margin-top:6px;padding:12px 12px 10px;border-radius:20px;background:#fff;box-shadow:0 0 0 1px var(--line);color:var(--ink);text-decoration:none;text-align:center}
-.qr img{display:block;width:112px;height:112px}
-.qr span{font:500 .75rem/1.25 var(--mono);text-decoration:underline;text-underline-offset:2px}
-.qr small{font:500 .75rem/1.2 var(--ui);color:var(--muted)}
+.qr{grid-column:2;grid-row:2;align-self:start;display:flex;flex-direction:column;align-items:center;gap:10px;width:204px;margin-top:4px;padding:14px 14px 12px;border-radius:24px;background:#fff;box-shadow:0 0 0 1px var(--line);color:var(--ink);text-decoration:none;text-align:center}
+.qr img{display:block;width:176px;height:176px}
+.qr span{font:500 .78125rem/1.2 var(--mono);letter-spacing:-.01em;white-space:nowrap;text-decoration:underline;text-underline-offset:3px}
 @media (max-width:1100px){.qr{display:none}.hl{display:block}}
 
 /* the demo stage */
@@ -347,7 +346,7 @@ footer{padding-block:28px 40px;font:400 .875rem/1.5 var(--ui);color:var(--muted)
       <div class="hl">
         <h1>Every long study session needs a <em>halftime.</em></h1>
         <p class="lede"><strong>An hour into studying, it's hard to tell if you need a break or should push on.</strong> Halftime times your study, reads last night's sleep, and tells you when to keep going and when to take a break, with the reason and the research behind it.</p>
-        <a class="qr" href="https://halftime-study.vercel.app" data-track="hero qr"><small>Scan to open</small><img src="/assets/qr-halftime.svg" width="112" height="112" alt="QR code that opens halftime-study.vercel.app"><span>halftime-study<wbr>.vercel.app</span></a>
+        <a class="qr" href="https://halftime-study.vercel.app" data-track="hero qr"><img src="/assets/qr-halftime.svg" width="176" height="176" alt="QR code that opens halftime-study.vercel.app"><span>halftime-study.vercel.app</span></a>
         <div class="ctas"><a class="btn dark" href="/api/me?op=start" data-track="hero sign in">Sign in with Google</a><a class="btn soft" href="/v2?demo=week" data-track="hero sample">Try the sample</a></div>
         <p class="fineprint">Open to anyone. Halftime for Mac, with a WHOOP or Fitbit. <a href="/mac/guide" data-track="hero mac guide">Get it for Mac →</a></p>
       </div>
