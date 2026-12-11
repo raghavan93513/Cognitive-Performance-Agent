@@ -1,7 +1,8 @@
 #!/usr/bin/env node
-// Checks for the study stats every signed-in tester sees (site/api/stats.js): only totals leave, as numbers, and
+// Checks for the study stats every signed-in tester sees (site/api/_stats.js, served as /api/community?op=stats): only totals leave, as numbers, and
 // groups under 3 people stay hidden, whatever the database sends. No network, no accounts.   node tools/qa/stats-test.mjs
-import handler, { clean, K } from "../../site/api/stats.js";
+import handler, { clean, K } from "../../site/api/_stats.js";
+import community from "../../site/api/community.js";
 let fails = 0;
 const ok = (name, cond, extra = "") => { if (!cond) fails++; console.log(`${cond ? "ok  " : "FAIL"} ${name}${cond ? "" : " " + extra}`); };
 
@@ -51,5 +52,13 @@ ok("only GET", r2.s === 405);
 const r3 = await call("GET", { cookie: "ht_admin=" + "a".repeat(64) });
 ok("an admin cookie alone doesn't count as signed in", r3.b.signedOut === true);
 
+// served by the community function (Vercel's plan allows 12 functions): ?op=stats reaches the stats handler, signed out
+// it answers signedOut (not community's 401), and a POST is still refused
+const viaCommunity = (method) => new Promise((resolve) => {
+  const res = { h: {}, setHeader(k, v) { this.h[k] = v; }, status(s) { this.s = s; return this; }, json(b) { resolve({ s: this.s, b }); } };
+  community({ method, headers: {}, url: "/api/community?op=stats" }, res);
+});
+const c1 = await viaCommunity("GET"), c2 = await viaCommunity("POST");
+ok("/api/community?op=stats is the stats endpoint", c1.s === 200 && c1.b.signedOut === true && c2.s === 405, JSON.stringify([c1, c2]));
 console.log(fails ? `${fails} failed` : "all stats checks passed");
 process.exit(fails ? 1 : 0);

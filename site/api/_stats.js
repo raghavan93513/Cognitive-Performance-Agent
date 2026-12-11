@@ -1,5 +1,6 @@
-// /api/stats (2026-12-10, Heramb): the study's numbers for every signed-in tester, not only the team's /admin.
-//   GET  { ok, signedOut?, off?, stats }
+// Study stats (2026-12-10, Heramb): the study's numbers for every signed-in tester, not only the team's /admin.
+//   GET /api/community?op=stats  { ok, signedOut?, off?, stats }
+// Served by api/community.js (a helper file, not its own function: Vercel's plan allows 12 functions, 2026-12-11).
 // Totals only. The database function (halftime_public_stats in tools/site/supabase.sql) already leaves out names,
 // emails, ids, places, free text and per-person rows, and hides any group with fewer than 3 people. This file checks
 // it a second time: it copies only the fields below, as numbers, so a change to the SQL can't leak anything new.

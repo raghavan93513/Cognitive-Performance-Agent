@@ -2528,12 +2528,12 @@
   const ago2 = (iso) => { const m = Math.round((Date.now() - Date.parse(iso)) / 60000); return m < 1 ? "now" : m < 60 ? `${m} min ago` : m < 1440 ? `${Math.round(m / 60)} h ago` : new Date(iso).toLocaleDateString("en-US", { month: "short", day: "numeric" }); };
   async function loadChat() { if (DEMO || !ME.signedIn) return; const r = await cfetch("chat").catch(() => null); if (r && r.off) COMM.off = true; if (r && r.ok) COMM.messages = r.messages; if (view === "community") { draw(); const c = document.querySelector(".chat"); if (c) c.scrollTop = c.scrollHeight; } }
   // the leaderboard is open to everyone (signed out or in the sample week: the sample players only); a GET sends nothing
-  // Study stats (2026-12-10, Heramb): the study's totals for every signed-in tester (/api/stats). The team's /admin,
+  // Study stats (2026-12-10, Heramb): the study's totals for every signed-in tester (/api/community?op=stats). The team's /admin,
   // with names and per-person rows, stays private.
   const STATS = { data: null, err: false, signedOut: false, off: false };
   async function loadStats() {
     if (DEMO) return;
-    const r = await fetch("/api/stats", { cache: "no-store", credentials: "same-origin" }).then((x) => x.json()).catch(() => null);
+    const r = await fetch("/api/community?op=stats", { cache: "no-store", credentials: "same-origin" }).then((x) => x.json()).catch(() => null);
     STATS.err = !(r && (r.ok || r.signedOut || r.off)); STATS.signedOut = !!(r && r.signedOut); STATS.off = !!(r && r.off);
     if (r && r.ok) STATS.data = r.stats;
     if (view === "stats") draw();
