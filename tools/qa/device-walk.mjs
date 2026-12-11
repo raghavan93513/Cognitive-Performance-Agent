@@ -17,6 +17,8 @@
 //   iphone-max    430×932 @3x, touch, iOS UA (Pro Max / Plus)         — the large end
 //   laptop        1440×900                                            ICP_1 Maya, ICP_3 Anika
 //   laptop-small  1366×768                                            ICP_4 Jordan
+//   2026-12-08: iphone-mini · iphone-16 · iphone-pro · iphone-air · iphone-pro-max · iphone-max-landscape · duo-closed ·
+//         duo-closed-landscape · duo-open · duo-open-tall (iPhone Duo, Safari's page size) · android-360 · android-384 · android-412
 //   also: iphone-landscape 844×390 · phone-320 320×568 · fold-cover 344×882 · fold-narrow 280×653 · fold-open 882×1104 ·
 //         pixel-fold-open 841×701 · ipad 768×1024 · desktop 1920×1080 (Android UA on the foldables)
 //         macbook-air-13 1470×833 · macbook-air-15 1710×984 · macbook-pro-14 1512×859 · macbook-pro-16 1728×994 ·
@@ -94,6 +96,22 @@ const DEVICES = {
   'macbook-pro-14': { who: 'MacBook Pro 14″ (1512×982 display), Chrome full width', size: [1512, 859], dpr: 2 },
   'macbook-pro-16': { who: 'MacBook Pro 16″ (1728×1117 display), Chrome full width', size: [1728, 994], dpr: 2 },
   'macbook-half': { who: 'MacBook Air 13″, Chrome in half of a split view', size: [735, 833], dpr: 2 },
+  // added 2026-12-08 for the phone view: every current iPhone screen (points), and the most common Android widths
+  'iphone-mini': { who: 'iPhone 12/13 mini', size: [375, 812], dpr: 3, ua: IOS, platform: 'iPhone' },
+  'iphone-16': { who: 'iPhone 15, 15 Pro, 16', size: [393, 852], dpr: 3, ua: IOS, platform: 'iPhone' },
+  'iphone-pro': { who: 'iPhone 16 Pro, 17, 17 Pro', size: [402, 874], dpr: 3, ua: IOS, platform: 'iPhone' },
+  'iphone-air': { who: 'iPhone Air', size: [420, 912], dpr: 3, ua: IOS, platform: 'iPhone' },
+  'iphone-pro-max': { who: 'iPhone 16 Pro Max, 17 Pro Max (the largest)', size: [440, 956], dpr: 3, ua: IOS, platform: 'iPhone' },
+  'iphone-max-landscape': { who: 'the largest iPhone turned sideways', size: [956, 440], dpr: 3, ua: IOS, platform: 'iPhone' },
+  // the iPhone Duo, measured in Safari on its simulator (iOS 27.2): the page's size, inside Safari's bars. Safari says
+  // "iPhone" in every posture, so the phone layout shows. Screens: outer 466×678, inner 951×669 (sideways) / 669×951
+  'duo-closed': { who: 'iPhone Duo, closed (outer screen)', size: [382, 580], dpr: 3, ua: IOS, platform: 'iPhone' },
+  'duo-closed-landscape': { who: 'iPhone Duo, closed and turned sideways', size: [594, 368], dpr: 3, ua: IOS, platform: 'iPhone' },
+  'duo-open': { who: 'iPhone Duo, open and held sideways', size: [951, 537], dpr: 3, ua: IOS, platform: 'iPhone' },
+  'duo-open-tall': { who: 'iPhone Duo, open and held upright', size: [669, 819], dpr: 3, ua: IOS, platform: 'iPhone' },
+  'android-360': { who: 'Galaxy A and S series (the most common Android width)', size: [360, 800], dpr: 3, ua: ANDROID, platform: 'Linux armv8l' },
+  'android-384': { who: 'Galaxy S Ultra', size: [384, 832], dpr: 3.75, ua: ANDROID, platform: 'Linux armv8l' },
+  'android-412': { who: 'Pixel 7/8/9, Galaxy S Plus', size: [412, 915], dpr: 2.625, ua: ANDROID, platform: 'Linux armv8l' },
 };
 const WANT = opt('devices', 'iphone,laptop').split(',');
 for (const d of WANT) if (!DEVICES[d]) { console.error(`unknown device ${d} (have ${Object.keys(DEVICES).join(', ')})`); process.exit(1); }
