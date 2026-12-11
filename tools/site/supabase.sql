@@ -635,14 +635,17 @@ grant execute on function public.halftime_push_save(jsonb), public.halftime_push
   public.halftime_push_take(bigint, text), public.halftime_push_result(bigint, text, int, text), public.halftime_forget(text, text), public.halftime_admin_study(text, jsonb) to anon;
 
 -- ---------------------------------------------------------------- admin: the Evaluation and EDA tabs (2026-12-10, Heramb)
--- Applied to production 2026-12-11 (Heramb: "apply it"; Supabase migration halftime_admin_eval). On a database
+-- Applied to production 2026-12-11 (Heramb: "apply it"; Supabase migration halftime_admin_eval; eda counts fixed the same day). On a database
 -- without it, /admin shows "needs the database update" on those two tabs (the Evaluation tab's synthetic part still works).
 -- p_view: evaluation {range, tests} · eda {range, tests}. Admins only, like halftime_admin_study.
 -- evaluation: one row per Halftime-timing session with the break threshold before (bf_t) and after (bf_t_after) the
 --   person's answers, so /admin can draw how feedback moves each person's threshold. who = the coded login, or "v:" +
 --   the browser id. Test-speed and fast-forwarded sessions (extra.qa) count only with "Load tests".
 -- eda: counts for the charts: people and sessions by day, clients, devices, arms, sleep sources, trackers,
---   session lengths, start hours, consent and the /v2 steps.
+--   session lengths, start hours, consent and the steps. Sessions are counted once each, by study id (2026-12-11:
+--   some sessions log study_end twice, which made "ended" larger than "started"). The steps are a real funnel: each
+--   counts people who also did every step before it; "Opened the app" is /v2, the older /app and /start, or the Mac
+--   app. Sign-in isn't a step (it came on Dec 1, after the first users joined); it's the "Signed in" number.
 create or replace function public.halftime_admin_eval(p_token text, p_view text, p_args jsonb default '{}') returns jsonb
 language plpgsql security definer set search_path = halftime, public, extensions as $$
 declare
@@ -693,8 +696,17 @@ begin
     with ev as (
       select received_at, visitor, coalesce(person, 'v:' || visitor) who, person, client, device, os, browser, event, value, page, extra
       from halftime.events where received_at >= since and (tests or not test)),
-    st as (select * from ev where event = 'study_start' and (tests or extra->>'qa' is distinct from 'true')),
-    en as (select * from ev where event = 'study_end' and (tests or extra->>'qa' is distinct from 'true')),
+    st as (select distinct on (coalesce(extra->>'study', visitor || received_at::text)) * from ev
+           where event = 'study_start' and (tests or extra->>'qa' is distinct from 'true')
+           order by coalesce(extra->>'study', visitor || received_at::text), received_at),
+    en as (select distinct on (coalesce(extra->>'study', visitor || received_at::text)) * from ev
+           where event = 'study_end' and (tests or extra->>'qa' is distinct from 'true')
+           order by coalesce(extra->>'study', visitor || received_at::text), received_at desc),
+    fu as (select who, bool_or(page like '/v2%' or page in ('/app', '/start') or client like 'mac%') opened,
+             bool_or(event = 'consent_study' and value = 'agree') agreed,
+             bool_or(event = 'study_checkin') checkin, bool_or(event = 'study_sus') sus
+           from ev group by who),
+    fs as (select fu.*, exists (select 1 from st where st.who = fu.who) started, exists (select 1 from en where en.who = fu.who) ended from fu),
     pp as (select distinct on (who) who, client, device, os, browser from ev order by who, received_at desc)
     select jsonb_build_object(
       'people', (select count(distinct who) from ev),
@@ -702,10 +714,9 @@ begin
       'events', (select count(*) from ev),
       'sessions', (select count(*) from st),
       'ended', (select count(*) from en),
-      'days', coalesce((select jsonb_agg(jsonb_build_array(d, p, s) order by d) from (
-          select (received_at at time zone 'America/New_York')::date d, count(distinct who) p,
-            count(*) filter (where event = 'study_start' and (tests or extra->>'qa' is distinct from 'true')) s
-          from ev group by 1) t), '[]'),
+      'days', coalesce((select jsonb_agg(jsonb_build_array(d, p, coalesce(s, 0)) order by d) from (
+          select a.d, a.p, b.s from (select (received_at at time zone 'America/New_York')::date d, count(distinct who) p from ev group by 1) a
+          left join (select (received_at at time zone 'America/New_York')::date d, count(*) s from st group by 1) b using (d)) t), '[]'),
       'clients', coalesce((select jsonb_agg(jsonb_build_array(k, c) order by c desc) from (
           select case when client like 'mac%' then 'Mac app' when client = 'pwa' then 'Home Screen app' when client = 'web' then 'Browser' when client is null then 'Not recorded' else client end k,
             count(*) c from pp group by 1) t), '[]'),
@@ -724,13 +735,12 @@ begin
       'consent', coalesce((select jsonb_agg(jsonb_build_array(value, c) order by c desc) from (
           select value, count(*) c from (select distinct on (who) who, value from ev where event = 'consent_study' and value is not null order by who, received_at desc) l group by value) t), '[]'),
       'steps', jsonb_build_array(
-          jsonb_build_array('Opened /v2', (select count(distinct who) from ev where page like '/v2%' or client like 'mac%')),
-          jsonb_build_array('Signed in', (select count(distinct person) from ev where person is not null)),
-          jsonb_build_array('Agreed to the study', (select count(distinct who) from ev where event = 'consent_study' and value = 'agree')),
-          jsonb_build_array('Started a session', (select count(distinct who) from st)),
-          jsonb_build_array('Ended a session', (select count(distinct who) from en)),
-          jsonb_build_array('Answered a check-in', (select count(distinct who) from ev where event = 'study_checkin')),
-          jsonb_build_array('Did the SUS survey', (select count(distinct who) from ev where event = 'study_sus')))
+          jsonb_build_array('Opened the app', (select count(*) from fs where opened)),
+          jsonb_build_array('Agreed to the study', (select count(*) from fs where opened and agreed)),
+          jsonb_build_array('Started a session', (select count(*) from fs where opened and agreed and started)),
+          jsonb_build_array('Ended a session', (select count(*) from fs where opened and agreed and started and ended)),
+          jsonb_build_array('Answered a check-in', (select count(*) from fs where opened and agreed and started and ended and checkin)),
+          jsonb_build_array('Did the SUS survey', (select count(*) from fs where opened and agreed and started and ended and checkin and sus)))
     ) into res;
   else
     return jsonb_build_object('error', 'unknown view');

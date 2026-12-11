@@ -1179,7 +1179,7 @@
     const ARM = { halftime: "Halftime timing", pomodoro: "Fixed 25/5" };
     const CONSENT = { agree: "Agreed and joined", decline: "Using it without sharing" };
     const ratings = arr(d.ratings).map((r) => ({ label: r[0] === "not rated" ? "Not rated" : `Tiredness ${r[0]}/5`, short: r[0] === "not rated" ? "—" : String(r[0]), n: n0(r[1]) }));
-    const steps = arr(d.steps), top = Math.max(1, ...steps.map((r) => n0(r[1])));
+    const steps = arr(d.steps), top = Math.max(1, n0((steps[0] || [])[1])); // share of the first step: the steps are a funnel (2026-12-11)
     const donutCard = (title, sub, rows) => card(title, sub, EV().svg.donut(rows, { label: title }));
     view.innerHTML = `<div class="stack">
       <p class="small muted" style="margin:0">${realBadge} Everything here is counted from logged events ${esc(RANGE_WORDS[S.range])}${S.tests ? ", tests included" : ""}. People = a signed-in login, or one browser before sign-in.</p>
@@ -1202,7 +1202,7 @@
         ${card("How long sessions lasted", "Minutes studied, ended sessions", EV().svg.cols(lens, { label: "Session length", unit: "sessions" }))}
         ${card("When sessions start", "Hour of the day, New York time", EV().svg.cols(hours, { label: "Start hour", unit: "sessions" }))}
         ${card("How tired people said they were", "Halftime-timing sessions, 1 = fresh … 5 = very tired", EV().svg.cols(ratings, { label: "Tiredness rating", unit: "sessions" }))}
-        ${card("From opening to the survey", "People who reached each step", bars(steps.map((r) => ({ label: String(r[0]), n: n0(r[1]), val: `${fmt(r[1])} · ${pct(r[1], top)}` })), { cls: "funnel", mint: true }))}
+        ${card("From opening to the survey", "People who did each step and every step before it, as a share of those who opened the app. Sign-in isn't a step (it came on Dec 1); see Signed in above.", bars(steps.map((r) => ({ label: String(r[0]), n: n0(r[1]), val: `${fmt(r[1])} · ${pct(r[1], top)}` })), { cls: "funnel", mint: true }))}
       </div>
     </div>`;
   }
