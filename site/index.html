@@ -443,7 +443,7 @@ footer{padding-block:28px 40px;font:400 .875rem/1.5 var(--ui);color:var(--muted)
         <li class="list"><span class="n">2</span><h3>The Plan Agent picks one</h3><p>Opt-in, off by default. The AI agent looks up what it needs (your sleep, free time, today, last 2 weeks) with tools, then picks a plan and gives 1–3 reasons.</p></li>
         <li class="list"><span class="n">3</span><h3>A guardrail checks it</h3><p>Code checks every AI answer before you see it: a real plan near the best score, only numbers it looked up, no medical words, no links. If a check fails, you get the best-scoring plan.</p></li>
       </ol>
-      <p class="cmp-note">Also opt-in: an AI summary after a session, written from that session's numbers and checked the same way. Community chat messages are screened by OpenAI's moderation model before they show. OpenAI only ever gets derived numbers (like "330 min sleep, 50 min free"), never your name, email or notes.</p>
+      <p class="cmp-note">Also opt-in: an AI summary after a session, written from that session's numbers and checked the same way. For these, OpenAI gets only derived numbers (like "330 min sleep, 50 min free"), never your name, email or notes. If you post in the community chat, your message and username go to OpenAI's moderation model to be screened before they show.</p>
     </section>
 
     <section class="band" aria-labelledby="cmp" data-attn="landing-compare">
@@ -483,7 +483,7 @@ footer{padding-block:28px 40px;font:400 .875rem/1.5 var(--ui);color:var(--muted)
       </div>
       <div class="hsty" id="tr-hsty" data-attn="landing-honesty"><div class="hpin">
         <div class="honest">
-          <div class="hcard"><h3>When it doesn't know, it says so.</h3><p>Until it has a week of your nights, it says "not enough data yet" instead of guessing, and every card lists the inputs it didn't use.</p><div class="learn" id="tr-learn" aria-hidden="true"><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i></i><i></i><i></i></div><span class="mono" id="tr-lt">Still learning your usual · 4 of 7 nights</span></div>
+          <div class="hcard"><h3>When it doesn't know, it says so.</h3><p>Until it has about a week of your nights, it uses a 7 h stand-in for your usual sleep and leaves HRV out, and says so. Every card lists the inputs it didn't use, and too little data reads "not enough data yet".</p><div class="learn" id="tr-learn" aria-hidden="true"><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i></i><i></i><i></i></div><span class="mono" id="tr-lt">Still learning your usual · 4 of 7 nights</span></div>
           <div class="hcard"><h3>Some nights, the answer is to stop.</h3><p>Late at night, or when you say you're very tired, "Stop for tonight" comes before another break. It never decides for you.</p>
             <div class="day" aria-hidden="true"><svg viewBox="0 0 300 86">
               <line x1="8" y1="50" x2="292" y2="50" stroke="#2C2C2E" stroke-width="4" stroke-linecap="round"/>
@@ -509,7 +509,7 @@ footer{padding-block:28px 40px;font:400 .875rem/1.5 var(--ui);color:var(--muted)
             <li class="ok">Choosing a timing for each session. "Pick for me" gives it Halftime's timing or a fixed 25/5 timer at random, and says which, so the team can compare.</li>
             <li class="ok">Two quick questions after a session: were you in a better place to study, and did the breaks come at the right time? The second one tunes your breaks.</li>
             <li class="ok" data-phone hidden>Adding Halftime to your iPhone's Home Screen, if you want your break on a locked phone.</li>
-            <li class="ok">A slow start: at first it mostly says "not enough data yet" while it learns what's usual for you.</li>
+            <li class="ok">A slow start: for the first week, your usual night, HRV and patterns say "not enough data yet" while it learns what's usual for you.</li>
             <li class="ok">No cost, and you can stop whenever you want.</li>
           </ul>
           <div class="tbd"><b>Who can join</b><span>Anyone interested, on a Mac</span><b>How long it runs</b><span>Not set yet. We'll say before it starts.</span></div></div>
