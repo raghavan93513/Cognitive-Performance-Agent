@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#F4F3EF">
 <title>Halftime</title>
-<meta name="description" content="Halftime is a study-break helper: it tells you when to keep going or take a break, from your study time, your sleep and how you feel, and always shows why.">
+<meta name="description" content="Halftime answers one question for students and athletes: keep going, or take a break? It times your study on your Mac, reads last night's sleep from your WHOOP or Fitbit, and shows the reason and the research behind every break.">
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="/apple-touch-icon.png">
 <link rel="manifest" href="/manifest.webmanifest">
@@ -14,7 +14,7 @@
 <meta name="apple-mobile-web-app-title" content="Halftime">
 <meta property="og:type" content="website">
 <meta property="og:title" content="Halftime">
-<meta property="og:description" content="When to keep going and when to take a break. Always with the reason. A student project, open to anyone who'd like to try it.">
+<meta property="og:description" content="Keep going, or take a break? Halftime answers from your study time and last night's sleep, always with the reason. A Columbia student project.">
 <meta property="og:url" content="https://halftime-study.vercel.app/">
 <meta property="og:image" content="https://halftime-study.vercel.app/og.jpg">
 <meta property="og:image:width" content="1200"><meta property="og:image:height" content="630">
@@ -96,6 +96,7 @@ h1 em{font-style:normal;background:linear-gradient(transparent 62%, rgba(142,214
 .sure{display:flex;gap:10px;align-items:flex-start;margin-top:12px;font:400 .875rem/1.4 var(--ui);color:var(--on2)}
 .tag{flex:none;font:500 .75rem/1 var(--mono);color:var(--on);border:1px solid var(--on3);border-radius:999px;padding:5px 9px;margin-top:1px}
 .note{font:400 .875rem/1.4 var(--ui);color:var(--on3);margin-top:8px}
+.evd a{color:var(--mint)}
 .acts{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:16px}
 .a{min-height:50px;border-radius:25px;font:600 1rem/1 var(--ui);transition:transform .12s var(--ease)}
 .a:active{transform:scale(.96)}
@@ -163,6 +164,15 @@ h2{font:650 clamp(1.9rem,3.6vw,2.75rem)/1.04 var(--ui);letter-spacing:-.035em;te
 .hcard p{font:400 1rem/1.5 var(--ui);color:var(--on2);margin-top:8px}
 .learn{display:flex;gap:5px;margin-top:16px}.learn i{flex:1;height:6px;border-radius:3px;background:var(--well2)}.learn i.on{background:var(--mint)}
 .hcard .mono{font-size:.8125rem;color:var(--on3);margin-top:8px;display:block}
+/* where AI fits (2026-12-10): three steps, the same white cards as the reads lists */
+.flow{list-style:none;padding:0;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px;margin:40px 0 0}
+.flow .n{width:34px;height:34px;border-radius:50%;box-shadow:inset 0 0 0 2.5px var(--ink);display:flex;align-items:center;justify-content:center;font:600 .9375rem/1 var(--mono)}
+.flow li:nth-child(2) .n{background:var(--mint);color:#0B3D2E;box-shadow:inset 0 0 0 2.5px var(--mint-ink)}
+.flow li{display:grid;grid-template-columns:34px minmax(0,1fr);gap:6px 14px;align-content:start}
+.flow .n{grid-row:span 2}
+.flow h3{padding-top:5px}
+.flow p{font:400 1rem/1.5 var(--ui);color:var(--ink2)}
+.flow + .cmp-note{margin-top:16px;font-size:.9375rem;color:var(--ink2)}
 /* the ask */
 .ask2{background:var(--island);color:var(--on);border-radius:36px;padding:48px 40px;display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);gap:32px;align-items:end}
 .ask2 h2{color:var(--on)}
@@ -175,24 +185,13 @@ h2{font:650 clamp(1.9rem,3.6vw,2.75rem)/1.04 var(--ui);letter-spacing:-.035em;te
 .ask2 li{font:400 1.0625rem/1.45 var(--ui);color:var(--on2);padding-left:18px;position:relative}
 .ask2 li::before{content:"";position:absolute;left:0;top:.62em;width:6px;height:6px;border-radius:50%;background:var(--on3)}
 .ask2 .later{font-size:.9375rem;color:var(--on3);margin-top:16px}
-/* "Request access" (2026-12-01): the form in the join band, posting to /api/me?op=request */
+/* the join band's sign-in panel (2026-12-10, Heramb: open to everyone, straight to Google; it was a "Request access" form) */
 .reqf{display:grid;gap:8px;align-self:start;background:var(--well);border-radius:24px;padding:22px}
 .reqf h3{font:600 1.25rem/1.2 var(--ui);color:var(--on)}
-.reqf label,.reqf .fl{font:600 .9375rem/1.3 var(--ui);color:var(--on);margin-top:8px}
-.reqf .rq-opt{font-weight:400;color:var(--on3)}
-.reqf input{width:100%;min-height:48px;padding:10px 14px;border-radius:12px;border:1px solid var(--well2);background:#fff;color:#141414;font:400 1rem var(--ui)}
-.reqf input:focus-visible{outline:3px solid var(--mint);outline-offset:2px}
-.reqf .chips{display:flex;gap:8px;flex-wrap:wrap}
-.reqf .chips button{min-height:44px;padding:0 16px;border-radius:22px;border:1px solid var(--well2);background:transparent;color:var(--on);font:500 .9375rem var(--ui);cursor:pointer}
-.reqf .chips button[aria-pressed="true"]{background:var(--mint);color:#0B3D2E;border-color:var(--mint)}
 .reqf .hint,.reqf .small{font:400 .875rem/1.45 var(--ui);color:var(--on3);margin:0;max-width:none}
-.reqf .btn{width:100%;margin-top:10px;border:0;cursor:pointer}
-.reqf .err{color:#FFB4B0;font-size:.9375rem;margin:0}
-.reqf .done{color:var(--on);margin:0}
-.reqf .hp{position:absolute;left:-9999px;width:1px;height:1px}
-.ask2 .signin{font-size:.9375rem;color:var(--on2);margin:0}.ask2 .signin a{color:var(--on)}
+.reqf .btn{width:100%;margin-top:10px}
+.reqf .small a{color:var(--on)}
 .lede strong{color:var(--ink);font-weight:600}
-.joinlink{display:none}
 footer{padding-block:28px 40px;font:400 .875rem/1.5 var(--ui);color:var(--muted);display:flex;flex-wrap:wrap;justify-content:space-between;gap:12px}
 
 /* trust sections (team pick 2026-11-06, Heramb "Mix: E then D"): E's "see what it sees" switch for what it reads,
@@ -241,9 +240,7 @@ footer{padding-block:28px 40px;font:400 .875rem/1.5 var(--ui);color:var(--muted)
   .hero .ctas{margin-top:20px}
   .hero .ctas .btn{flex:1 1 auto}
   .fineprint{margin-top:12px}
-  .joinlink{display:inline}
-  .joinlink a{color:var(--ink);text-decoration:underline;text-underline-offset:3px;padding:10px 0}
-  .trust,.honest{grid-template-columns:minmax(0,1fr)}
+  .trust,.honest,.flow{grid-template-columns:minmax(0,1fr)}
   .ask2{grid-template-columns:minmax(0,1fr);padding:34px 24px;border-radius:30px}
   .ask2 .ctas{justify-content:flex-start}
   section.band{padding-block:56px}
@@ -289,7 +286,7 @@ footer{padding-block:28px 40px;font:400 .875rem/1.5 var(--ui);color:var(--muted)
 .cmp-grid .h,.cmp-grid .cmp-row > div{padding:16px 18px;border-top:1px solid var(--line);font:400 .9375rem/1.4 var(--ui);color:var(--ink2);min-width:0}
 .cmp-grid .h{border-top:0;padding-top:20px;padding-bottom:14px;font:650 1.0625rem/1.2 var(--ui);color:var(--ink);letter-spacing:-.01em}
 .cmp-grid .h small{display:block;font:500 .8125rem/1.3 var(--mono);color:var(--muted);margin-top:4px;letter-spacing:0}
-.cmp-grid .cmp-row > .q{font:600 .9375rem/1.35 var(--ui);color:var(--ink)}
+.cmp-grid .cmp-row > .q{font:600 .9375rem/1.35 var(--ui);color:var(--ink);margin-top:0}
 .cmp-grid .ht,.cmp-grid .cmp-row > .ht{background:var(--island);color:var(--on2);border-top-color:#2C2C2E}
 .cmp-grid .ht.h{color:var(--on)}
 .cmp-grid .ht.h small{color:var(--mint)}
@@ -319,7 +316,7 @@ footer{padding-block:28px 40px;font:400 .875rem/1.5 var(--ui);color:var(--muted)
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{transition-duration:.01ms!important;animation:none!important}}
 </style>
 <script>
-/* Opened from the Home Screen: straight to the app (/v2; it asks for the invite-only sign-in itself). */
+/* Opened from the Home Screen: straight to the app (/v2; it asks for the sign-in itself). */
 (function () { try {
   var alone = matchMedia("(display-mode: standalone)").matches || navigator.standalone === true;
   if (!alone || /[?&]preview=1/.test(location.search)) return;
@@ -331,36 +328,36 @@ footer{padding-block:28px 40px;font:400 .875rem/1.5 var(--ui);color:var(--muted)
 <div class="wrap">
   <header class="top">
     <a class="mark" href="#top" aria-label="Halftime"><i aria-hidden="true"></i>Halftime</a>
-    <a class="login" href="/v2" data-track="header sign in">Sign in</a>
+    <a class="login" href="/api/me?op=start" data-track="header sign in">Sign in</a>
   </header>
 
   <main id="top">
     <div class="hero" data-attn="landing-hero">
       <div>
         <h1>Every long study session needs a <em>halftime.</em></h1>
-        <p class="lede"><strong>Two hours into studying, it's hard to tell if you need a break or should push on.</strong> Halftime suggests a short break when one fits, and always shows you why.</p>
-        <div class="ctas"><a class="btn dark" href="#join" data-track="hero request access">Request access</a><a class="btn soft" href="/v2" data-track="hero sign in">Sign in</a></div>
-        <p class="fineprint">Runs on your Mac, with a WHOOP or a Fitbit connected. <a href="/mac/guide" data-track="hero mac guide">Get it for Mac →</a><span class="joinlink"> <a href="/v2?demo=week">See a sample week →</a></span></p>
+        <p class="lede"><strong>An hour into studying, it's hard to tell if you need a break or should push on.</strong> Halftime times your study, reads last night's sleep, and tells you when to keep going and when to take a break, with the reason and the research behind it.</p>
+        <div class="ctas"><a class="btn dark" href="/api/me?op=start" data-track="hero sign in">Sign in with Google</a><a class="btn soft" href="/v2?demo=week" data-track="hero sample">Try the sample</a></div>
+        <p class="fineprint">Open to anyone. Halftime for Mac, with a WHOOP or Fitbit. <a href="/mac/guide" data-track="hero mac guide">Get it for Mac →</a></p>
       </div>
 
       <div class="stage" id="try" aria-label="Try Halftime" data-attn="landing-demo">
         <div class="ask">
-          <fieldset><legend>Since your last break</legend><div class="opts" data-q="t"></div></fieldset>
+          <fieldset><legend>Studied since your last break</legend><div class="opts" data-q="t"></div></fieldset>
           <fieldset><legend>Your last 3 nights</legend><div class="opts" data-q="s"></div></fieldset>
-          <fieldset><legend>How tired is your mind?</legend><div class="opts" data-q="w"></div></fieldset>
+          <fieldset><legend>How tired are you?</legend><div class="opts" data-q="w"></div></fieldset>
         </div>
         <p class="smp">Sample card · made-up data</p>
         <div class="island" id="island" role="status" aria-live="polite">
-          <div class="pill" aria-hidden="true"><b id="pt">2:40</b><span>Halftime</span></div>
+          <div class="pill" aria-hidden="true"><b id="pt">50m</b><span>Halftime</span></div>
           <div class="say" id="say"></div>
         </div>
-        <div class="legend" aria-label="Where each reason comes from"><span><i class="src">1</i>the timer</span><span id="lg2"><i class="src">2</i>your WHOOP or Fitbit</span><span id="lg3"><i class="src">3</i>your tiredness tap</span></div>
+        <div class="legend" aria-label="Where each reason comes from"><span><i class="src">1</i>study time on your Mac</span><span id="lg2"><i class="src">2</i>your WHOOP or Fitbit</span><span id="lg3"><i class="src">3</i>your tiredness rating</span></div>
         <div class="line" aria-hidden="true">
-          <p class="lt"><span id="lfrom">Started 12:30 pm</span><span id="lto">Planned end 4:30 pm</span></p>
+          <p class="lt"><span id="lfrom">Started 12:30 pm</span><span id="lto">Planned end 2:00 pm</span></p>
           <div class="track"><span class="done" id="done"></span><span class="slot" id="slot"></span><span class="nowm" id="nowm"></span><span class="stop"></span></div>
           <div class="ticks"><span class="tn" id="tn"></span><span class="ts" id="ts"></span></div>
         </div>
-        <span class="sample"><b>This is the card Halftime shows</b> when your break score reaches your threshold. The demo runs Halftime's real formula on made-up numbers; the real one also learns your usual sleep and HRV.</span>
+        <span class="sample"><b>The card Halftime shows</b> when your break score reaches your threshold. This runs Halftime's real break formula (break-v2.1) on made-up numbers. In the app, See why lists every input and what it added.</span>
       </div>
     </div>
 
@@ -370,23 +367,23 @@ footer{padding-block:28px 40px;font:400 .875rem/1.5 var(--ui);color:var(--muted)
       <div class="hw-scrolly">
         <div class="hw-pin">
           <ol class="hw-caps">
-      <li><span class="n">1</span><h3>It times your session.</h3><p>Start the timer when you sit down. Halftime counts how long you've studied since your last break. On a Mac it notices when you step away, and, if you pick them, minutes in apps that distract you. Never what you type or see.</p></li>
-      <li><span class="n">2</span><h3>It reads last night, carefully.</h3><p>From your connected WHOOP or Fitbit: your recent sleep and overnight HRV, each against your own usual, never anyone else’s. Plain code computes your break. An optional AI summary only describes a session's numbers, never your name or notes.</p></li>
-      <li><span class="n">3</span><h3>It adds it up, and shows why.</h3><p>Time, sleep, HRV and an optional tiredness tap make one break score. When it reaches your threshold, a card asks: Consider a break? Every number shows its source.</p></li>
-      <li><span class="n">4</span><h3>You decide, and it learns.</h3><p>Start a break, or tap Not now and it asks once more 15 minutes later (10 if you're busy); not tired yet, and it waits a little longer next time. Your threshold shifts with your choices, so it fits you over time.</p></li>
+      <li><span class="n">1</span><h3>It times your study.</h3><p>Today shows when your first break should come, and why. Tap Start studying and a Suggested plan fits your free time. Halftime for Mac counts active minutes; 5+ minutes away counts as a break. Never what you type or see.</p></li>
+      <li><span class="n">2</span><h3>It reads last night.</h3><p>Sleep, wake time and overnight HRV from your WHOOP or Fitbit, each against your own usual, never anyone else’s. Sync pulls in last night. No reading? Type it, or leave sleep out and the card says so.</p></li>
+      <li><span class="n">3</span><h3>Plain code adds it up, and shows why.</h3><p>Study time, sleep, how tired you say you are, today's studying and HRV make one break score. When it reaches your threshold, the card asks: Consider a break? With each reason, its source and a research finding.</p></li>
+      <li><span class="n">4</span><h3>You decide, and it learns.</h3><p>Start break, or Not now and it asks once more 15 minutes later (10 if you're busy). After the session you say if the breaks came too soon, spot on or too late, and your threshold moves a little.</p></li>
     </ol>
           <div class="hw-stage" aria-hidden="true">
 <svg viewBox="14 0 372 520" preserveAspectRatio="xMidYMid meet">
         <!-- step 1: the session line -->
-        <text id="hw-cap1" x="40" y="292" font-size="14" font-weight="600" fill="#141414">2 h 40 min since your last break</text>
+        <text id="hw-cap1" x="40" y="292" font-size="14" font-weight="600" fill="#141414">45 active min, no break yet</text>
         <line x1="40" y1="330" x2="360" y2="330" stroke="#DCD9D1" stroke-width="6" stroke-linecap="round"/>
         <line id="hw-sess" x1="40" y1="330" x2="40" y2="330" stroke="#141414" stroke-width="6" stroke-linecap="round"/>
         <g id="hw-ticks"></g>
         <text id="hw-lstart" class="mono" x="40" y="358" font-size="14" fill="#5E5C56">Started 12:30</text>
-        <text id="hw-lnow" class="mono" x="253" y="358" font-size="14" fill="#B42318" text-anchor="middle">now 3:10</text>
-        <text id="hw-lend" class="mono" x="360" y="358" font-size="14" fill="#5E5C56" text-anchor="end">end 4:30</text>
-        <rect id="hw-slot" x="253" y="324" width="0" height="12" rx="3" fill="#8ED6BC"/>
-        <line id="hw-quiet" x1="266" y1="330" x2="360" y2="330" stroke="#141414" stroke-width="2" stroke-dasharray="3 6" opacity="0"/>
+        <text id="hw-lnow" class="mono" x="204" y="358" font-size="14" fill="#B42318">now 1:15</text>
+        <text id="hw-lend" class="mono" x="360" y="358" font-size="14" fill="#5E5C56" text-anchor="end">end 2:00</text>
+        <rect id="hw-slot" x="200" y="324" width="0" height="12" rx="3" fill="#8ED6BC"/>
+        <line id="hw-quiet" x1="253" y1="330" x2="360" y2="330" stroke="#141414" stroke-width="2" stroke-dasharray="3 6" opacity="0"/>
         <text id="hw-lquiet" class="mono" x="360" y="312" font-size="14" fill="#5E5C56" text-anchor="end" opacity="0">the timer starts again</text>
         <!-- step 2: last night -->
         <text id="hw-s2a" x="40" y="414" font-size="14" font-weight="600" fill="#141414">Last night</text>
@@ -396,33 +393,44 @@ footer{padding-block:28px 40px;font:400 .875rem/1.5 var(--ui);color:var(--muted)
         <text id="hw-s2c" class="mono" x="260" y="438" font-size="14" fill="#5E5C56">your usual 7 h</text>
         <text id="hw-s2d" x="40" y="494" font-size="14" fill="#46453F">Plain code: 2 h under your usual. Not an AI.</text>
         <!-- step 3: reasons rise into the card -->
-        <line id="hw-r1" x1="240" y1="316" x2="240" y2="316" stroke="#0F5E46" stroke-width="2"/>
+        <line id="hw-r1" x1="120" y1="316" x2="120" y2="316" stroke="#0F5E46" stroke-width="2"/>
         <line id="hw-r2" x1="190" y1="424" x2="190" y2="424" stroke="#0F5E46" stroke-width="2"/>
-        <g id="hw-o1"><rect x="231" y="300" width="18" height="18" rx="5" fill="#0F5E46"/><text class="mono" x="240" y="313" font-size="14" fill="#fff" text-anchor="middle">1</text></g>
+        <g id="hw-o1"><rect x="111" y="300" width="18" height="18" rx="5" fill="#0F5E46"/><text class="mono" x="120" y="313" font-size="14" fill="#fff" text-anchor="middle">1</text></g>
         <g id="hw-o2"><rect x="181" y="446" width="18" height="18" rx="5" fill="#0F5E46"/><text class="mono" x="190" y="459" font-size="14" fill="#fff" text-anchor="middle">2</text></g>
         <!-- the card -->
-        <rect id="hw-card" x="246" y="323" width="14" height="14" rx="7" fill="#0A0A0A" opacity="0"/>
+        <rect id="hw-card" x="193" y="323" width="14" height="14" rx="7" fill="#0A0A0A" opacity="0"/>
         <g id="hw-cc" opacity="0">
-          <text class="mono" x="44" y="50" font-size="14" fill="rgba(255,255,255,.56)">Halftime · now 3:10</text>
+          <text class="mono" x="44" y="50" font-size="14" fill="rgba(255,255,255,.56)">Halftime · 45 active min</text>
           <text x="44" y="86" font-size="25" font-weight="650" fill="#fff" letter-spacing="-.5">Consider a break?</text>
-          <text x="44" y="112" font-size="14" font-weight="500" fill="#8ED6BC">10 minutes. Back by 3:20.</text>
+          <text x="44" y="112" font-size="14" font-weight="500" fill="#8ED6BC">15 minutes. Back by 1:30.</text>
           <rect id="hw-ch1" x="44" y="126" width="18" height="18" rx="5" fill="#2C2C2E"/><text class="mono" x="53" y="139" font-size="14" fill="#fff" text-anchor="middle">1</text>
-          <text x="70" y="140" font-size="14" fill="rgba(255,255,255,.8)">2 h 40 min since your last break</text>
+          <text x="70" y="140" font-size="14" fill="rgba(255,255,255,.8)">45 active min since you started</text>
           <rect id="hw-ch2" x="44" y="152" width="18" height="18" rx="5" fill="#2C2C2E"/><text class="mono" x="53" y="165" font-size="14" fill="#fff" text-anchor="middle">2</text>
           <text x="70" y="166" font-size="14" fill="rgba(255,255,255,.8)">slept 5 h, 2 h under your usual</text>
           <rect id="hw-surer" x="44" y="180" width="86" height="22" rx="11" fill="none" stroke="rgba(255,255,255,.56)"/>
-          <text id="hw-suret" class="mono" x="87" y="195" font-size="14" fill="#fff" text-anchor="middle">Score 0.75 · threshold 0.40</text>
+          <text id="hw-suret" class="mono" x="87" y="195" font-size="14" fill="#fff" text-anchor="middle">Score 0.42 · threshold 0.40</text>
         </g>
         <g id="hw-btns" opacity="0">
           <rect id="hw-b1" x="44" y="216" width="116" height="34" rx="17" fill="#fff"/><text id="hw-b1t" x="102" y="238" font-size="14" font-weight="600" fill="#141414" text-anchor="middle">Start break</text>
           <rect x="168" y="216" width="108" height="34" rx="17" fill="#2C2C2E"/><text x="222" y="238" font-size="14" font-weight="600" fill="#fff" text-anchor="middle">Not now</text>
         </g>
-        <text id="hw-pill" class="mono" x="200" y="43" font-size="14" fill="#fff" text-anchor="middle" opacity="0">break · back 3:20</text>
+        <text id="hw-pill" class="mono" x="200" y="43" font-size="14" fill="#fff" text-anchor="middle" opacity="0">break · back 1:30</text>
         <text id="hw-fin" x="200" y="512" font-size="16" font-weight="650" fill="#141414" text-anchor="middle" opacity="0">Not now? It asks again in 15 minutes.</text>
       </svg>
           </div>
         </div>
       </div>
+    </section>
+
+    <section class="band" aria-labelledby="ai" data-attn="landing-ai">
+      <h2 id="ai">The break is plain code. AI is <span class="nw">opt-in,</span> and checked.</h2>
+      <p class="h2sub">No AI computes a score or a break. One AI agent helps plan a session, and only picks among plans code already built and scored.</p>
+      <ol class="flow">
+        <li class="list"><span class="n">1</span><h3>Code builds the plans</h3><p>When you start, the planner makes 2–4 session plans (say, 1 h 30 or 1 h, or start after your next thing) and scores each out of 100 with the break formula.</p></li>
+        <li class="list"><span class="n">2</span><h3>The Plan Agent picks one</h3><p>Opt-in, off by default. The AI agent looks up what it needs (your sleep, free time, today, last 2 weeks) with tools, then picks a plan and gives 1–3 reasons.</p></li>
+        <li class="list"><span class="n">3</span><h3>A guardrail checks it</h3><p>Code checks every AI answer before you see it: a real plan near the best score, only numbers it looked up, no medical words, no links. If a check fails, you get the best-scoring plan.</p></li>
+      </ol>
+      <p class="cmp-note">Also opt-in: an AI summary after a session, written from that session's numbers and checked the same way. For these, OpenAI gets only derived numbers (like "330 min sleep, 50 min free"), never your name, email or notes. If you post in the community chat, your message and username go to OpenAI's moderation model to be screened before they show.</p>
     </section>
 
     <section class="band" aria-labelledby="cmp" data-attn="landing-compare">
@@ -434,7 +442,7 @@ footer{padding-block:28px 40px;font:400 .875rem/1.5 var(--ui);color:var(--muted)
           <div class="h" role="columnheader" id="cmp-w">Wearables<small>WHOOP, Fitbit</small></div>
           <div class="h" role="columnheader" id="cmp-p">Productivity apps<small>focus timers, to-dos, blockers</small></div>
           <div class="h ht" role="columnheader" id="cmp-h">Halftime<small>body + study session</small></div>
-          <div class="cmp-row"><div class="q">Your sleep and heart data</div><div class="y" data-who><span class="who">Wearables</span><span class="t">Tracks it, often with a daily score</span></div><div class="n" data-who><span class="who">Productivity apps</span><span class="t">Not their job</span></div><div class="ht y" data-who><span class="who">Halftime</span><span class="t">Reads it from your wearable, compared with <b>your</b> usual</span></div></div><div class="cmp-row"><div class="q">Your study session</div><div class="n" data-who><span class="who">Wearables</span><span class="t">Doesn’t see your study time</span></div><div class="y" data-who><span class="who">Productivity apps</span><span class="t">Timers, to-do lists, app blockers</span></div><div class="ht y" data-who><span class="who">Halftime</span><span class="t">A study timer that pauses for your breaks</span></div></div><div class="cmp-row"><div class="q">How you feel right now</div><div class="n" data-who><span class="who">Wearables</span><span class="t">A score from the night before</span></div><div class="n" data-who><span class="who">Productivity apps</span><span class="t">Not asked</span></div><div class="ht y" data-who><span class="who">Halftime</span><span class="t">An optional one-tap tiredness check</span></div></div><div class="cmp-row"><div class="q">When to take a break</div><div class="n" data-who><span class="who">Wearables</span><span class="t">A morning score, not the moment</span></div><div class="n" data-who><span class="who">Productivity apps</span><span class="t">A fixed timer, every 25 minutes</span></div><div class="ht y" data-who><span class="who">Halftime</span><span class="t">When your break score reaches your threshold, which adjusts to you</span></div></div><div class="cmp-row"><div class="q">Why it’s suggesting it</div><div class="n" data-who><span class="who">Wearables</span><span class="t">A score, mostly</span></div><div class="n" data-who><span class="who">Productivity apps</span><span class="t">The timer ran out</span></div><div class="ht y" data-who><span class="who">Halftime</span><span class="t">Every reason, its source, and how sure it is</span></div></div>
+          <div class="cmp-row"><div class="q">Your sleep and heart data</div><div class="y" data-who><span class="who">Wearables</span><span class="t">Tracks it, often with a daily score</span></div><div class="n" data-who><span class="who">Productivity apps</span><span class="t">Not their job</span></div><div class="ht y" data-who><span class="who">Halftime</span><span class="t">Reads it from your wearable, compared with <b>your</b> usual</span></div></div><div class="cmp-row"><div class="q">Your study session</div><div class="n" data-who><span class="who">Wearables</span><span class="t">Doesn’t see your study time</span></div><div class="y" data-who><span class="who">Productivity apps</span><span class="t">Timers, to-do lists, app blockers</span></div><div class="ht y" data-who><span class="who">Halftime</span><span class="t">Active study minutes on your Mac; time away counts as a break</span></div></div><div class="cmp-row"><div class="q">How you feel right now</div><div class="n" data-who><span class="who">Wearables</span><span class="t">A score from the night before</span></div><div class="n" data-who><span class="who">Productivity apps</span><span class="t">Not asked</span></div><div class="ht y" data-who><span class="who">Halftime</span><span class="t">An optional tiredness rating when you start</span></div></div><div class="cmp-row"><div class="q">When to take a break</div><div class="n" data-who><span class="who">Wearables</span><span class="t">A morning score, not the moment</span></div><div class="n" data-who><span class="who">Productivity apps</span><span class="t">A fixed timer, every 25 minutes</span></div><div class="ht y" data-who><span class="who">Halftime</span><span class="t">When your break score reaches your threshold, which adjusts to you</span></div></div><div class="cmp-row"><div class="q">Why it’s suggesting it</div><div class="n" data-who><span class="who">Wearables</span><span class="t">A score, mostly</span></div><div class="n" data-who><span class="who">Productivity apps</span><span class="t">The timer ran out</span></div><div class="ht y" data-who><span class="who">Halftime</span><span class="t">Every reason, its source, the research behind it, and how sure it is</span></div></div><div class="cmp-row"><div class="q">Planning the session</div><div class="n" data-who><span class="who">Wearables</span><span class="t">Not their job</span></div><div class="n" data-who><span class="who">Productivity apps</span><span class="t">You set the timer yourself</span></div><div class="ht y" data-who><span class="who">Halftime</span><span class="t">A suggested plan, scored in code, that fits your sleep and free time</span></div></div>
         </div>
         <svg class="cmp-wires" id="cmp-wires" aria-hidden="true"></svg>
       </div>
@@ -444,26 +452,26 @@ footer{padding-block:28px 40px;font:400 .875rem/1.5 var(--ui);color:var(--muted)
 
     <section class="band" aria-labelledby="trust">
       <h2 id="trust">Clear about what it reads.</h2>
-      <p class="h2sub">You choose each source, and you can turn any of them off or delete everything.</p>
+      <p class="h2sub">You choose what's shared with the team when you join, and Delete my data in Settings removes everything.</p>
       <div id="xr" data-attn="landing-reads">
         <div class="trust">
           <div class="list yes"><h3><i aria-hidden="true"></i>What it reads</h3><ul>
-            <li>How long you've studied and your breaks, on Halftime's own timer</li>
-            <li>Sleep, resting heart rate and HRV from your WHOOP or Fitbit (you can correct a night by hand)</li>
-            <li>How tired you say you are, if you tap it</li>
-            <li>On a Mac: when you step away during a session, and total minutes in apps you mark as distracting (which apps stays on your Mac)</li>
+            <li>Your study time and breaks, on Halftime for Mac</li>
+            <li>Sleep, wake time, HRV and heart rate from your WHOOP or Fitbit. The readings stay on your Mac; you can type or edit a night in Week</li>
+            <li>How tired you say you are, if you rate it, and when you're free until, if you type it</li>
+            <li>When you step away from the Mac for 5+ minutes, and minutes in apps and websites you pick as distracting (which ones stays on your Mac)</li>
             <li data-phone hidden>How often Halftime was out of view during a session, never which app</li></ul></div>
           <div class="list no"><h3><i aria-hidden="true"></i>What it never reads</h3><ul>
-            <li>What you type, read or browse</li>
-            <li>Your messages, your screen, or what you do in other apps</li>
+            <li>Your keystrokes, your screen or your browsing history (a site you pick is matched during a session; the address isn't kept)</li>
+            <li>Your messages, photos, contacts or Screen Time</li>
             <li>Your location</li>
             <li>Your tracker's own scores, like Recovery or Readiness: Halftime uses the raw numbers</li></ul></div>
         </div>
       </div>
       <div class="hsty" id="tr-hsty" data-attn="landing-honesty"><div class="hpin">
         <div class="honest">
-          <div class="hcard"><h3>When it doesn't know, it says so.</h3><p>For the first week or two it's still learning what's normal for you, and it says so instead of guessing.</p><div class="learn" id="tr-learn" aria-hidden="true"><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i></i><i></i><i></i><i></i><i></i><i></i></div><span class="mono" id="tr-lt">Still learning your usual · 8 of 14 nights</span></div>
-          <div class="hcard"><h3>Some nights, the answer is to stop.</h3><p>Late at night, or when you say you're very tired, it suggests stopping for tonight before another break. It never decides for you.</p>
+          <div class="hcard"><h3>When it doesn't know, it says so.</h3><p>Until it has about a week of your nights, it uses a 7 h stand-in for your usual sleep and leaves HRV out, and says so. Every card lists the inputs it didn't use, and too little data reads "not enough data yet".</p><div class="learn" id="tr-learn" aria-hidden="true"><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i></i><i></i><i></i></div><span class="mono" id="tr-lt">Still learning your usual · 4 of 7 nights</span></div>
+          <div class="hcard"><h3>Some nights, the answer is to stop.</h3><p>Late at night, or when you say you're very tired, "Stop for tonight" comes before another break. It never decides for you.</p>
             <div class="day" aria-hidden="true"><svg viewBox="0 0 300 86">
               <line x1="8" y1="50" x2="292" y2="50" stroke="#2C2C2E" stroke-width="4" stroke-linecap="round"/>
               <rect id="tr-blk" x="8" y="39" width="110" height="22" rx="11" fill="#46453F"/>
@@ -473,78 +481,77 @@ footer{padding-block:28px 40px;font:400 .875rem/1.5 var(--ui);color:var(--muted)
               <line x1="225" y1="39" x2="225" y2="61" stroke="rgba(255,255,255,.45)" stroke-width="1.5"/>
               <g id="tr-offer" transform="translate(225 0)"><rect id="tr-ofr" x="-75" y="3" width="150" height="29" rx="14.5" fill="rgba(142,214,188,.14)" stroke="#8ED6BC" stroke-width="1.5"/><text id="tr-oft" x="0" y="22.5" font-size="15" fill="#8ED6BC" text-anchor="middle">Stop for tonight?</text></g>
             </svg></div>
-            <p class="med">Halftime is a wellness tool, not medical advice.</p></div>
+            <p class="med">A wellness tool, not medical advice. Talk to someone, in Settings, has Columbia's 24/7 counseling line and 988.</p></div>
         </div>
       </div></div>
     </section>
 
     <section class="band" id="pilot" aria-labelledby="ask" data-attn="landing-join">
       <div class="ask2" id="tr-ask2">
-        <div><h2 id="ask">Want to try it? Ask to join.</h2><p>We're a student team testing Halftime, and anyone interested can join. Leave your email and we'll add you and tell you when you're in. Everything on this page is sample data.</p>
+        <div><h2 id="ask">Open to anyone. Sign in and start.</h2><p>We're a student team testing one question: does Halftime's timing help more than a fixed 25/5 timer? Anyone can join: sign in with Google and your account is made right away. Everything on this page is sample data.</p>
           <p class="lead">Joining means:</p>
           <ul class="checks" id="tr-checks">
-            <li class="ok">Installing Halftime on your Mac (<a href="/mac/guide">the install guide</a>), and signing in with Google.</li>
+            <li class="ok">Installing Halftime for Mac (one line in Terminal: <a href="/mac/guide" data-track="join mac guide">the install guide</a>), and signing in with Google.</li>
             <li class="ok">Connecting a WHOOP or Fitbit. Halftime needs one to time your breaks.</li>
+            <li class="ok">Choosing a timing for each session. "Pick for me" gives it Halftime's timing or a fixed 25/5 timer at random, and says which, so the team can compare.</li>
+            <li class="ok">Two quick questions after a session: were you in a better place to study, and did the breaks come at the right time? The second one tunes your breaks.</li>
             <li class="ok" data-phone hidden>Adding Halftime to your iPhone's Home Screen, if you want your break on a locked phone.</li>
-            <li class="ok">A slow start: at first it mostly says "not enough data yet" while it learns what's usual for you.</li>
+            <li class="ok">A slow start: for the first week, your usual night, HRV and patterns say "not enough data yet" while it learns what's usual for you.</li>
             <li class="ok">No cost, and you can stop whenever you want.</li>
           </ul>
-          <div class="tbd"><b>Who can join</b><span>Anyone interested, on a Mac</span><b>How long it runs</b><span>Not set yet. We'll say before it starts.</span></div>
-          <p class="later">We'll add how long it runs before the test starts.</p></div>
-        <form class="reqf" id="join" novalidate aria-labelledby="join-h">
-          <h3 id="join-h">Request access</h3>
-          <label for="rq-email">Your Google email</label>
-          <input id="rq-email" type="email" inputmode="email" autocomplete="email" placeholder="you@gmail.com" required>
-          <p class="hint" id="rq-hint">The one you'll sign in with.</p>
-          <p class="fl" id="rq-tl">Your sleep tracker</p>
-          <div class="chips" role="group" aria-labelledby="rq-tl"><button type="button" data-t="whoop" aria-pressed="false">WHOOP</button><button type="button" data-t="fitbit" aria-pressed="false">Fitbit</button><button type="button" data-t="none" aria-pressed="true">Neither yet</button></div>
-          <p class="hint" id="rq-none">Halftime needs a WHOOP or a Fitbit to time your breaks. You can request now and connect one before your first session.</p>
-          <div id="rq-whoop" hidden><label for="rq-temail">Email on your WHOOP account <span class="rq-opt">if different</span></label><input id="rq-temail" type="email" inputmode="email" autocomplete="off"></div>
-          <label for="rq-note">Anything else? <span class="rq-opt">optional</span></label>
-          <input id="rq-note" maxlength="300" autocomplete="off" placeholder="e.g. I study late, mostly orgo">
-          <input class="hp" id="rq-web" name="website" tabindex="-1" autocomplete="off" aria-hidden="true" aria-label="Leave this empty">
-          <button class="btn dark" type="submit" id="rq-send" data-track="join request access">Request access</button>
-          <p class="err" id="rq-err" role="alert" hidden></p>
-          <p class="small">We use this only to add you to the test and to tell you when you're in. To stop spam, we also keep the IP address it came from.</p>
-          <p class="signin">Already in? <a href="/v2" data-track="join sign in">Sign in</a></p>
-        </form>
+          <div class="tbd"><b>Who can join</b><span>Anyone, on a Mac</span><b>How long it runs</b><span>Not set yet. We'll say before it starts.</span></div></div>
+        <div class="reqf" id="join" aria-labelledby="join-h">
+          <h3 id="join-h">Sign in</h3>
+          <p class="hint">Open to anyone with a Google account. Your first sign-in makes your account; there's no waiting list.</p>
+          <a class="btn dark" href="/api/me?op=start" data-track="join sign in">Sign in with Google</a>
+          <p class="small">Google shares only your name, email and profile picture with Halftime, to make your account. Not your Gmail, contacts or files. Then install <a href="/mac/guide" data-track="join mac guide 2">Halftime for Mac</a> and connect a WHOOP or Fitbit.</p>
+        </div>
       </div>
     </section>
   </main>
 
-  <footer><span>Halftime is a BINF 4070 student project at Columbia University. It's a wellness tool, not medical advice.</span><span>Everything on this page is sample data. This prototype records how it's used (screens, taps, device, and an IP address kept only to limit spam) to improve it. No location. Sessions and answers are saved only if you join the class test in the app.</span></footer>
+  <footer><span>Halftime is a BINF 4070 student project at Columbia University. It's a wellness tool, not medical advice.</span><span>Everything on this page is sample data. This prototype records how it's used (screens, taps, device, and an IP address kept only to limit spam) to improve it. No location. Sessions and answers reach the team only if you choose to share when you join.</span></footer>
 </div>
 
 <script src="/assets/break.js"></script>
+<script src="/assets/evidence.js"></script>
 <script>
-// Sample demo: Halftime's real break formula (assets/break.js, "break-v2") on made-up numbers.
-// B = 0.60·D*(t, P) + 0.15·P + 0.10·tiredness (+ 0.10·day load + 0.05·HRV); a break when B ≥ T (0.40).
+// Sample demo: Halftime's real break formula (assets/break.js, break-v2.1) on made-up numbers, and the evidence finder's
+// research line (assets/evidence.js). B = 0.60·study clock + 0.15·sleep pressure + 0.10·tiredness (+ 0.10·studied today
+// + 0.05·HRV drop); a break when B ≥ T (0.40). Default: usual sleep at 50 min ("Keep going"); "2 h less" brings the break.
 const BF = window.HalftimeBreak, V2 = BF.v2;
-const T = [[35, "35 min"], [50, "50 min"], [90, "1 h 30"], [160, "2 h 40"]];
+const T = [[35, "35 min"], [50, "50 min"], [75, "1 h 15"], [90, "1 h 30"]];
 const S = [[0, "About my usual"], [60, "1 h less"], [120, "2 h less"], [-1, "Not tracked"]];
 const W = [[0, "Skip"], [2, "A little"], [4, "Very"]];
-const M = { day: { start: 12 * 60 + 30, span: 240, from: "Started 12:30 pm", to: "Planned end 4:30 pm", left: "to your planned end", past: "past your plan" } };
-let w = 0, t = 160, s = 120, reply = null;
+const M = { day: { start: 12 * 60 + 30, span: 90, from: "Started 12:30 pm", to: "Planned end 2:00 pm", left: "to your planned end", past: "past your plan" } };
+let w = 0, t = 50, s = 0, reply = null;
 const m = () => M.day, TH = BF.T0;
 const clock = (x) => { const a = m().start + x, h = Math.floor(a / 60) % 24, mm = String(a % 60).padStart(2, "0"); return `${h % 12 || 12}:${mm}`; };
 const dur = (x) => (x < 60 ? `${x} min` : `${Math.floor(x / 60)} h${x % 60 ? ` ${x % 60} min` : ""}`);
 const src = (n, l) => `<i class="src" aria-label="source ${n}, ${l}">${n}</i>`;
 const demoStartMs = new Date(2026, 11, 3, 12, 30).getTime();
 const inputs = () => ({ S: s < 0 ? null : Math.min(1, s / V2.DEBT_CAP), F: w ? (w - 1) / 4 : null, H: null, wakeMin: null, nowMs: demoStartMs, A0: 0 });
+const PLAIN = Math.round(V2.fireMin({ S: null, F: null, H: null, wakeMin: null, nowMs: demoStartMs, A0: 0 }, BF.T0)); // a usual day: 60 min
+const LEN_WHY = { sleep: "you slept less than usual", tired: "you said you're tired", day: "you've studied a lot today" };
+const esc = (x) => String(x).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
+// the card's "Why it helps": one checked research finding for the main reason (evidence.js; it can't invent a study)
+const evidence = (reason) => { const E = window.HalftimeEvidence, f = E && (E.finding(reason) || E.finding("time"));
+  return f ? `<p class="sure evd"><span class="tag">Why it helps</span><span>${esc(f.text)} <a href="${esc(f.link)}" target="_blank" rel="noopener">${esc(f.source.replace(/ \(.*\)$/, ""))}</a></span></p>` : ""; };
 
 function answer() {
-  const inp = inputs(), B = V2.score(t, inp), fire = Math.round(V2.fireMin(inp, TH)), BRK = V2.breakLen(t, inp).min;
+  const inp = inputs(), B = V2.score(t, inp), fire = Math.round(V2.fireMin(inp, TH)), BL = V2.breakLen(t, inp), BRK = BL.min;
   const bits = [];
   if (inp.S > 0) bits.push(`your recent sleep was about <span class="nw"><b>${dur(s)}</b> short of your usual${src(2, "WHOOP or Fitbit")}</span>`);
-  if (inp.F > 0) bits.push(`you rated your tiredness <span class="nw"><b>${w} of 5</b>${src(3, "tiredness tap")}</span>`);
-  const lead = `You've been going <b class="nw">${dur(t)}</b> since your last break${src(1, "timer")}`;
-  const miss = [s < 0 ? "sleep (not tracked)" : "", w ? "" : "tiredness (not rated)", "HRV (needs 7 nights)"].filter(Boolean);
-  const sure = ["How sure", `Break score ${B.toFixed(2)}, threshold ${TH.toFixed(2)}. Not used: ${miss.join(", ")}.`];
-  if (B >= TH && t >= V2.FLOOR) return { kind: "break", len: BRK, q: "Consider a break?", sub: `${BRK} minutes, away from the screen if you can. Back by ${clock(t + BRK)}.`,
-    why: `${lead}${bits.length ? `, and ${bits.join(", and ")}. Together that reaches your break threshold.` : ". On its own, that reaches your break threshold."}`, sure,
-    btns: ["Start break", "Not now"], yes: { q: "Enjoy the break.", sub: `Your study clock is paused. Back by ${clock(t + BRK)}.` }, no: { q: "OK, not now.", sub: `I'll ask again at ${clock(t + BF.NOT_NOW)}.` } };
-  return { kind: "keep", q: "Keep going.", sub: `At this pace, a break comes at about ${clock(fire)}.`,
-    why: `${lead}${bits.length ? `, and ${bits.join(", and ")}` : ""}. Not enough yet for a break.`, sure,
+  if (inp.F > 0) bits.push(`you rated your tiredness <span class="nw"><b>${w} of 5</b>${src(3, "tiredness rating")}</span>`);
+  const lead = `You've been going <b class="nw">${t} active min</b> since your last break${src(1, "study time on your Mac")}`;
+  const miss = [s < 0 ? "sleep (none logged)" : "", w ? "" : "tiredness (not rated)", "HRV (learning: 0 of 7 nights)"].filter(Boolean);
+  const sure = ["How sure", `Break score ${B.toFixed(2)}, your threshold ${TH.toFixed(2)}. Not used: ${miss.join(", ")}.`];
+  const reason = BL.by !== "time" ? BL.by : inp.S > 0.15 ? "sleep" : (inp.F || 0) >= 0.5 ? "tired" : "time";
+  if (B >= TH && t >= V2.FLOOR) return { kind: "break", len: BRK, q: "Consider a break?", sub: `${BRK} minutes, away from the screen if you can. Back by ${clock(t + BRK)}.${BRK > 10 && LEN_WHY[BL.by] ? ` Longer because ${LEN_WHY[BL.by]}.` : ""}`,
+    why: `${lead}${bits.length ? `, and ${bits.join(", and ")}. Together that reaches your break threshold.` : ". On its own, that reaches your break threshold."}`, ev: evidence(reason), sure,
+    btns: ["Start break", "Not now"], yes: { q: "Enjoy the break.", sub: `Your study clock is paused. Back by ${clock(t + BRK)}.` }, no: { q: "OK, not now.", sub: `It asks once more at ${clock(t + BF.NOT_NOW)}. Busy? Then in 10 minutes.` } };
+  return { kind: "keep", q: "Keep going.", sub: `First break after about ${fire} min of study, at about ${clock(fire)}.${fire <= PLAIN - 5 ? ` Sooner than a usual ${PLAIN} min.` : ""}`,
+    why: `${lead}${bits.length ? `, and ${bits.join(", and ")}` : ""}. Not enough yet for a break.`, ev: "", sure,
     btns: ["Keep going", "Break anyway"], yes: { q: "Keep going.", sub: `Quiet until about ${clock(fire)}.` }, no: { q: "Break started.", sub: "Your study clock is paused. Come back whenever you're ready." } };
 }
 
@@ -558,7 +565,7 @@ function render(swap = true) {
     ? `${st}<p class="q">${reply.q}</p><p class="sub">${reply.sub}</p>
       <div class="acts" style="grid-template-columns:1fr"><button class="a no" data-act="back">Back to the suggestion</button></div>`
     : `${st}<p class="q">${A.q}</p><p class="sub">${A.sub}</p>
-      <p class="why">${A.why}</p>
+      <p class="why">${A.why}</p>${A.ev}
       <p class="sure"><span class="tag">${sure[0]}</span><span>${sure[1]}</span></p>
       <div class="acts"><button class="a yes" data-act="yes">${A.btns[0]}</button><button class="a no" data-act="no">${A.btns[1]}</button></div>`;
   // fade the new words in on the compositor (the old class-restart trick forced an extra layout per tap)
@@ -635,8 +642,8 @@ const tick = () => { queued = false; const v = jobs.map((j) => j.read()); jobs.f
 const ask = (window.__htAsk = () => { if (!queued) { queued = true; requestAnimationFrame(tick); } });
 addEventListener("scroll", ask, { passive: true }); addEventListener("resize", ask);
 
-// session: 12:30 to 4:30 across x 40..360, now = 160 min
-const K = 320 / 240, X = (m) => 40 + m * K, XN = X(160);
+// session: a 1 h 30 plan, 12:30 to 2:00 across x 40..360, now = 45 active min; the break is 15 min
+const K = 320 / 90, X = (m) => 40 + m * K, XN = X(45);
 // no app-switch marks any more: Halftime doesn't read the laptop (2026-12-01). Kept as an empty list so the drawing code is unchanged.
 let seed = 7; const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
 const marks = [];
@@ -677,7 +684,7 @@ function seek(p) {
   const press = seg(p, .82, .84) > .5;
   A($("hw-b1"), "fill", press ? "#8ED6BC" : "#fff");
   A($("hw-pill"), "opacity", seg(p, .90, .93));
-  A($("hw-slot"), "width", 14 * out(seg(p, .88, .93)));
+  A($("hw-slot"), "width", 15 * K * out(seg(p, .88, .93)));
   A($("hw-quiet"), "opacity", seg(p, .93, .97)); A($("hw-lquiet"), "opacity", seg(p, .93, .97));
   A($("hw-fin"), "opacity", seg(p, .95, 1));
   // captions
@@ -722,7 +729,7 @@ function adapt(force) {
   let bumped = false;
   texts.forEach((el) => { const b = +el.dataset.fs, fs = Math.max(b, 12.3 / s); if (fs > b + .01) bumped = true; el.setAttribute("font-size", fs.toFixed(2)); });
   // when enlarged: shorter step-1 caption, "lab" label on its own row, "your usual" above the bar's right end, two-line note
-  $("cap1").textContent = bumped ? "2 h 40 min since your break" : ORIG.cap1;
+  $("cap1").textContent = bumped ? "45 active min" : ORIG.cap1;
   $("lend").setAttribute("y", bumped ? 380 : 358);
   const c = $("s2c"); c.setAttribute("x", bumped ? 384 : 260); c.setAttribute("y", bumped ? 414 : 438); c.setAttribute("text-anchor", bumped ? "end" : "start");
   const d = $("s2d");
@@ -760,9 +767,9 @@ const T = (el, v) => { if (el.__t !== v) { el.__t = v; el.textContent = v; } };
 const learn = [...document.querySelectorAll("#tr-learn i")], checks = [...document.querySelectorAll("#tr-checks li")].filter((li) => !li.hidden);
 let halfW = 75; // half the offer pill's width, set by adaptDay
 function seek2(p) {
-  const n = Math.max(1, Math.min(14, 1 + Math.floor(seg(p, .05, .6) * 14)));
+  const n = Math.max(1, Math.min(7, 1 + Math.floor(seg(p, .05, .6) * 7)));
   learn.forEach((el, i) => el.classList.toggle("on", i < n));
-  T($("tr-lt"), n < 14 ? `Still learning your usual · ${n} of 14 nights` : "Learned your usual · 14 of 14 nights");
+  T($("tr-lt"), n < 7 ? `Still learning your usual · ${n} of 7 nights` : "Learned your usual · 7 of 7 nights");
   const m = io(seg(p, .45, .85)), land = m > .98;
   A($("tr-offer"), "transform", `translate(${Math.min(80 + 145 * m, 296 - halfW).toFixed(1)} 0)`); // never past the strip's end
   A($("tr-ofr"), "stroke-dasharray", land ? "none" : "3 3");
@@ -860,35 +867,6 @@ frame();
     io.observe(box);
   } else draw();
   let t; addEventListener("resize", () => { clearTimeout(t); t = setTimeout(() => { if (drawn) { const ps = lay(); if (ps) ps.forEach((pa) => { pa.style.strokeDasharray = pa.getTotalLength(); pa.style.strokeDashoffset = 0; }); } }, 150); });
-})();
-</script>
-<script>
-/* Request access (2026-12-01): /api/me?op=request; the team reads requests in /admin → Requests. */
-(() => {
-  const f = document.getElementById("join"); if (!f) return;
-  const $ = (id) => document.getElementById(id), err = $("rq-err");
-  let tracker = "none";
-  const show = (m) => { err.textContent = m; err.hidden = !m; };
-  const done = (email) => { f.innerHTML = `<h3>Request sent</h3><p class="done">Thanks. Your request for <b></b> is in. We'll add you and email you when you're in. Then install Halftime and sign in.</p><p class="signin">Already in? <a href="/v2">Sign in</a></p>`; f.querySelector("b").textContent = email; };
-  try { const s = JSON.parse(localStorage.getItem("ht2-requested") || "null"); if (s && s.email) done(s.email); } catch {}
-  f.querySelectorAll("[data-t]").forEach((b) => b.addEventListener("click", () => {
-    tracker = b.dataset.t; f.querySelectorAll("[data-t]").forEach((x) => x.setAttribute("aria-pressed", String(x === b)));
-    $("rq-whoop").hidden = tracker !== "whoop"; $("rq-none").hidden = tracker !== "none";
-    $("rq-hint").textContent = tracker === "fitbit" ? "The one you'll sign in with. Use the Google account your Fitbit is on." : "The one you'll sign in with.";
-  }));
-  f.addEventListener("submit", async (e) => {
-    e.preventDefault(); show("");
-    const email = $("rq-email").value.trim();
-    if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) { show("That email doesn't look right. Check it and try again."); $("rq-email").focus(); return; }
-    const btn = $("rq-send"); btn.disabled = true; btn.textContent = "Sending…";
-    try {
-      const r = await fetch("/api/me?op=request", { method: "POST", headers: { "content-type": "application/json", "x-halftime": "1" },
-        body: JSON.stringify({ email, tracker, tracker_email: $("rq-temail").value.trim(), note: $("rq-note").value, source: "landing", website: $("rq-web").value }) });
-      if (r.ok) { try { localStorage.setItem("ht2-requested", JSON.stringify({ email, at: Date.now() })); } catch {} return done(email); }
-      show(r.status === 429 ? "Too many requests from here. Try again in an hour." : r.status === 400 ? "That email doesn't look right. Check it and try again." : "That didn't go through. Please try again in a minute.");
-    } catch { show("You seem to be offline. Try again when you're connected."); }
-    btn.disabled = false; btn.textContent = "Request access";
-  });
 })();
 </script>
 <script src="/assets/track.js"></script>
