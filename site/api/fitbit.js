@@ -18,7 +18,7 @@ export default async function handler(req, res) {
   if (op === "callback" || u.pathname === "/api/fitbit-callback") return callback(req, res);
   if (req.method === "GET" && op === "start") {
     if (!configured() || !origin(req)) return go(res, "/v2?fitbit=off");
-    if (!readUser(req)) return go(res, "/v2?signin=needed"); // invite-only: sign in first
+    if (!readUser(req)) return go(res, "/v2?signin=needed"); // sign in first
     const state = crypto.randomBytes(18).toString("base64url");
     res.setHeader("Set-Cookie", cookie(req, STATE_COOKIE, seal({ s: state, exp: Date.now() + 10 * 60000 }), 600));
     return go(res, authUrl(req, state));

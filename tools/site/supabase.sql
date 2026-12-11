@@ -634,6 +634,113 @@ revoke all on function public.halftime_push_save(jsonb), public.halftime_push_re
 grant execute on function public.halftime_push_save(jsonb), public.halftime_push_remove(text), public.halftime_push_schedule(jsonb), public.halftime_push_cancel(jsonb),
   public.halftime_push_take(bigint, text), public.halftime_push_result(bigint, text, int, text), public.halftime_forget(text, text), public.halftime_admin_study(text, jsonb) to anon;
 
+-- ---------------------------------------------------------------- admin: the Evaluation and EDA tabs (2026-12-10, Heramb)
+-- NOT YET APPLIED to production: run this block in the Supabase SQL editor once Heramb says so. Until then /admin
+-- shows "needs the database update" on those two tabs (and the Evaluation tab's synthetic part still works).
+-- p_view: evaluation {range, tests} · eda {range, tests}. Admins only, like halftime_admin_study.
+-- evaluation: one row per Halftime-timing session with the break threshold before (bf_t) and after (bf_t_after) the
+--   person's answers, so /admin can draw how feedback moves each person's threshold. who = the coded login, or "v:" +
+--   the browser id. Test-speed and fast-forwarded sessions (extra.qa) count only with "Load tests".
+-- eda: counts for the charts: people and sessions by day, clients, devices, arms, sleep sources, trackers,
+--   session lengths, start hours, consent and the /v2 steps.
+create or replace function public.halftime_admin_eval(p_token text, p_view text, p_args jsonb default '{}') returns jsonb
+language plpgsql security definer set search_path = halftime, public, extensions as $$
+declare
+  u text := halftime._who(p_token);
+  rng text := coalesce(p_args->>'range', 'all');
+  since timestamptz := case rng when 'live' then now() - interval '30 minutes' when 'today' then date_trunc('day', now() at time zone 'America/New_York') at time zone 'America/New_York'
+                                when '24h' then now() - interval '24 hours' when '7d' then now() - interval '7 days' else '-infinity'::timestamptz end;
+  tests boolean := coalesce((p_args->>'tests')::boolean, false);
+  res jsonb;
+begin
+  if u is null then return jsonb_build_object('error', 'auth'); end if;
+  if p_view = 'evaluation' then
+    with ev as (
+      select received_at, visitor, person, event, value, extra from halftime.events
+      where received_at >= since and (tests or not test) and extra ? 'study'
+        and event in ('study_start', 'study_suggest', 'study_response', 'study_end', 'study_checkin')),
+    s as (
+      select extra->>'study' sid, visitor, max(person) person, max(extra->>'arm') arm, bool_or(extra->>'qa' = 'true') qa,
+        min(received_at) filter (where event = 'study_start') started,
+        max(extra->>'rule') filter (where event in ('study_start', 'study_end')) rule,
+        max(halftime._num(extra->'bf_t')) filter (where event = 'study_start') t_start,
+        max(halftime._num(extra->'bf_fire')) filter (where event = 'study_start') fire_min,
+        max(halftime._num(extra->'bf_rating')) filter (where event = 'study_start') rating,
+        max(halftime._num(extra->'sleep_h')) filter (where event = 'study_start') sleep_h,
+        max(halftime._num(extra->'bf_t_after')) filter (where event = 'study_end') t_end,
+        max(halftime._num(extra->'bf_t_after')) filter (where event = 'study_checkin') t_check,
+        bool_or(extra->>'by_timing' = 'true') filter (where event = 'study_checkin') by_timing,
+        max(halftime._num(extra->'timing')) filter (where event = 'study_checkin') timing,
+        max(extra->>'place') filter (where event = 'study_checkin') place,
+        bool_or(halftime._num(extra->'bf_not_now') > 0 or extra->>'bf_not_now' = 'true') filter (where event = 'study_end') not_now,
+        bool_or(extra->>'bf_self_early' = 'true') filter (where event = 'study_end') self_early,
+        max(halftime._num(extra->'minutes')) filter (where event = 'study_end') minutes,
+        count(*) filter (where event = 'study_suggest') suggested,
+        count(*) filter (where event = 'study_response' and value = 'take') taken,
+        bool_or(event = 'study_end') ended
+      from ev group by 1, 2),
+    ok as (select * from s where started is not null and arm = 'halftime' and (tests or not coalesce(qa, false)))
+    select jsonb_build_object(
+      'sessions', coalesce((select jsonb_agg(jsonb_build_object('study', sid, 'who', coalesce(person, 'v:' || visitor), 'started', started, 'rule', rule,
+          'qa', coalesce(qa, false), 't', t_start, 't_after', coalesce(t_check, t_end), 'by_timing', coalesce(by_timing, false), 'timing', timing, 'place', place,
+          'not_now', coalesce(not_now, false), 'self_early', coalesce(self_early, false), 'minutes', minutes, 'suggested', suggested, 'taken', taken,
+          'ended', ended, 'fire_min', fire_min, 'rating', rating, 'sleep_h', sleep_h) order by started)
+        from (select * from ok order by started desc limit 3000) t), '[]'),
+      'people', (select count(distinct coalesce(person, 'v:' || visitor)) from ok)
+    ) into res;
+
+  elsif p_view = 'eda' then
+    with ev as (
+      select received_at, visitor, coalesce(person, 'v:' || visitor) who, person, client, device, os, browser, event, value, page, extra
+      from halftime.events where received_at >= since and (tests or not test)),
+    st as (select * from ev where event = 'study_start' and (tests or extra->>'qa' is distinct from 'true')),
+    en as (select * from ev where event = 'study_end' and (tests or extra->>'qa' is distinct from 'true')),
+    pp as (select distinct on (who) who, client, device, os, browser from ev order by who, received_at desc)
+    select jsonb_build_object(
+      'people', (select count(distinct who) from ev),
+      'signed_in', (select count(distinct person) from ev where person is not null),
+      'events', (select count(*) from ev),
+      'sessions', (select count(*) from st),
+      'ended', (select count(*) from en),
+      'days', coalesce((select jsonb_agg(jsonb_build_array(d, p, s) order by d) from (
+          select (received_at at time zone 'America/New_York')::date d, count(distinct who) p,
+            count(*) filter (where event = 'study_start' and (tests or extra->>'qa' is distinct from 'true')) s
+          from ev group by 1) t), '[]'),
+      'clients', coalesce((select jsonb_agg(jsonb_build_array(k, c) order by c desc) from (
+          select case when client like 'mac%' then 'Mac app' when client = 'pwa' then 'Home Screen app' when client = 'web' then 'Browser' when client is null then 'Not recorded' else client end k,
+            count(*) c from pp group by 1) t), '[]'),
+      'os', coalesce((select jsonb_agg(jsonb_build_array(coalesce(os, 'Not recorded'), c) order by c desc) from (select os, count(*) c from pp group by 1) t), '[]'),
+      'browsers', coalesce((select jsonb_agg(jsonb_build_array(coalesce(browser, 'Not recorded'), c) order by c desc) from (select browser, count(*) c from pp group by 1) t), '[]'),
+      'devices', coalesce((select jsonb_agg(jsonb_build_array(coalesce(device, 'Not recorded'), c) order by c desc) from (select device, count(*) c from pp group by 1) t), '[]'),
+      'arms', coalesce((select jsonb_agg(jsonb_build_array(k, c) order by c desc) from (select coalesce(extra->>'arm', value, 'unknown') k, count(*) c from st group by 1) t), '[]'),
+      'sleep', coalesce((select jsonb_agg(jsonb_build_array(k, c) order by c desc) from (select coalesce(extra->>'sleep_src', 'none') k, count(*) c from st group by 1) t), '[]'),
+      'bands', coalesce((select jsonb_agg(jsonb_build_array(k, c) order by c desc) from (
+          select k, count(*) c from (select distinct on (who) who, coalesce(nullif(extra->>'band', ''), 'none') k from st order by who, received_at desc) l group by k) t), '[]'),
+      'ratings', coalesce((select jsonb_agg(jsonb_build_array(k, c) order by k) from (select coalesce(extra->>'bf_rating', 'not rated') k, count(*) c from st where extra->>'arm' = 'halftime' group by 1) t), '[]'),
+      'lengths', coalesce((select jsonb_agg(jsonb_build_array(b, c) order by b) from (
+          select least(6, floor(halftime._num(extra->'minutes') / 15))::int b, count(*) c from en where halftime._num(extra->'minutes') is not null group by 1) t), '[]'),
+      'hours', coalesce((select jsonb_agg(jsonb_build_array(h, c) order by h) from (
+          select extract(hour from received_at at time zone 'America/New_York')::int h, count(*) c from st group by 1) t), '[]'),
+      'consent', coalesce((select jsonb_agg(jsonb_build_array(value, c) order by c desc) from (
+          select value, count(*) c from (select distinct on (who) who, value from ev where event = 'consent_study' and value is not null order by who, received_at desc) l group by value) t), '[]'),
+      'steps', jsonb_build_array(
+          jsonb_build_array('Opened /v2', (select count(distinct who) from ev where page like '/v2%' or client like 'mac%')),
+          jsonb_build_array('Signed in', (select count(distinct person) from ev where person is not null)),
+          jsonb_build_array('Agreed to the study', (select count(distinct who) from ev where event = 'consent_study' and value = 'agree')),
+          jsonb_build_array('Started a session', (select count(distinct who) from st)),
+          jsonb_build_array('Ended a session', (select count(distinct who) from en)),
+          jsonb_build_array('Answered a check-in', (select count(distinct who) from ev where event = 'study_checkin')),
+          jsonb_build_array('Did the SUS survey', (select count(distinct who) from ev where event = 'study_sus')))
+    ) into res;
+  else
+    return jsonb_build_object('error', 'unknown view');
+  end if;
+  return coalesce(res, '{}'::jsonb);
+end $$;
+
+revoke all on function public.halftime_admin_eval(text, text, jsonb) from public, anon, authenticated;
+grant execute on function public.halftime_admin_eval(text, text, jsonb) to anon;
+
 -- ---------------------------------------------------------------- admin: issues, people and the /v2 journey (2026-12-01)
 -- p_view: issues {status} · issue {id} · people {range, tests} · person {id} · journey {range, tests}
 -- A person is the coded Google login (p_…), or "v:" + the browser's visitor id for events from before sign-in.

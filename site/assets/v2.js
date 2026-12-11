@@ -92,7 +92,7 @@
   const joined = () => (consent() || {}).choice === "agree" && !consentOld();
   function sev(type, value, extra) {
     if (DEMO || !window.HT || !joined()) return;
-    HT.event(type, { value, extra: { app: "v2", ...extra, ...(SPEED !== 1 ? { qa: true } : {}) } });
+    HT.event(type, { value, extra: { app: "v2", ...extra, ...(SPEED !== 1 || (S && S.ff) ? { qa: true } : {}) } });
   }
   const sflush = () => { if (window.HT && HT.flush && !DEMO) HT.flush(); };
   const screen = (name) => { if (window.HT && !DEMO) HT.screen("v2_" + name); };
@@ -206,7 +206,9 @@
   const priorToday = () => { const p = store.get("ht2-prior", null); return p && p.date === todayKey() ? clampN(+p.min || 0, 0, 900) : 0; };
   const setPrior = (min) => { if (min > 0) store.set("ht2-prior", { date: todayKey(), min: clampN(Math.round(min / 15) * 15, 0, 900) }); else store.del("ht2-prior"); };
   const logList = () => store.get("ht2-log", []);
-  const todaySessions = () => logList().filter((s) => L.dayOf(s.startAt) === todayKey() && (!s.qa || SPEED !== 1)); // test-speed sessions show only while testing
+  // test-speed sessions show only while testing; fast-forwarded ones (demo tools) while the demo tools are on
+  const shownS = (s) => !s.qa || SPEED !== 1 || (!!s.ff && ffOn());
+  const todaySessions = () => logList().filter((s) => L.dayOf(s.startAt) === todayKey() && shownS(s));
   // the fixed timer's lengths: 25/5 by default, or what the student picked (2026-12-01, Heramb: "let testers pick")
   const brkFor = (work) => (work <= 30 ? 5 : work <= 60 ? 10 : 15);
   const PW = () => (S && S.pomo && S.pomo.work) || 25, PB = () => (S && S.pomo && S.pomo.brk) || 5, PC = () => PW() + PB();
@@ -320,7 +322,6 @@
   let root, S = null, view = "today", sheet = null, playerSel = "", draft = null, tickT = null, booted = false, dead = false;
   let typingUntil = 0, cardOpen = false, whyOpen = false, wrongOpen = false, endAsk = false, breakAsk = false, checkin = null, susA = null, delBusy = false;
   let notNowAsk = false, editNight = null, settingsFrom = null, apps = null, appsWeek = null, sites = null, browsers = [], siteErr = "", insight = null, extendAsk = false, notifWait = false;
-  let notInvited = false;
   let sessSel = "", sessFrom = "today", sessAll = false, daysAll = false, daySel = ""; let supportBack = false; // Support opened from Settings gets "‹ Settings" (round 2, P40) // the past session open (drawSession), where it was opened from, Week shows all
   let starting = false, taskRunning = false, drawnAt = 0, lastKey = "", afterConsent = null, backTo = null, setPage = null, sleepDraft = null, hintOpen = false, howOpen = false, planHow = false, rateOpen = false;
   let pushOpen = Qs.get("from") === "push" && /^(suggest|pomo_break)/.test(Qs.get("k") || "");
@@ -674,6 +675,60 @@
     if (document.visibilityState === "visible") toast(brk.from === "pause" ? "Resumed." : how === "time" ? "Break's over. Back to it when you're ready." : "Welcome back.");
     if (view === "break") go("live");
   }
+  // ---------- demo fast-forward (2026-12-10, Heramb: for the Dec 11 demo to the professors). A control at the bottom of
+  // the session screen moves this session's clock by whole minutes, forwards or back. It works by moving everything the
+  // session has recorded (its start, breaks, time away, distractions, the waiting suggestion) earlier by that much, so
+  // every clock in the app already follows: the timer, the break meter, when the card comes, when a break ends, the
+  // summary. There is no second clock to keep in step. Off unless turned on (setup → More options → Demo tools); the
+  // sample (?demo=week) runs no sessions, so it has none. A moved session is a test: its events carry qa, so /admin, the
+  // leaderboard and your threshold leave it out (as with ?speed=).
+  const FF_MAX = 240; // one move at most 4 hours
+  const ffOn = () => !DEMO && !!store.get("ht2-ff", false);
+  function ffLimit() { // how far back the clock may go: not before the start, nor before anything that already happened
+    if (!S) return 0;
+    const now = Date.now(), at = [S.startAt, S.hidAt || 0, S.cue && S.cue.shownAt ? S.cue.shownAt : 0, S.fb ? S.fb.at : 0];
+    for (const b of S.breaks || []) at.push(b.startAt, b.endAt || 0);
+    for (const d of S.distract || []) at.push(d.startAt, d.endAt || 0);
+    for (const w of S.away || []) at.push(w.at + w.ms);
+    return Math.max(0, Math.floor(((now - Math.max(...at)) * SPEED) / MIN));
+  }
+  function fastForward(min) {
+    if (!S || (S.phase !== "live") || !ffOn()) return;
+    const asked = Math.round(+min || 0);
+    min = Math.round(clampN(asked, -Math.min(FF_MAX, ffLimit()), FF_MAX));
+    if (!min) return toast(asked < 0 ? "Can't go back past the start or the last thing that happened (a break, time away or a suggestion)." : "Nothing to move.");
+    const d = -(min * MIN) / SPEED, sh = (o, k) => { if (o && o[k]) o[k] += d; };
+    sh(S, "startAt"); sh(S, "hidAt"); sh(S.brk, "startAt"); sh(S.brk, "endAt"); sh(S.fb, "at");
+    for (const b of S.breaks || []) { sh(b, "startAt"); sh(b, "endAt"); }
+    for (const x of S.distract || []) { sh(x, "startAt"); sh(x, "endAt"); }
+    for (const w of S.away || []) sh(w, "at");
+    if (S.cue) { sh(S.cue, "at"); sh(S.cue, "shownAt"); }
+    if (S.bf && S.bf.inp) sh(S.bf.inp, "nowMs");
+    S.ff = (S.ff || 0) + min;
+    sev("study_ff", String(min), { study: S.id, arm: S.arm, min: Math.round(sessMin()), total: S.ff });
+    // the notifications queued for the old times go; the waiting suggestion and a break's end are queued again
+    Push.cancel(null).then(() => {
+      if (!S) return;
+      const jobs = [];
+      if (S.cue && !S.cue.done && !S.cue.shownAt && S.cue.kind !== "keep" && S.cue.at > Date.now()) jobs.push({ kind: pushKind(S.cue.kind), at: new Date(S.cue.at).toISOString(), m: Math.round(S.cue.min) });
+      if (S.brk && S.brk.from !== "pause" && S.brk.from !== "pomo" && S.brk.endAt > Date.now()) jobs.push({ kind: "break_over", at: new Date(S.brk.endAt).toISOString(), m: 0 });
+      if (jobs.length) Push.schedule(jobs, false);
+    });
+    save(); toast(`${min > 0 ? "Moved ahead" : "Moved back"} ${dur(Math.abs(min))}. This session is marked as a test.`);
+    tick(); if (S && (view === "live" || view === "break")) draw();
+  }
+  // the control: a slider with a tick a minute and a label every 15 (drag, then let go), 5-minute steps, and a box
+  function ffHtml() {
+    if (!ffOn() || !S || S.phase !== "live") return "";
+    const back = Math.min(90, ffLimit());
+    return `<section class="ff" aria-label="Demo: fast-forward this session" data-attn="v2-ff">
+      <p class="ffh"><b>Demo · fast-forward</b><span>${S.ff ? `${S.ff > 0 ? "+" : "−"}${dur(Math.abs(S.ff))} so far · ` : ""}marked as a test</span></p>
+      <div class="ffw"><input id="v-ff" type="range" min="${-back}" max="90" step="1" value="0" aria-label="Move the session clock, in minutes" aria-valuetext="0 min">
+        <div class="ffs" aria-hidden="true"><span>${back ? `−${back}` : "0"}</span><span id="v-ff-n">drag to move</span><span>+90</span></div></div>
+      <div class="row ffr">${btn("−5 min", "ff", "ghost sm", -5)}${btn("+5 min", "ff", "ghost sm", 5)}
+        <label class="ffi"><span class="sr">Minutes to move</span><input id="v-ffn" class="input num" type="text" inputmode="numeric" placeholder="+21" maxlength="5" autocomplete="off"></label>${btn("Go", "ff-go", "ghost sm")}</div>
+    </section>`;
+  }
   // ---------- Halftime for Mac (mac/PLAN.md): away from the Mac, and the bridge
   // The app reads only how long since the last keyboard or trackpad input, and when the screen locks or the Mac sleeps.
   // Once someone has been away 5 minutes it says so (awayStart, back-dated to when they left); when they're back it
@@ -955,7 +1010,7 @@
     if (S.bf) { // the threshold learns between sessions, never during one (test-speed sessions leave it alone)
       if (S.fb) { S.bf.fb.push({ ...S.fb, skipped: true }); S.fb = null; }
       S.bf.Tafter = BF.adapt(S.bf.T, { dismissed: S.bf.dismissed > 0, selfEarly: S.bf.selfEarly });
-      if (SPEED === 1 && !DEMO) { S.bf.whyBefore = store.get("ht2-T-why", null); store.set("ht2-T", S.bf.Tafter); noteT(S.bf.T, S.bf.Tafter, S.bf.dismissed > 0 && S.bf.selfEarly ? "both" : S.bf.dismissed > 0 ? "notnow" : "early"); }
+      if (SPEED === 1 && !DEMO && !S.ff) { S.bf.whyBefore = store.get("ht2-T-why", null); store.set("ht2-T", S.bf.Tafter); noteT(S.bf.T, S.bf.Tafter, S.bf.dismissed > 0 && S.bf.selfEarly ? "both" : S.bf.dismissed > 0 ? "notnow" : "early"); }
     }
     sev("study_end", S.arm, { study: S.id, arm: S.arm, minutes, break_min: bmin, planned: S.planned, breaks: S.breaks.length, suggested: S.cues, taken: S.taken, ended: how, away_n: S.awayN, away_min: S.awayMin,
       ...(S.distractMin != null && distractOn() ? { distract_min: S.distractMin } : {}),
@@ -984,7 +1039,7 @@
   function finishCheckin() {
     const timing = checkin.timing == null ? null : Math.round(clampN(checkin.timing, -1, 1) * 100) / 100;
     // the timing answer is the clearest signal for the threshold: when given, it replaces the indirect guess (break.js)
-    if (S.bf && timing != null && S.arm === "halftime") { S.bf.Tafter = BF.adaptTiming(S.bf.T, timing); S.bf.byTiming = true; if (SPEED === 1 && !DEMO) {
+    if (S.bf && timing != null && S.arm === "halftime") { S.bf.Tafter = BF.adaptTiming(S.bf.T, timing); S.bf.byTiming = true; if (SPEED === 1 && !DEMO && !S.ff) {
       store.set("ht2-T", S.bf.Tafter);
       // the timing answer replaces the guess made at the end: if it leaves the threshold where it was, the reason
       // recorded then no longer holds, so the one from before this session comes back (code review, 2026-12-07)
@@ -995,12 +1050,12 @@
     sflush();
     // stopped well short of the plan: the next session opens with the same work filled in (it stays on this device, never sent)
     // N2: the check-in doesn't ask "finished?", so the carry-over says only that the session ended short of its plan
-    if (SPEED === 1) { if (S.plan && S.minutes < S.planned * 0.9) store.set("ht2-carry", { plan: S.plan, at: Date.now(), short: true }); else store.del("ht2-carry"); }
+    if (SPEED === 1 && !S.ff) { if (S.plan && S.minutes < S.planned * 0.9) store.set("ht2-carry", { plan: S.plan, at: Date.now(), short: true }); else store.del("ht2-carry"); }
     const log = logList();
     // the longest stretch of study between breaks (Anika: "longest stretch" showed the whole session)
     const stretch = (() => { let from = S.startAt, best = 0; for (const b of [...(S.breaks || [])].sort((a, z) => a.startAt - z.startAt)) { best = Math.max(best, b.startAt - from); from = Math.max(from, b.endAt || b.startAt); } return Math.round((Math.max(best, (S.endAt || Date.now()) - from) * SPEED) / MIN); })();
     log.unshift({ id: S.id, n: S.n, arm: S.arm, startAt: S.startAt, minutes: S.minutes, stretch, planned: S.planned, extended: S.extended || 0, plan: S.plan, breaks: S.breaks.filter(isBreak).length, pauses: S.breaks.filter((b) => !isBreak(b)).length, awayN: S.awayN, awayMin: S.awayMin, distractMin: S.distractMin,
-      cue: S.cue ? { kind: S.cue.kind, response: S.cue.response || (S.cue.shownAt ? "seen" : "none") } : null, cues: S.cues, offers: S.offers || 0, taken: S.taken, place: checkin.place, timing, pull: checkin.pull, qa: SPEED !== 1,
+      cue: S.cue ? { kind: S.cue.kind, response: S.cue.response || (S.cue.shownAt ? "seen" : "none") } : null, cues: S.cues, offers: S.offers || 0, taken: S.taken, place: checkin.place, timing, pull: checkin.pull, qa: SPEED !== 1 || !!S.ff, ...(S.ff ? { ff: S.ff } : {}),
       ...(S.bf ? { bf: { v: S.bf.v, T: S.bf.T, Tafter: S.bf.Tafter, notNow: S.bf.dismissed, answers: S.bf.notNow, selfEarly: S.bf.selfEarly, byTiming: !!S.bf.byTiming, rating: S.bf.rating, ratingStart: S.bf.ratingStart, fb: S.bf.fb } } : {}), ...(S.laptop ? { laptop: S.laptop } : {}), ...logDetail(S, checkin) });
     store.set("ht2-log", log.slice(0, 120));
     const done = S; S = null; save(); checkin.done = done;
@@ -1178,7 +1233,7 @@
   const planPct = (s) => Math.round((Math.min(s.minutes || 0, planBase(s)) / planBase(s)) * 100);
   const sessEnd = (s) => s.endAt || null;
   const partOfDay = (ms) => { const h = new Date(ms).getHours(); return h >= 5 && h < 12 ? "morning" : h >= 12 && h < 17 ? "afternoon" : "evening"; };
-  const recentSessions = () => { const since = Date.now() - PAT_DAYS * 864e5; return logList().filter((s) => (!s.qa || SPEED !== 1) && s.startAt >= since); };
+  const recentSessions = () => { const since = Date.now() - PAT_DAYS * 864e5; return logList().filter((s) => shownS(s) && s.startAt >= since); };
   const appTimes = (s, name) => (s.dis || []).filter((d) => d.app === name).length;
   const sessLine = (s) => `studied ${s.minutes} of ${planBase(s)} min · ${plural(s.breaks || 0, "break")}${s.distractMin ? ` · ${dur(s.distractMin)} in distractions` : ""}`;
   function patterns() {
@@ -1220,7 +1275,7 @@
     return `Last ${PAT_DAYS} days ${onHere}: ${plural(l.length, "session")}${w && w !== l.length ? `, ${w} with distraction apps picked` : ""}. Plain code; a pattern, not proof.`;
   }
   function sessionsCard() {
-    const last = logList().find((s) => !s.qa || SPEED !== 1); if (!last) return "";
+    const last = logList().find(shownS); if (!last) return "";
     return `<section class="card sess" data-attn="v2-today-sessions"><h2>Your sessions${DEMO ? ` <span class="smp">sample</span>` : ""}</h2>
       <button type="button" class="last" data-s="sess-open" data-v="${esc(last.id)}" aria-label="${esc(`Last session, ${dayName(last.startAt)} ${clock(last.startAt)}: ${sessLine(last)}. See how it went`)}"><span class="lw">${esc(dayName(last.startAt))} · ${esc(clock(last.startAt))}</span>
         <span class="lt">${esc(last.plan || "Study session")}</span><span class="ln">${esc(sessLine(last))}</span><span class="lgo">See how it went ›</span></button>
@@ -1314,7 +1369,7 @@
   // full analytics and analysis of the day"). The night before, the day's studying and distractions added up from its
   // sessions, and the day against the middle of their other study days in the last 4 weeks (3 needed). Plain code.
   const DAY_NEED = 3;
-  const daySessions = (k) => logList().filter((s) => L.dayOf(s.startAt) === k && (!s.qa || SPEED !== 1)).sort((a, z) => a.startAt - z.startAt);
+  const daySessions = (k) => logList().filter((s) => L.dayOf(s.startAt) === k && shownS(s)).sort((a, z) => a.startAt - z.startAt);
   function dayStats(list) {
     const kept = list.reduce((a, s) => a + (s.minutes || 0), 0), planned = list.reduce((a, s) => a + planBase(s), 0);
     const rec = list.filter((s) => Array.isArray(s.brk)), dRec = list.filter(watched);
@@ -1347,7 +1402,7 @@
     const top = [...per].sort((a, z) => z[1] - a[1]);
     const disCard = d.distract == null ? "" : `<section class="card" data-attn="v2-day-distract"><h2>Distractions</h2><p class="fine sh">${!d.distract ? "None on this day." : top.length ? top.map(([a, x]) => `${esc(a)} ${x} min${seen.get(a) > 1 ? ` (${seen.get(a)} sessions)` : ""}`).join(", ") + "." : `${dur(d.distract)} in distraction apps (which ones wasn't recorded).`}</p>${top.length && !DEMO ? `<p class="fine">Names kept on ${here} only.</p>` : ""}</section>`;
     // the day against the middle of their other study days in the last 4 weeks
-    const since = L.addDays(todayKey(), -27), others = [...new Set(logList().filter((s) => !s.qa || SPEED !== 1).map((s) => L.dayOf(s.startAt)))].filter((x) => x !== k && x >= since).map((x) => dayStats(daySessions(x)));
+    const since = L.addDays(todayKey(), -27), others = [...new Set(logList().filter(shownS).map((s) => L.dayOf(s.startAt)))].filter((x) => x !== k && x >= since).map((x) => dayStats(daySessions(x)));
     const mid = (f) => { const v = others.map(f).filter((x) => x != null); return v.length >= DAY_NEED ? Math.round(L.median(v)) : null; };
     const cmpRows = others.length >= DAY_NEED ? [row("Of your plan", `${d.pct}% · usually ${mid((o) => o.pct)}%`), row("Minutes studied", `${d.kept} · usually ${mid((o) => o.kept)}`),
       row("Breaks taken", `${d.taken} · usually ${mid((o) => o.taken)}`), d.distract != null && mid((o) => o.distract) != null ? row("In distractions", `${d.distract ? dur(d.distract) : "none"} · usually ${mid((o) => o.distract) ? dur(mid((o) => o.distract)) : "none"}`) : ""].join("") : "";
@@ -1376,7 +1431,7 @@
     return `<div class="wsync"><p class="fine">Nights from your ${esc(cloud().name)} · ${when}</p>${syncBtn()}</div>`;
   }
   function drawWeek() {
-    const all = nights(), log = logList().filter((s) => !s.qa || SPEED !== 1), link = L.compute({ nights: all, sessions: log }), t = todayKey();
+    const all = nights(), log = logList().filter(shownS), link = L.compute({ nights: all, sessions: log }), t = todayKey();
     const days = Array.from({ length: 7 }, (_, i) => L.addDays(t, -i));
     const maxKept = Math.max(60, ...days.map((k) => log.filter((s) => L.dayOf(s.startAt) === k).reduce((a, s) => a + s.minutes, 0)));
     const rows = days.map((k) => {
@@ -1449,8 +1504,8 @@
         ${li("Wellness, not medicine.", "Halftime suggests study breaks. It doesn't diagnose or treat anything.")}
         ${li("You can stop any time.", `Settings → Delete my data removes everything from the server, including your profile, and from ${here}.`)}</ul></section>`;
   }
-  // ---------- invite-only (2026-12-01): "Sign in with Google" before anything else. Only the Google accounts the team has
-  // added as test users get through Google's screen; /api/me says who is signed in. The sample week (?demo=week) stays open.
+  // ---------- "Sign in with Google" before anything else (2026-12-01); /api/me says who is signed in. Open to anyone since
+  // 2026-12-10 (Heramb): signing in makes the account, no invite. The sample week (?demo=week) stays open without it.
   const ME = { known: false, signedIn: false, name: "", email: "" };
   const meCache = () => store.get("ht2-me", null);
   async function checkMe() {
@@ -1478,7 +1533,8 @@
       <section class="note"><h2>Just looking?</h2><p>The sample week works here.</p><div class="row"><a class="btn ghost sm" href="/v2?demo=week">See a sample week</a></div></section>
       <p class="foot">A class project (BINF 4070). A wellness tool, not medical advice.</p>`;
   }
-  // "Request access" (2026-12-01): the test is open to anyone interested; the team adds people by hand.
+  // "Request access" (2026-12-01): kept as an optional "Ask the team" note; since 2026-12-10 sign-in is open to
+  // anyone (Heramb), so nobody needs to be added by hand.
   // The email they'll sign in with (for a Fitbit, the Google account it's on), their tracker, and a note go to
   // /api/me?op=request; the team reads them in /admin → Requests.
   const REQ = { tracker: "", email: "", temail: "", note: "", busy: false, error: "", open: false };
@@ -1518,18 +1574,17 @@
     } catch { REQ.error = "You seem to be offline. Try again when you're connected."; }
     REQ.busy = false; draw();
   }
-  // simpler sign-up (Heramb, 2026-12-08): the "Ask to join" form waits behind one link; most people here are already in
-  const reqOpen = () => REQ.open || notInvited || !!reqSent() || !!REQ.error;
+  // open sign-up (2026-12-10, Heramb): no invite and no "Ask to join" form any more; the first sign-in makes the account.
+  // (The "Ask the team" form only shows once someone opens it; nobody is turned away at sign-in any more.)
+  const reqOpen = () => REQ.open || !!REQ.error;
   function drawSignin() {
     if (!ME.known) return `<p class="lead center" aria-live="polite">Checking your sign-in…</p>`;
     return `<header class="top"><p class="brand"><span class="dot" aria-hidden="true"></span>Halftime</p></header>
       <h1 class="title">Halftime tells you when to take a study break, and why.</h1>
-      ${notInvited && !reqSent() ? `<section class="note" role="status" data-attn="v2-not-invited"><h2>That Google account isn't in the test yet</h2><p>Ask to join below. The team usually adds people within a day and emails you when you're in; then sign in again here.</p><div class="row">${btn("Ask to join", "rq-jump", "ghost sm")}</div></section>` : ""}
-      <p class="lead">It's in a test right now. Already in? Sign in with the Google account you joined with.</p>
+      <p class="lead">Anyone can join: students, athletes and researchers. Sign in with Google and your account is made right away.</p>
       <div class="go">${btn("Sign in with Google", "signin", "big")}
-        <p class="fine">Halftime gets your name and email from Google, only to check you're in the test. Not your Gmail, contacts or files.</p></div>
-      ${reqOpen() ? `<section class="card" id="request" style="margin-top:22px"><h2>Not in yet? Ask to join.</h2>${requestForm(MAC ? "app" : "signin")}</section>`
-        : `<p class="center" style="margin-top:18px"><button type="button" class="link" data-s="rq-open">Not in the test yet? Ask to join</button></p>`}
+        <p class="fine">Halftime gets your name and email from Google, only to make your account. Not your Gmail, contacts or files.</p></div>
+      ${reqOpen() ? `<section class="card" id="request" style="margin-top:22px"><h2>Ask the team</h2>${requestForm(MAC ? "app" : "signin")}</section>` : ""}
       <p class="fine center" style="margin-top:16px"><a class="link sm" href="/v2?demo=week">Or look around a sample week first</a></p>
       <p class="foot">A class project (BINF 4070). A wellness tool, not medical advice.</p>`;
   }
@@ -1673,6 +1728,7 @@
       <section class="card" data-attn="v2-setup-sleep"><h2>Last night's sleep</h2>${sleepBlock}</section>
       ${arm !== "pomodoro" ? `<section class="card" data-attn="v2-setup-tired"><h2>How tired is your mind right now? <span class="opt-t">optional</span></h2>${rateRow("rate", d.rating)}
         <p class="fine">1 is not at all, 5 is extremely. You can change it during the session.</p>${tiredHint(d)}</section>` : ""}
+      ${arm !== "pomodoro" ? `<p class="fine center"><a class="link sm" href="/how" data-attn="v2-setup-how">How sleep, tiredness and the time of day move your break →</a></p>` : ""}
       <div class="rows" style="margin-top:14px"><button type="button" class="srow" data-s="setup-more" aria-expanded="${more}" aria-controls="setup-more"><span><b>More options</b><small>${esc(moreLine)}</small></span><em>${more ? "Hide" : "Show"}</em></button></div>
       <div id="setup-more"${more ? "" : " hidden"}>
       <section class="card" data-attn="v2-setup-timer"><h2>Timing</h2>${forcedArm ? "" : `<div class="row wrap">${TIMERS.map(([v, l]) => chip(l, "timer", tm === v, v)).join("")}</div>`}
@@ -1681,6 +1737,8 @@
       <section class="card" data-attn="v2-setup-prior"><h2>Studied today outside Halftime <span class="opt-t">optional</span></h2>
         <div class="stepper"><button type="button" data-repeat data-s="prior-dec" aria-label="30 minutes less">−</button><p class="val" aria-live="polite">${d.prior ? hm(d.prior) : "None"}</p><button type="button" data-repeat data-s="prior-inc" aria-label="30 minutes more">+</button></div>
         <p class="fine">${todaySessions().length ? `Halftime already counts its own sessions today (${hm(todaySessions().reduce((a, x) => a + (x.minutes || 0), 0))}). ` : "Halftime counts its own sessions by itself. "}Add only what you did without it: lectures, a library session, homework. It brings the break a little sooner after a long day. Kept for today only.</p></section>
+      <section class="card" data-attn="v2-setup-demo"><h2>Demo tools</h2>
+        <button type="button" class="sw" role="switch" aria-checked="${ffOn()}" data-s="ff-tools"><span>Fast-forward control<br><small>Adds a control under the session timer that moves its clock ahead or back, for showing Halftime to someone. Sessions you move are marked as tests: they don't count toward your threshold, the leaderboard or the team's study numbers.</small></span><i></i></button></section>
       <section class="card"><h2><label for="v-plan">Working on</label> <span class="opt-t">optional</span></h2><input id="v-plan" class="input" maxlength="60" placeholder="e.g. Problem set 7" value="${esc(d.plan)}" autocomplete="off" spellcheck="false" autocorrect="off" autocapitalize="off" enterkeyhint="done" aria-label="What are you working on"><p class="fine">${d.carried && d.plan ? `Picked up from your last session, which ended short of your plan. Change it if you've moved on.` : `Stays on ${here}.`}</p></section>
       </div>
       ${MAC && Mac.perm === "not_asked" ? `<p class="fine center">When you start, your Mac asks whether Halftime may send notifications. Choose <b>Allow</b>, so your break reaches you while you work in other apps.</p>` : ""}
@@ -1983,7 +2041,7 @@
           : `<div class="row two">${btn("Take a break", "break-ask", "ghost")}${btn("End session", "end-ask", "ghost")}</div><div class="row two">${btn("Pause", "pause", "ghost")}${btn("Extend", "extend-ask", "ghost")}</div>`}
         ${!COMPUTER && "wakeLock" in navigator && Push.state !== "on" ? `<button type="button" class="sw" role="switch" aria-checked="${wakeWanted}" data-s="wake"><span>Keep the screen on<br><small>So you see the suggestion on time without notifications</small></span><i></i></button>` : ""}
       </section>`}
-      ${macNotifOff()}
+      ${macNotifOff()}${ffHtml()}
       <p class="foot">${esc(deliveryLine())}${SPEED !== 1 ? ` Test speed ×${SPEED}.` : ""} <button type="button" class="link sm" data-s="report-open">Report a problem</button></p>`;
   }
   function drawBreak() {
@@ -1995,7 +2053,7 @@
         <div class="acts"><span></span><button type="button" class="a yes" data-s="break-end">Resume</button></div>
       </section>
       <section class="hero dim2" aria-label="This session"><p class="subj"><span>${esc(S.plan || "Study session")}</span><span>Started ${clock(S.startAt)}</span></p><p class="clock" id="v-clock">${clockHtml()}</p></section>
-      ${lineHtml()}`;
+      ${lineHtml()}${ffHtml()}`;
     return `<section class="scard brk" role="region" aria-label="Break" data-attn="v2-break">
         <div class="status"><span>${b.from === "pomo" ? "Fixed timer · on a break" : b.from === "manual" ? "Your break" : "Halftime · on a break"}</span><span>back by ${clock(b.endAt)}</span></div>
         <p class="bleft" id="v-bleft" aria-live="off">0:00</p>
@@ -2003,7 +2061,7 @@
         <div class="acts">${b.from !== "pomo" && !b.plus ? `<button type="button" class="a no" data-s="plus5">+5 min</button>` : `<span></span>`}<button type="button" class="a yes" data-s="break-end">End break</button></div>
       </section>
       <section class="hero dim2" aria-label="This session"><p class="subj"><span>${esc(S.plan || "Study session")}</span><span>Started ${clock(S.startAt)}</span></p><p class="clock" id="v-clock">${clockHtml()}</p><p class="since">The study clock is paused while you're on a break.</p></section>
-      ${lineHtml()}`;
+      ${lineHtml()}${ffHtml()}`;
   }
   function drawStale() {
     return `<h1 class="title">Still studying?</h1><p class="lead">This session started ${dur(sessMin())} ago, and ${S.awayLong ? `you left your Mac at ${clock(S.staleAt)}, ${dur(S.awayLong)} ago` : `Halftime was last open at ${clock(S.staleAt)}`}.</p>
@@ -2077,7 +2135,7 @@
   const DONE_N = 8, DONE_NEED = 3;
   const median = (a) => { const v = [...a].sort((x, z) => x - z), h = v.length >> 1; return v.length % 2 ? v[h] : (v[h - 1] + v[h]) / 2; };
   function recentCompare(e) {
-    const prior = logList().filter((x) => x.id !== e.id && x.startAt < e.startAt && (!x.qa || SPEED !== 1) && (x.minutes || 0) > 0).slice(0, DONE_N);
+    const prior = logList().filter((x) => x.id !== e.id && x.startAt < e.startAt && shownS(x) && (x.minutes || 0) > 0).slice(0, DONE_N);
     if (prior.length < DONE_NEED) return [{ na: true, t: `Not enough data yet: this needs ${DONE_NEED} earlier sessions (you have ${prior.length}).` }];
     const near = (a, b) => Math.abs(a - b) <= Math.max(2, b * 0.15); // minutes: within 15% (or 2 min) reads as "about your usual"
     const nearPct = (a, b) => Math.abs(a - b) <= 5; // share of the plan: within 5 points
@@ -2119,6 +2177,7 @@
       <div class="keptbar" role="img" aria-label="${pct}% of your planned time kept"><i style="width:${pct}%"></i></div>
       ${cards ? `${s.minutes > s.planned || !joined() ? `<p class="fine">${s.minutes > s.planned ? `You went ${dur(s.minutes - s.planned)} past your plan. ` : ""}${joined() ? "" : "No session data was sent: you're not sharing."}</p>` : ""}`
         : `<p class="lead">${s.minutes > s.planned ? `You went ${dur(s.minutes - s.planned)} past your plan. ` : ""}${plural(s.breaks.filter(isBreak).length, "break")}${s.breaks.some((b) => !isBreak(b)) ? ` (and ${plural(s.breaks.filter((b) => !isBreak(b)).length, "pause")})` : ""}${s.distractMin ? `, ${dur(s.distractMin)} in distractions${appsText(s, s.endAt) ? ` (${appsText(s, s.endAt)})` : ""}, not counted as study` : ""}${s.awayN ? `, and ${dur(s.awayMin)} out of view (another app, or the screen locked)` : ""}. This session used <b>${timing}</b>.${joined() ? "" : " No session data was sent: you're not sharing."}</p>${reclassHtml(s)}`}
+      ${s.ff ? `<p class="fine qa" data-attn="v2-done-ff">Fast-forwarded ${s.ff > 0 ? "+" : "−"}${dur(Math.abs(s.ff))} with the demo tools, so it's saved as a test.${s.bf && s.bf.Tafter != null ? ` Your threshold stays at ${s.bf.T.toFixed(2)}${s.bf.Tafter.toFixed(2) === s.bf.T.toFixed(2) ? " (this session's answers wouldn't have moved it)." : `; from this session's answers it would have moved to ${s.bf.Tafter.toFixed(2)}.`}` : ""}</p>` : ""}
       ${lapLine(s) ? `<p class="fine">${esc(lapLine(s))}</p>` : ""}
       ${cards}
       ${compareHtml(e)}
@@ -2767,6 +2826,9 @@
     if (k === "snooze") return respond("snooze");
     if (k === "break-ask") { breakAsk = true; endAsk = false; extendAsk = false; return draw(); }
     if (k === "pause") return startPause();
+    if (k === "ff") return fastForward(+v);
+    if (k === "ff-tools") { store.set("ht2-ff", !ffOn()); sev("ff_tools", ffOn() ? "on" : "off"); return draw(); }
+    if (k === "ff-go") { const el = document.getElementById("v-ffn"), n = parseInt(String(el ? el.value : "").replace(/[−–]/g, "-").replace(/[^\d-]/g, ""), 10); if (!Number.isFinite(n) || !n) { if (el) el.focus(); return toast("Type a number of minutes, like +21 or -10."); } return fastForward(n); }
     if (k === "extend-ask") { extendAsk = true; breakAsk = false; endAsk = false; return draw(); }
     if (k === "extend-cancel") { extendAsk = false; return draw(); }
     if (k === "extend") return extend(+v);
@@ -2811,6 +2873,7 @@
       e.target.setAttribute("aria-valuetext", word); const w = document.getElementById("v-timing-w"); if (w) w.textContent = `${word}. ${S && S.arm === "pomodoro" ? "Thanks: it helps compare fixed timers with Halftime's timing." : word === "Spot on" ? "Thanks. Your timing stays as it is." : "Halftime will adjust your breaks next time."}`;
     }
     else if (id === "v-chat") COMM.text = e.target.value;
+    else if (id === "v-ff") { const x = +e.target.value, w = x ? `${x > 0 ? "+" : "−"}${Math.abs(x)} min` : "0 min"; e.target.setAttribute("aria-valuetext", w); const n = document.getElementById("v-ff-n"); if (n) n.textContent = x ? `${w}, let go to move` : "drag to move"; }
     else if (id === "v-own" && draft) draft.own = clampN(Math.round(+e.target.value || 40), 10, 120);
     else if (id === "s-own") store.set("ht2-last", { ...store.get("ht2-last", {}), own: clampN(Math.round(+e.target.value || 40), 10, 120) });
     else if (/^v-(sleep|sl|en)-[hm]$/.test(id)) { // typed sleep: keep the number, show it, no redraw while typing
@@ -2894,6 +2957,8 @@
     document.addEventListener("pointerdown", () => { fingerDown = true; setTimeout(up, 1500); }, true); // never stuck: a lost pointerup lets go after 1.5 s
     document.addEventListener("pointerup", up, true); document.addEventListener("pointercancel", up, true);
     root.addEventListener("input", onInput);
+    root.addEventListener("change", (e) => { if (e.target && e.target.id === "v-ff" && +e.target.value) fastForward(+e.target.value); });
+    root.addEventListener("keydown", (e) => { if (e.key === "Enter" && e.target && e.target.id === "v-ffn") { e.preventDefault(); const b = root.querySelector('[data-s="ff-go"]'); if (b) b.click(); } });
     document.getElementById("sheet").addEventListener("input", onInput); // the sheets (Week → a night, last night's sleep) sit outside root
     document.getElementById("scrim").addEventListener("click", closeSheet);
     addEventListener("keydown", (e) => { if (e.target && /^(INPUT|TEXTAREA)$/.test(e.target.tagName) && e.key !== "Enter") typingUntil = Date.now() + 1200; if (e.key === "Escape" && sheet) closeSheet(); else if ((e.key === "Enter" || e.key === " ") && e.target && e.target.id === "v-clock") { e.preventDefault(); e.target.click(); } });
@@ -2915,7 +2980,6 @@
     if (si && !DEMO) {
       try { const u = new URL(location.href); u.searchParams.delete("signin"); history.replaceState(null, "", u.pathname + u.search + u.hash); } catch {}
       sev("signin", si);
-      notInvited = si === "not_invited"; // S5 (Ethan, day 1): said on the screen, not in a toast that's gone in 3.6 s
     }
     checkMe().then(() => {
       if (!ME.signedIn) { if (view !== "signin") { clearInterval(tickT); tickT = null; } view = "signin"; draw(); }

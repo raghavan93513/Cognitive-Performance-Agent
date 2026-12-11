@@ -1,0 +1,12 @@
+/* Demo fast-forward on the session screen (2026-12-10, Heramb; the code is ffHtml in assets/v2.js). Tokens only, so the
+   Mac app's dark look follows by itself. A slider with a tick a minute and a stronger one every 15, ±5 buttons, a box. */
+.ff{margin-top:18px;padding:14px 16px;border-radius:16px;border:1px dashed var(--line);background:var(--card)}
+.ffh{display:flex;flex-wrap:wrap;justify-content:space-between;gap:4px 12px;font:400 .8125rem/1.35 var(--ui);color:var(--muted)}
+.ffh b{font:600 .875rem/1.35 var(--ui);color:var(--ink)}
+.ffw{margin-top:10px}
+.ffw input[type=range]{display:block;width:100%;height:44px;margin:0;accent-color:var(--ink);cursor:ew-resize;
+  background:repeating-linear-gradient(90deg,var(--line) 0 1px,transparent 1px calc(100% / 180)) center/100% 10px no-repeat}
+.ffs{display:flex;justify-content:space-between;font:500 .75rem/1.2 var(--mono);color:var(--muted)}
+.ffs #v-ff-n{color:var(--ink)}
+.ffr{align-items:center;flex-wrap:wrap}
+.ffi .input{width:5.2em;min-height:44px;margin:0;text-align:center}
