@@ -635,8 +635,8 @@ grant execute on function public.halftime_push_save(jsonb), public.halftime_push
   public.halftime_push_take(bigint, text), public.halftime_push_result(bigint, text, int, text), public.halftime_forget(text, text), public.halftime_admin_study(text, jsonb) to anon;
 
 -- ---------------------------------------------------------------- admin: the Evaluation and EDA tabs (2026-12-10, Heramb)
--- NOT YET APPLIED to production: run this block in the Supabase SQL editor once Heramb says so. Until then /admin
--- shows "needs the database update" on those two tabs (and the Evaluation tab's synthetic part still works).
+-- Applied to production 2026-12-11 (Heramb: "apply it"; Supabase migration halftime_admin_eval). On a database
+-- without it, /admin shows "needs the database update" on those two tabs (the Evaluation tab's synthetic part still works).
 -- p_view: evaluation {range, tests} · eda {range, tests}. Admins only, like halftime_admin_study.
 -- evaluation: one row per Halftime-timing session with the break threshold before (bf_t) and after (bf_t_after) the
 --   person's answers, so /admin can draw how feedback moves each person's threshold. who = the coded login, or "v:" +
