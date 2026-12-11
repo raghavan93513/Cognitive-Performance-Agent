@@ -5,7 +5,8 @@
 //   POST ?op=username {username}  { ok } | { ok:false, why }        3–20 of a–z, 0–9, _; unique; checked by AI moderation
 //   GET  ?op=chat                 { messages: [{ id, username, body, at }] }   the newest 150, oldest first
 //   POST ?op=chat {text}          { ok } | { ok:false, why, wait? } one message an hour; checked by AI moderation first
-//   GET  ?op=board                { rows: [...], you, rules }       this week's points (_points.js), study in Halftime only.
+//   GET  ?op=board                { rows: [...], you, rules }       this week's points (_points.js), study in Halftime only;
+//                                 you.recent: your own minutes and breaks per day, last 14 days (for the phone view).
 //                                 Real people only (2026-12-10: the sample players are gone); it needs a sign-in, and
 //                                 signed out (or with no team database) it's empty.
 // The chat never sends notifications and never expires; "Delete my data" removes your own messages and username.
@@ -76,12 +77,17 @@ export default async function handler(req, res) {
 }
 
 // The board: real rows only (their person, username, day, minutes and taken). `person` never leaves the server.
-function sendBoard(res, real, person, signedOut, partial = false) {
+// you.recent (2026-12-11, Heramb's phone report): your OWN study minutes and breaks taken per day, the last 14 days,
+// from the same rows (nobody else's days), so a phone, which runs no sessions, can show what the server has for you.
+export function sendBoard(res, real, person, signedOut, partial = false) {
   const now = nyNow(), today = now.day;
   const rows = board(real, today);
   const you = person ? rows.findIndex((x) => x.person === person) : -1;
   const strip = ({ person: p, ...x }) => x;
+  const from = new Date(Date.parse(today + "T00:00:00Z") - 13 * 864e5).toISOString().slice(0, 10);
+  const recent = person ? real.filter((r) => r.person === person && r.day >= from && r.day <= today)
+    .map((r) => ({ day: r.day, minutes: Math.round(+r.minutes || 0), taken: +r.taken || 0 })).sort((a, b) => (a.day < b.day ? 1 : -1)) : [];
   return res.status(200).json({ ok: true, rules: RULES, today, signedOut: !!signedOut, partial: !!partial,
     rows: rows.slice(0, 50).map((x, i) => ({ rank: i + 1, ...strip(x), you: !!person && x.person === person })),
-    you: you >= 0 ? { rank: you + 1, ...strip(rows[you]) } : null });
+    you: you >= 0 ? { rank: you + 1, ...strip(rows[you]), recent } : null });
 }
