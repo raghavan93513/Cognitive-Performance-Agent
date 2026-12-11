@@ -19,7 +19,7 @@ lifecycle: draft
 lifecycle_changed: 2026-10-26
 tier: supporting
 created: 2026-10-26T19:30:00Z
-updated: 2026-11-13T14:00:00Z
+updated: 2026-12-11T20:15:00Z
 ---
 
 # Evaluation Plan
@@ -71,7 +71,10 @@ The phone prototype now logs most of these measures for each real session. Heram
 - **Said a suggestion looked wrong:** a "Looks wrong" tap on the card (`study_response`), and "Did the suggestion feel wrong?" in the check-in.
 - **System Usability Scale:** offered after a person's third session (`study_sus`: the score and the ten answers).
 - **Survey trust:** the check-in runs in the app right after the session, and the tap logs sit beside it in the same table.
-- **Where to read it:** the `/admin` Study tab shows the two arms side by side.
+- **Where to read it:** in `/admin` (updated 2026-12-11):
+  - **Study:** the two arms side by side (on Dec 11: 47 Halftime and 9 25/5 sessions, 54 of 56 ended).
+  - **Evaluation:** Halftime's timing against what people said in the check-in, each person's break threshold over their sessions, and a labelled SYNTHETIC group kept apart from the real numbers.
+  - **EDA:** counts and charts (sessions by day, clients, devices, arms, lengths, start hours, consent) and a funnel from opening the app to the SUS survey. Each session counts once.
 
 **What it does not do:**
 - **No laptop-vs-watch ablation.** The prediction question isn't tested. There is no laptop app, and the deployed site reads no real watch: sleep is typed, a labelled sample, or left out.

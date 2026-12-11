@@ -1,6 +1,6 @@
 ---
 title: Hot Cache
-updated: 2026-12-11T18:00:00Z
+updated: 2026-12-11T20:15:00Z
 ---
 
 # Hot Cache
@@ -8,6 +8,14 @@ updated: 2026-12-11T18:00:00Z
 *A ~500-word semantic snapshot of recent activity. Updated after every major write operation.*
 
 ## Recent Activity
+
+- [2026-12-11] **/admin numbers checked, dead tabs gone, all live** (Heramb: "yes, fix them", "check the evaluation tab numbers too, and all other tab numbers too… remove the tabs which are not reqd", "ship it with #25 merged in"). PRs #24, #25 (phone sign-in fix, landing QR), #26 and #27 are merged; main is deployed as halftime-study-dbt15qjx6.
+  - **EDA:** each session counts once (4 sessions logged their end twice, so "ended" was above "started"); the steps are a real funnel, 22 opened the app → 6 agreed → 5 started → 5 ended → 5 checked in → 0 did the SUS.
+  - **Every tab agrees with the database:** Study 47 Halftime + 9 25/5 = 56 started, 54 ended; Evaluation 47 Halftime sessions from 5 people; Visitors = EDA people.
+  - **Removed:** Funnel and Tour (their events stopped Nov 13). "Requests & installs" is now Mac installs.
+  - **Pulse:** "Visits" (browser visits, not study sessions), "Signed in", and a median visit (3 min) instead of a 276-min average.
+  - **Names, emails and usernames** now show after a fresh admin login too.
+  - **Open:** #25's light/dark check (`tools/qa/dark-parity.sh`, and its CI run) fails: 12 button differences in session sheets (break, extend, rating) and screenshot changes on /v2. Production already ran #25 before the merge. Its session should sort intended changes from bugs.
 
 - [2026-12-11] **Sign-in is open to every Google account** (Heramb: "it should open to all"). The Google app is In production; a privacy page is live at /privacy (PR #22) and linked from Google's consent screen and the landing footer. Fitbit connections now show Google's "unverified app" screen (health scopes need Google's review; 100-user lifetime cap); sign-in and WHOOP don't. Team to confirm the privacy page's wording.
 
@@ -213,7 +221,8 @@ updated: 2026-12-11T18:00:00Z
 - **One rule and its inputs (#19):** rule v0 (absolute) or personal baselines. Also, whether watch values get logged, which changes the consent text. See [[05-data/variable-map]].
 - **Build the synthetic-data generator.** By the proposal's timeline: sleep, steps and HR by Nov 13; laptop and task data plus scenarios by Nov 20; 28 days end to end by Dec 4. See [[05-data/synthetic-data-generator]].
 - **Confirm the proposal's open items:** roles, first testers on Nov 24, the Fitbit fallback and the study task. See [[24-synthesis/open-decisions]] #2 and #20–22.
-- **Change the `/admin` password** to a long one once the handout is over.
+- **Change the `/admin` password** to a long one after the Dec 11 demo (it was shared in a chat on Dec 11).
+- **Fix #25's light/dark failures** on /v2 (break, extend and rating sheets), or record which changes were intended.
 - **Decide scope.** Lean desktop pilot or production plan. The course readings lean towards the lean choices: Postgres first, SQL retrieval before pgvector. See [[24-synthesis/design-comparison]].
 - **Open decisions** are now at 22, including choosing retrieval by measured precision/recall, escalation to a human, and which data goes to a hosted LLM. See [[24-synthesis/open-decisions]].
 
