@@ -237,12 +237,15 @@ begin
           order by visitor, received_at desc) s), '[]'),
       'visitors', (select count(distinct visitor) from _ev),
       'sessions', (select count(distinct session) from _ev),
-      'named',    (select count(distinct visitor) from _ev where name is not null),
+      'signed_in', (select count(distinct person) from _ev where person is not null), -- was 'named' (old typed names); 2026-12-11
+      'named',    (select count(distinct visitor) from _ev where name is not null), -- kept for the admin page deployed before 2026-12-11; drop later
       'events',   (select count(*) from _ev),
       'errors',   (select count(*) from _ev where event = 'js_error'),
       'rage',     (select count(*) from _ev where event = 'rage_tap'),
       'qr',       (select count(distinct visitor) from _ev where event = 'page_view' and extra->>'q' like '%src=qr%'),
-      'avg_minutes', (select round(avg(m)::numeric, 1) from (select extract(epoch from max(received_at) - min(received_at)) / 60 m from _ev group by session having count(*) > 3) t),
+      -- median, not mean (2026-12-11): 16 visits left open for hours put the mean at 276 min against a 3-min median
+      'median_minutes', (select round((percentile_cont(0.5) within group (order by m))::numeric, 1) from (select extract(epoch from max(received_at) - min(received_at)) / 60 m from _ev group by session having count(*) > 3) t),
+      'avg_minutes', (select round(avg(m)::numeric, 1) from (select extract(epoch from max(received_at) - min(received_at)) / 60 m from _ev group by session having count(*) > 3) t), -- same: kept for the older page
       'series', coalesce((select jsonb_agg(jsonb_build_array(b, v, e) order by b) from (
           select date_bin(case when rng in ('live') then interval '1 minute' when rng in ('today', '24h') then interval '30 minutes' when rng = '7d' then interval '6 hours' else interval '1 day' end, received_at at time zone 'America/New_York', '2026-01-01') at time zone 'America/New_York' b,
                  count(distinct visitor) v, count(*) e from _ev group by 1) t), '[]'),
