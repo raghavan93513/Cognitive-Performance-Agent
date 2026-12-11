@@ -1234,3 +1234,59 @@ revoke all on function public.halftime_member_get(text, text), public.halftime_m
 grant execute on function public.halftime_member_get(text, text), public.halftime_member_set(text, text, text), public.halftime_chat_list(text, int),
   public.halftime_chat_wait(text, text), public.halftime_chat_post(text, text, text), public.halftime_board_days(text),
   public.halftime_forget(text, text), public.halftime_admin_profiles(text), public.halftime_chat_review_list(text), public.halftime_chat_review_save(text, jsonb, text, text) to anon;
+
+-- ---------------------------------------------------------------- study stats for everyone signed in (2026-12-10, Heramb)
+-- The team's numbers, open to every signed-in tester instead of only /admin. Totals only: no names, emails, ids,
+-- places, free text or per-person rows. Any group with fewer than 3 people is hidden (its people still count in the
+-- totals), so nobody's own answers can be read off a small group. Test and QA data are left out.
+create or replace function halftime._public_stats() returns jsonb
+language sql stable security definer set search_path = halftime, public, extensions as $$
+  with ev as (select * from halftime.events where not test and coalesce(extra->>'qa', 'false') <> 'true'),
+  s as (
+    select extra->>'study' sid, visitor, max(extra->>'arm') arm,
+      min(received_at) filter (where event = 'study_start') started,
+      bool_or(event = 'study_end') ended,
+      max(halftime._num(extra->'minutes')) filter (where event = 'study_end') + coalesce(sum(halftime._num(extra->'min')) filter (where event = 'study_reclass'), 0) minutes,
+      max(halftime._num(extra->'break_min')) filter (where event = 'study_end') break_min,
+      count(*) filter (where event = 'study_suggest') suggested,
+      count(*) filter (where event = 'study_response' and value = 'take') taken,
+      max(extra->>'finished') filter (where event = 'study_checkin') finished,
+      max(extra->>'place') filter (where event = 'study_checkin') place,
+      max(halftime._num(extra->'timing')) filter (where event = 'study_checkin') timing
+    from ev where event like 'study\_%' and event <> 'study_sus' and extra ? 'study' group by 1, 2),
+  ok as (select * from s where arm in ('halftime', 'pomodoro') and started is not null),
+  arms as (
+    select arm, count(distinct visitor) people, jsonb_build_object('arm', arm, 'people', count(distinct visitor), 'sessions', count(*), 'ended', count(*) filter (where ended),
+      'avg_min', round(avg(minutes)::numeric, 1), 'median_min', round((percentile_cont(0.5) within group (order by minutes))::numeric, 1),
+      'suggested', sum(suggested), 'taken', sum(taken),
+      'checkins', count(finished), 'fin_yes', count(*) filter (where finished = 'yes'), 'fin_mostly', count(*) filter (where finished = 'mostly'), 'fin_no', count(*) filter (where finished = 'no'),
+      'place_n', count(place), 'place_yes', count(*) filter (where place = 'yes'),
+      'timing_n', count(timing), 'timing_soon', count(*) filter (where timing <= -0.2), 'timing_spot', count(*) filter (where timing > -0.2 and timing < 0.2), 'timing_late', count(*) filter (where timing >= 0.2)) a
+    from ok group by arm),
+  days as (
+    select to_char(d, 'YYYY-MM-DD') as day, count(ok.sid) as sessions, coalesce(round(sum(ok.minutes)), 0) as minutes
+    from generate_series((now() at time zone 'America/New_York')::date - 27, (now() at time zone 'America/New_York')::date, interval '1 day') d
+    left join ok on (ok.started at time zone 'America/New_York')::date = d::date group by d),
+  dev as (select coalesce(nullif(device, ''), 'unknown') device, count(distinct visitor) c from ev where event = 'page_view' group by 1),
+  sus as (select halftime._num(to_jsonb(value)) score from ev where event = 'study_sus')
+  select jsonb_build_object(
+    'k', 3,
+    'signed_up', (select count(distinct visitor) from ev where event = 'account_created'),
+    'visitors', (select count(distinct visitor) from ev where event = 'page_view'),
+    'people', (select count(distinct visitor) from ok),
+    'sessions', (select count(*) from ok),
+    'minutes', (select coalesce(round(sum(minutes)), 0) from ok),
+    'breaks_taken', (select coalesce(sum(taken), 0) from ok),
+    'arms', coalesce((select jsonb_agg(case when people >= 3 then a else jsonb_build_object('arm', arm, 'hidden', true) end order by arm) from arms), '[]'),
+    'days', coalesce((select jsonb_agg(jsonb_build_array(day, sessions, minutes) order by day) from days), '[]'),
+    'devices', coalesce((select jsonb_agg(jsonb_build_array(device, c) order by c desc) from dev where c >= 3), '[]'),
+    'sus', (select case when count(score) >= 3 then jsonb_build_object('n', count(score), 'avg', round(avg(score)::numeric, 1)) end from sus),
+    'since', (select min(received_at) from ev)
+  ) $$;
+create or replace function public.halftime_public_stats(p_key text) returns jsonb
+language sql stable security definer set search_path = halftime, public, extensions as $$
+  select case when not halftime._server_ok(p_key) then jsonb_build_object('ok', false, 'error', 'key')
+    else halftime._public_stats() || jsonb_build_object('ok', true) end $$;
+revoke all on function halftime._public_stats() from public, anon, authenticated;
+revoke all on function public.halftime_public_stats(text) from public, anon, authenticated;
+grant execute on function public.halftime_public_stats(text) to anon;

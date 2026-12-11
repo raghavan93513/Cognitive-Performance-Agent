@@ -327,7 +327,7 @@
   let pushOpen = Qs.get("from") === "push" && /^(suggest|pomo_break)/.test(Qs.get("k") || "");
   // Community and Support left the tab bar (Heramb, 2026-12-07). Support is still a page, from the Halftime menu and
   // Settings → Talk to someone, so the 988 and Columbia counseling numbers stay one tap from anywhere.
-  const TABS = ["today", "week", "board", "community", "support"]; // community: the second tab inside Leaderboard (2026-12-10)
+  const TABS = ["today", "week", "board", "community", "stats", "support"]; // community and stats: tabs inside Leaderboard (2026-12-10)
   const tabView = () => TABS.includes(view);
   const SHARE_TABS = []; // the leaderboard is for everyone now (2026-12-07)
   const home = () => (!S ? "today" : S.phase === "checkin" ? "checkin" : S.brk ? "break" : "live");
@@ -2528,12 +2528,22 @@
   const ago2 = (iso) => { const m = Math.round((Date.now() - Date.parse(iso)) / 60000); return m < 1 ? "now" : m < 60 ? `${m} min ago` : m < 1440 ? `${Math.round(m / 60)} h ago` : new Date(iso).toLocaleDateString("en-US", { month: "short", day: "numeric" }); };
   async function loadChat() { if (DEMO || !ME.signedIn) return; const r = await cfetch("chat").catch(() => null); if (r && r.off) COMM.off = true; if (r && r.ok) COMM.messages = r.messages; if (view === "community") { draw(); const c = document.querySelector(".chat"); if (c) c.scrollTop = c.scrollHeight; } }
   // the leaderboard is open to everyone (signed out or in the sample week: the sample players only); a GET sends nothing
+  // Study stats (2026-12-10, Heramb): the study's totals for every signed-in tester (/api/stats). The team's /admin,
+  // with names and per-person rows, stays private.
+  const STATS = { data: null, err: false, signedOut: false, off: false };
+  async function loadStats() {
+    if (DEMO) return;
+    const r = await fetch("/api/stats", { cache: "no-store", credentials: "same-origin" }).then((x) => x.json()).catch(() => null);
+    STATS.err = !(r && (r.ok || r.signedOut || r.off)); STATS.signedOut = !!(r && r.signedOut); STATS.off = !!(r && r.off);
+    if (r && r.ok) STATS.data = r.stats;
+    if (view === "stats") draw();
+  }
   async function loadBoard() { const r = await cfetch("board").catch(() => null); COMM.boardErr = !(r && r.ok); if (r && r.ok) COMM.board = r; if (view === "board" || view === "laptoponly") draw(); }
   const notShared = (what) => `<section class="note"><h2>For people who share with the team</h2><p>${what} uses what you share. You chose to use Halftime without sharing, so nothing about you leaves ${here}. To join, turn on <b>Share with the team</b> in Settings.</p><div class="row">${btn("Open Settings", "privacy", "ghost sm")}</div></section>`;
   const offNote = `<section class="note"><h2>Not connected here</h2><p>This copy of Halftime isn't connected to the team's database, so the community and leaderboard are empty.</p></section>`;
   // Leaderboard | Community (Raghavan, 2026-12-10: "add it to the Leaderboard section and keep two tabs there"): one
   // tab in the bar, two tabs at the top of the page
-  const lbTabs = (on) => `<div class="seg" role="tablist" aria-label="Leaderboard or community">${[["board", "Leaderboard"], ["community", "Community"]].map(([v, t]) => `<button type="button" role="tab" aria-selected="${on === v}" data-s="tab" data-v="${v}">${t}</button>`).join("")}</div>`;
+  const lbTabs = (on) => `<div class="seg" role="tablist" aria-label="Leaderboard, community or study stats">${[["board", "Leaderboard"], ["community", "Community"], ["stats", "Stats"]].map(([v, t]) => `<button type="button" role="tab" aria-selected="${on === v}" data-s="tab" data-v="${v}">${t}</button>`).join("")}</div>`;
   function drawCommunity() {
     const head = `${topbar("One room for everyone")}${lbTabs("community")}<h1 class="title">Community</h1>
       <p class="fine">One message an hour each. Messages stay. No notifications. Every message is checked by AI before it's posted, and an AI reviews the day's chat once a day; anything harmful is hidden.</p>`;
@@ -2577,6 +2587,40 @@
     const row = (r) => `<li class="${r.rank <= 3 ? "r" + r.rank : ""}${r.you ? " me" : ""}"><button type="button" class="lbrow" data-s="player" data-v="${esc(r.username)}" aria-label="${esc(`Rank ${r.rank}, ${r.username}${r.you ? " (you)" : ""}, ${r.week} points this week. Show details`)}"><span class="rk" aria-hidden="true">${r.rank}</span><span class="who"><b><span class="nm">${esc(r.username)}${r.you ? " (you)" : ""}</span></b><small>${r.streak >= 1 ? `<em>${r.streak}-day streak</em> · ` : ""}${r.total} all time</small></span><span class="pts">${r.week}<small>this week</small></span><span class="chev" aria-hidden="true">›</span></button></li>`;
     const table = b.rows.length ? `<ol class="lb" aria-label="This week's ranking">${b.rows.map(row).join("")}</ol><p class="fine lbtap">Tap a player to see their week.</p>` : `<p class="fine">${b.signedOut ? "Nobody to show while you're signed out." : "Nobody has points yet this week."}</p>`;
     return DEMO && b.you ? `${head}${notOn}${you}<section class="card">${table}</section>${rules}` : `${head}${you}${notOn}<section class="card">${table}</section>${rules}`;
+  }
+  function drawStats() {
+    const head = `${topbar("Everyone's study, added up")}${lbTabs("stats")}<h1 class="title">Study stats</h1>
+      <p class="lead">Everyone's numbers added together. No names, and any group of fewer than 3 people is hidden.</p>`;
+    if (DEMO) return head + `<p class="fine">The sample week has no study stats. Sign in to see everyone's.</p>`;
+    if (STATS.signedOut) return head + `<p class="fine">Sign in to see the study's numbers.</p>`;
+    if (STATS.off) return head + `<p class="fine">Study stats need the team database, which this copy isn't connected to.</p>`;
+    const d = STATS.data;
+    if (!d) return head + `<p class="fine">${STATS.err ? "Couldn't load the stats. Check the connection and open this tab again." : "Loading…"}</p>`;
+    const n = (x) => Number(x || 0).toLocaleString("en-US"), ppl = (k) => `${k} ${k === 1 ? "person" : "people"}`;
+    const hrs = Math.round((d.minutes || 0) / 6) / 10;
+    const tiles = `<div class="tiles"><div class="tile"><span class="tl">Testers</span><b>${n(d.people)}</b><span class="ts">studied with Halftime</span></div><div class="tile"><span class="tl">Sessions</span><b>${n(d.sessions)}</b><span class="ts">${ppl(d.people)}</span></div><div class="tile"><span class="tl">Studied</span><b>${hrs}<small> h</small></b><span class="ts">${n(d.minutes)} min in all</span></div><div class="tile"><span class="tl">Breaks taken</span><b>${n(d.breaks_taken)}</b><span class="ts">that Halftime suggested</span></div></div>`;
+    const days = d.days || [], max = Math.max(1, ...days.map((x) => x[1]));
+    const label = (k) => new Date(k + "T12:00:00").toLocaleDateString("en-US", { month: "short", day: "numeric" });
+    const chart = days.length ? `<section class="card"><h2>Sessions a day, last 4 weeks</h2>
+      <div class="spark" role="img" aria-label="${esc(`Sessions a day from ${label(days[0][0])} to ${label(days[days.length - 1][0])}: ${days.reduce((a, x) => a + x[1], 0)} in all, at most ${max} in a day`)}">${days.map((x) => `<i style="height:${x[1] ? Math.max(4, Math.round((x[1] / max) * 100)) : 0}%" title="${esc(`${label(x[0])}: ${plural(x[1], "session")}, ${x[2]} min`)}"></i>`).join("")}</div>
+      <p class="fine spk"><span>${label(days[0][0])}</span><span>Today</span></p></section>` : "";
+    const pct = (a, b) => (b ? Math.round((a / b) * 100) + "%" : "–");
+    const arm = (a) => {
+      const name = a.arm === "halftime" ? "Halftime's timing" : "Fixed 25/5 timer";
+      if (a.hidden) return `<div class="arm"><h3>${name}</h3><p class="fine">Fewer than 3 people so far, so it's hidden.</p></div>`;
+      return `<div class="arm"><h3>${name}</h3><ul class="clist">
+        <li><b>${plural(a.sessions, "session")}</b> by ${ppl(a.people)}; typical session <b>${a.median_min} min</b></li>
+        ${a.suggested ? `<li>Took <b>${pct(a.taken, a.suggested)}</b> of suggested breaks (${a.taken} of ${a.suggested})</li>` : ""}
+        ${a.checkins ? `<li>Finished what they planned: <b>${pct(a.fin_yes, a.checkins)}</b> yes, ${pct(a.fin_mostly, a.checkins)} mostly, ${pct(a.fin_no, a.checkins)} no (${plural(a.checkins, "answer")})</li>` : ""}
+        ${a.place_n ? `<li>"In a better place to study?" <b>${pct(a.place_yes, a.place_n)}</b> said yes (${plural(a.place_n, "answer")})</li>` : ""}
+        ${a.timing_n ? `<li>Break timing: ${a.timing_soon} too soon, ${a.timing_spot} about right, ${a.timing_late} too late</li>` : ""}</ul></div>`;
+    };
+    const arms = d.arms || [], both = arms.filter((a) => !a.hidden).length === 2;
+    const compare = arms.length ? `<section class="card"><h2>Halftime vs a fixed timer</h2>${arms.map(arm).join("")}
+      <p class="fine">${both ? "Small groups: treat any difference as a hint, not a result." : "Not enough data yet to compare the two."} "Pick for me" gives a session one or the other at random.</p></section>` : "";
+    const devs = (d.devices || []).map((x) => `${x[0] === "unknown" ? "other" : x[0]} ${n(x[1])}`).join(" · ");
+    const more = `<section class="card"><h2>Who's here</h2><ul class="clist"><li><b>${n(d.signed_up)}</b> signed up · <b>${n(d.visitors)}</b> opened the site</li>${devs ? `<li>Devices: ${esc(devs)}</li>` : ""}${d.sus ? `<li>Ease of use (SUS): <b>${d.sus.avg}</b> out of 100 from ${plural(d.sus.n, "answer")}</li>` : ""}</ul></section>`;
+    return `${head}${tiles}${chart}${compare}${more}<p class="fine">Test and team QA sessions are left out. Updated every minute${d.since ? `; counting since ${label(d.since)}` : ""}.</p>`;
   }
   // Human support (2026-12-05): Columbia's Counseling and Psychological Services. Number and hours checked on
   // health.columbia.edu/content/hours-and-locations on 2026-12-05.
@@ -2679,7 +2723,7 @@
   function closeSheet() { sheet = null; paintSheet(); }
 
   // ---------- draw
-  const VIEWS = { maconly: drawMacOnly, laptoponly: drawLaptopOnly, signin: drawSignin, today: drawToday, week: drawWeek, consent: drawConsent, band: drawBand, setup: drawSetup, settings: drawSettings, apps: drawApps, notif: drawNotif, username: drawUsername, community: drawCommunity, board: drawBoard, support: drawSupport, live: drawLive, break: drawBreak, stale: drawStale, checkin: drawCheckin, done: drawDone, sess: drawSession, day: drawDay, sus: drawSus, delete: drawDelete };
+  const VIEWS = { maconly: drawMacOnly, laptoponly: drawLaptopOnly, signin: drawSignin, today: drawToday, week: drawWeek, consent: drawConsent, band: drawBand, setup: drawSetup, settings: drawSettings, apps: drawApps, notif: drawNotif, username: drawUsername, community: drawCommunity, board: drawBoard, stats: drawStats, support: drawSupport, live: drawLive, break: drawBreak, stale: drawStale, checkin: drawCheckin, done: drawDone, sess: drawSession, day: drawDay, sus: drawSus, delete: drawDelete };
   // a redraw that lands between a finger going down and coming up would swallow the tap: wait for the finger
   let fingerDown = false, drawLater = false;
   function draw() {
@@ -2693,7 +2737,7 @@
     root.innerHTML = (DEMO ? `<p class="demo">Sample fortnight · synthetic data, not yours · nothing is saved or sent · <a class="link sm" href="/v2">${REAL.signedIn ? "See your account" : "Leave the sample"}</a></p>` : "") + VIEWS[view]();
     root.dataset.view = view;
     const tb = document.getElementById("tabs");
-    if (tb) { tb.hidden = !tabView(); tb.querySelectorAll("[data-tab]").forEach((b) => { b.setAttribute("aria-current", b.dataset.tab === (view === "community" ? "board" : view) ? "page" : "false"); if (SHARE_TABS.includes(b.dataset.tab)) b.hidden = !joined() && !DEMO; }); }
+    if (tb) { tb.hidden = !tabView(); tb.querySelectorAll("[data-tab]").forEach((b) => { b.setAttribute("aria-current", b.dataset.tab === (view === "community" || view === "stats" ? "board" : view) ? "page" : "false"); if (SHARE_TABS.includes(b.dataset.tab)) b.hidden = !joined() && !DEMO; }); }
     document.body.dataset.view = view;
     if (!(view === "live" || view === "break")) document.title = view === "week" ? "Week · Halftime" : "Halftime";
     if (keep) { const el = document.getElementById(keep); if (el) { el.focus({ preventScroll: true }); try { el.setSelectionRange(el.value.length, el.value.length); } catch {} } }
@@ -2781,7 +2825,7 @@
     // tabs and sheets
     if (k === "look") return Look.flip();
     if (k === "support-back") { supportBack = false; return go("settings"); }
-    if (k === "tab") { if (!tabView() && v !== "support") return; supportBack = v === "support" && view === "settings"; howOpen = false; COMM.note = ""; if (v === "community") loadChat(); if (v === "board") loadBoard(); return go(v); }
+    if (k === "tab") { if (!tabView() && v !== "support") return; supportBack = v === "support" && view === "settings"; howOpen = false; COMM.note = ""; if (v === "community") loadChat(); if (v === "board") loadBoard(); if (v === "stats") loadStats(); return go(v); }
     if (k === "about") return openSheet("about");
     if (k === "sess-open") { if (!logList().some((x) => x.id === v)) return; if (view !== "sess") sessFrom = view === "week" || view === "day" ? view : "today"; sessSel = v; return go("sess"); }
     if (k === "day-open") { if (!/^\d{4}-\d\d-\d\d$/.test(v || "")) return; daySel = v; return go("day"); }
